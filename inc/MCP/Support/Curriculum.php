@@ -26,7 +26,10 @@ class Curriculum {
 	 * @return array|null { section_id, section_name, item_order, item_type } or null.
 	 */
 	public static function locate_item( CourseModel $course, int $item_id ) {
-		foreach ( $course->get_section_items_for_edit() as $section ) {
+		$sections_items = Permissions::can_edit_post( $course->get_id() )
+			? $course->get_section_items_for_edit()
+			: $course->get_section_items();
+		foreach ( $sections_items as $section ) {
 			$section_id   = absint( $section->section_id ?? 0 );
 			$section_name = (string) ( $section->section_name ?? '' );
 			$items        = is_array( $section->items ?? null ) ? $section->items : array();
@@ -156,18 +159,21 @@ class Curriculum {
 		int $position
 	): void {
 		$course = CourseModel::find( $course_id, false );
-		$ids    = array();
-		if ( $course instanceof CourseModel ) {
-			$course->sections_items      = null; // Force a fresh read from the relationship tables, not the JSON snapshot.
-			$course->sections_items_edit = null;
-			foreach ( $course->get_section_items_for_edit() as $section ) {
-				if ( absint( $section->section_id ?? 0 ) !== $new_section_id ) {
-					continue;
-				}
-				$section_items = is_array( $section->items ?? null ) ? $section->items : array();
-				foreach ( $section_items as $item ) {
-					$ids[] = absint( $item->item_id ?? 0 );
-				}
+		if ( ! $course instanceof CourseModel ) {
+			return;
+		}
+
+		$course->sections_items      = null; // Force a fresh read from the relationship tables, not the JSON snapshot.
+		$course->sections_items_edit = null;
+
+		$ids = array();
+		foreach ( $course->get_section_items_for_edit() as $section ) {
+			if ( absint( $section->section_id ?? 0 ) !== $new_section_id ) {
+				continue;
+			}
+			$section_items = is_array( $section->items ?? null ) ? $section->items : array();
+			foreach ( $section_items as $item ) {
+				$ids[] = absint( $item->item_id ?? 0 );
 			}
 		}
 
@@ -202,7 +208,12 @@ class Curriculum {
 	 */
 	public static function collect_items( CourseModel $course, string $item_type, int $section_id = 0 ): array {
 		$items = array();
-		foreach ( $course->get_section_items_for_edit() as $section ) {
+		// Only users who can edit the course may see items of all statuses;
+		// read-only callers get publish-only (frontend semantics).
+		$sections_items = Permissions::can_edit_post( $course->get_id() )
+			? $course->get_section_items_for_edit()
+			: $course->get_section_items();
+		foreach ( $sections_items as $section ) {
 			$current_section_id = absint( $section->section_id ?? $section->id ?? 0 );
 			if ( $section_id > 0 && $section_id !== $current_section_id ) {
 				continue;

@@ -205,6 +205,7 @@ class CourseSectionItemModel {
 			$filter->run_query_count     = false;
 			$filter->only_fields         = [ CourseSectionItemsFilter::COL_SECTION_ID ];
 			$filter->return_string_query = true;
+			$filter->limit               = -1;
 
 			$query_get_list_section = $lp_section_db->get_section_items( $filter );
 
@@ -212,6 +213,7 @@ class CourseSectionItemModel {
 			$courseSectionDB                = CourseSectionDB::getInstance();
 			$filterSection                  = new CourseSectionFilter();
 			$filterSection->run_query_count = false;
+			$filterSection->limit           = -1;
 			$filterSection->where[]         = sprintf( 'AND section_id IN (%s)', $query_get_list_section );
 			$filterSection->only_fields     = [ CourseSectionFilter::COL_SECTION_COURSE_ID ];
 			$course_ids                     = $courseSectionDB->get_sections( $filterSection );

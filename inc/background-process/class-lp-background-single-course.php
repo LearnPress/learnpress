@@ -9,6 +9,7 @@
  * @version 1.0.2
  */
 
+use LearnPress\Databases\Course\CourseSectionItemsDB;
 use LearnPress\Models\CourseModel;
 use LearnPress\Models\CoursePostModel;
 use LearnPress\Models\PostModel;
@@ -139,11 +140,11 @@ if ( ! class_exists( 'LP_Background_Single_Course' ) ) {
 		 *
 		 * @throws Exception
 		 * @since 4.2.6.4
-		 * @version 1.0.0
+		 * @version 1.0.1
 		 */
 		protected function clean_data_invalid() {
 			// Delete items of course not in table Post, can error from old data, delete item, but not remove it in sections course
-			LP_Section_Items_DB::getInstance()->delete_item_not_in_tb_post( $this->lp_course->get_id() );
+			CourseSectionItemsDB::getInstance()->delete_item_not_in_tb_post( $this->lp_course->get_id() );
 		}
 
 		/**

@@ -134,34 +134,6 @@ class LP_Section_Items_DB extends LP_Database {
 	}
 
 	/**
-	 * Delete item on section of course not in table posts.
-	 *
-	 * @param int $course_id
-	 *
-	 * @throws Exception
-	 * Only delete rows of items not exists in table posts (deleted permanently),
-	 * items not publish (draft, pending, private, future, trash) keep position in sections.
-	 *
-	 * @since 4.2.6.4
-	 * @version 1.0.1
-	 */
-	public function delete_item_not_in_tb_post( int $course_id ) {
-		$filter_section = $this->wpdb->prepare(
-			"DELETE si
-			FROM $this->tb_lp_section_items AS si
-			INNER JOIN $this->tb_lp_sections AS s ON si.section_id = s.section_id
-			AND s.section_course_id = %d
-			LEFT JOIN $this->tb_posts AS p ON si.item_id = p.ID
-			WHERE p.ID IS NULL",
-			$course_id
-		);
-
-		$this->wpdb->query( $filter_section );
-
-		$this->check_execute_has_error();
-	}
-
-	/**
 	 * Insert data
 	 *
 	 * @param array $data

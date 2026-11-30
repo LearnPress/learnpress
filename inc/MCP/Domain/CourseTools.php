@@ -324,7 +324,11 @@ class CourseTools {
 		}
 
 		$sections = array();
-		foreach ( $course->get_section_items() as $section ) {
+		// Editors see items of all statuses; read-only callers get publish-only.
+		$sections_items = Permissions::can_edit_post( $course_id )
+			? $course->get_section_items_for_edit()
+			: $course->get_section_items();
+		foreach ( $sections_items as $section ) {
 			$items = array();
 			foreach ( $section->items as $item ) {
 				$items[] = array(

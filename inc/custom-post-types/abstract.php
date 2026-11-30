@@ -387,7 +387,7 @@ abstract class LP_Abstract_Post_Type {
 	 */
 	public function before_trash_post( int $post_id ) {
 		// Implement from child.
-		// Course item trashed keep position in sections, courses refreshed by CourseItemStatusService, since 4.3.3.
+		// Course item trashed keep position in sections, courses refreshed by CourseItemStatusService, since 4.5.1.
 	}
 
 	/**
@@ -608,40 +608,9 @@ abstract class LP_Abstract_Post_Type {
 	 * @param WP_Post $post
 	 *
 	 * @editor tungnx
-	 * @todo Review and move to place correct
 	 */
 	public function maybe_remove_assigned( $post = null ) {
-		global $wpdb;
-
-		if ( ! $post ) {
-			return;
-		}
-
-		$post_type   = $post->post_type;
-		$post_status = $post->post_status;
-
-		// If we are updating question
-		if ( LP_QUESTION_CPT === $post_type ) {
-
-			// If question is not published then delete it from quizzes
-			if ( $post_status !== 'publish' ) {
-				$query = $wpdb->prepare(
-					"
-                    DELETE FROM {$wpdb->learnpress_quiz_questions}
-                    WHERE question_id = %d
-                	",
-					$post->ID
-				);
-				$wpdb->query( $query );
-			}
-		}
-
-		/**
-		 * Course item (lesson, quiz...) not publish keep position in sections of course.
-		 * Only remove item from sections when item deleted permanently.
-		 * @see \LearnPress\Services\CourseItemStatusService::on_before_delete_post()
-		 * @since 4.3.3
-		 */
+		// Implement from child.
 	}
 
 	/**

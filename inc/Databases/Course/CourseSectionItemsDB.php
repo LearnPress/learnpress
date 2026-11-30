@@ -5,6 +5,7 @@ namespace LearnPress\Databases\Course;
 use Exception;
 use LearnPress\Databases\DataBase;
 use LearnPress\Filters\Course\CourseSectionItemsFilter;
+use LearnPress\Models\CourseModel;
 use LP_Helper;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -117,6 +118,91 @@ class CourseSectionItemsDB extends DataBase {
 		$filter->where[] = $this->wpdb->prepare( 'AND section_id = %d', $section_id );
 
 		$this->update_execute( $filter );
+	}
+
+	/**
+	 * Get first item id of course
+	 *
+	 * @param int $course_id
+	 *
+	 * @return int
+	 * @throws Exception
+	 * @since 4.5.1
+	 * @version 1.0.0
+	 */
+	public function get_first_item_id( int $course_id ): int {
+		$filter                  = new CourseSectionItemsFilter();
+		$filter->fields          = [ 'item_id' ];
+		$filter->limit           = 1;
+		$filter->run_query_count = false;
+		$filter->order_by        = 's.section_order ASC, si.item_order';
+		$filter->order           = 'ASC';
+		$filter->join[]          = "INNER JOIN $this->tb_lp_sections AS s ON si.section_id = s.section_id";
+		$filter->join[]          = "INNER JOIN $this->tb_posts AS p ON si.item_id = p.ID";
+		$filter->where[]         = $this->wpdb->prepare( 'AND s.section_course_id = %d', $course_id );
+		$filter->where[]         = "AND p.post_status = 'publish'";
+
+		$items = $this->get_section_items( $filter );
+
+		return ! empty( $items ) ? (int) $items[0]->item_id : 0;
+	}
+
+	/**
+	 * Get total items of course
+	 *
+	 * @param int $course_id
+	 *
+	 * @return array|null|object
+	 * @throws Exception
+	 * @since 4.5.1
+	 * @version 1.0.0
+	 */
+	public function get_total_items( int $course_id = 0 ) {
+		$item_types = CourseModel::item_types_support();
+
+		$filter                   = new CourseSectionItemsFilter();
+		$filter->collection       = $this->tb_lp_section_items;
+		$filter->collection_alias = 'si';
+		$filter->run_query_count  = false;
+		$filter->join[]           = "INNER JOIN $this->tb_lp_sections AS s ON s.section_id = si.section_id";
+		$filter->join[]           = "INNER JOIN $this->tb_posts AS p ON si.item_id = p.ID";
+		$filter->where[]          = $this->wpdb->prepare( 'AND s.section_course_id = %d', $course_id );
+		$filter->where[]          = "AND p.post_status = 'publish'";
+		$filter->limit            = 1;
+
+		$filter->fields[] = 'COUNT(si.item_id) AS count_items';
+		foreach ( $item_types as $item_type ) {
+			$filter->fields[] = $this->wpdb->prepare(
+				"SUM(si.item_type = %s) AS `$item_type`",
+				$item_type
+			);
+		}
+
+		$rows = $this->execute( $filter );
+
+		return $rows[0] ?? null;
+	}
+
+	/**
+	 * Delete items of course not in table posts (deleted permanently).
+	 * Items not publish (draft, pending, private, future, trash) keep position in sections.
+	 *
+	 * @param int $course_id
+	 *
+	 * @throws Exception
+	 * @since 4.5.1
+	 * @version 1.0.0
+	 */
+	public function delete_item_not_in_tb_post( int $course_id ) {
+		$filter                   = new CourseSectionItemsFilter();
+		$filter->collection       = $this->tb_lp_section_items;
+		$filter->collection_alias = 'si';
+		$filter->join[]           = "INNER JOIN $this->tb_lp_sections AS s ON si.section_id = s.section_id";
+		$filter->join[]           = "LEFT JOIN $this->tb_posts AS p ON si.item_id = p.ID";
+		$filter->where[]          = $this->wpdb->prepare( 'AND s.section_course_id = %d', $course_id );
+		$filter->where[]          = 'AND p.ID IS NULL';
+
+		$this->delete_execute( $filter );
 	}
 
 	/**

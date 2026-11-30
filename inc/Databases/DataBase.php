@@ -730,6 +730,14 @@ class DataBase {
 		$INNER_JOIN = apply_filters( 'lp/query/delete/inner_join', $INNER_JOIN, $filter );
 		$INNER_JOIN = implode( ' ', array_unique( $INNER_JOIN ) );
 
+		// Single-table DELETE with alias not supported on MySQL < 8.0.16,
+		if ( ! empty( $filter->collection_alias ) ) {
+			$COLLECTION .= ' AS ' . $filter->collection_alias;
+			if ( '' === $table ) {
+				$table = $filter->collection_alias;
+			}
+		}
+
 		$query = "
 			DELETE $table FROM $COLLECTION
 			$INNER_JOIN
@@ -796,7 +804,7 @@ class DataBase {
 			throw new Exception( __( 'Table name is required!', 'learnpress' ) . ' | ' . __FUNCTION__ );
 		}
 
-		if ( empty( $key_auto_increment ) || ! is_string( $key_auto_increment ) ) {
+		if ( ! is_string( $key_auto_increment ) ) {
 			throw new Exception( __( 'Key auto increment must be a string!', 'learnpress' ) . ' | ' . __FUNCTION__ );
 		}
 
@@ -806,8 +814,10 @@ class DataBase {
 			}
 		}
 
-		// unset key is auto increment.
-		unset( $data[ $key_auto_increment ] );
+		// Unset key is auto increment. Empty key for table without auto increment (key must keep in data).
+		if ( '' !== $key_auto_increment ) {
+			unset( $data[ $key_auto_increment ] );
+		}
 
 		$this->wpdb->insert( $table_name, $data );
 

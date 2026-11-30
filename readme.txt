@@ -1,4 +1,4 @@
-=== LearnPress - WordPress LMS Plugin for Create and Sell Online Courses ===
+=== LearnPress – WordPress LMS Plugin to Create and Sell Online Courses ===
 Contributors: thimpress, tungnx89, nhamdv, nguyenlammanh, tunnhn, phonglq.foobla, thongta, kendy73, leehld
 Donate link:
 Tags: elearning, education, course, lms, learning management system
