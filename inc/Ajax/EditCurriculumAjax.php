@@ -248,7 +248,9 @@ class EditCurriculumAjax extends AbstractAjax {
 			 */
 			$itemModel                 = $courseModel->get_item_model(
 				$courseSectionItemModel->item_id,
-				$courseSectionItemModel->item_type
+				$courseSectionItemModel->item_type,
+				true,
+				true
 			);
 			$response->data->item_link = $itemModel ? $itemModel->get_edit_link() : '';
 
@@ -308,7 +310,9 @@ class EditCurriculumAjax extends AbstractAjax {
 				$courseSectionItemAlias        = (object) get_object_vars( $courseSectionItem );
 				$itemModel                     = $courseModel->get_item_model(
 					$courseSectionItem->item_id,
-					$courseSectionItem->item_type
+					$courseSectionItem->item_type,
+					true,
+					true
 				);
 				$courseSectionItemAlias->title = $itemModel ? $itemModel->get_the_title() : '';
 				$response->data->html         .= AdminEditCurriculumTemplate::instance()->html_section_item(
@@ -442,8 +446,9 @@ class EditCurriculumAjax extends AbstractAjax {
 
 			/**
 			 * @var $itemModel PostModel
+			 * @var $courseModel CourseModel
 			 */
-			$itemModel = $courseModel->get_item_model( $item_id, $item_type );
+			$itemModel = $courseModel->get_item_model( $item_id, $item_type, true, true );
 			if ( ! $itemModel ) {
 				throw new Exception( __( 'Item not found', 'learnpress' ) );
 			}
@@ -487,8 +492,9 @@ class EditCurriculumAjax extends AbstractAjax {
 
 			/**
 			 * @var $itemModel LessonPostModel
+			 * @var $courseModel CourseModel
 			 */
-			$itemModel = $courseModel->get_item_model( $item_id, $item_type );
+			$itemModel = $courseModel->get_item_model( $item_id, $item_type, true, true );
 			if ( ! $itemModel ) {
 				throw new Exception( __( 'Item not found', 'learnpress' ) );
 			}

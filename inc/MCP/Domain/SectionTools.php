@@ -2,6 +2,8 @@
 
 namespace LearnPress\MCP\Domain;
 
+use Exception;
+use LearnPress\Databases\CourseSectionDB;
 use LearnPress\MCP\Mappers\ResponseMapper;
 use LearnPress\MCP\Support\Errors;
 use LearnPress\MCP\Support\Permissions;
@@ -189,26 +191,29 @@ class SectionTools {
 	 * Move a section to a 1-based position within its course.
 	 *
 	 * @param CoursePostModel $course_post Course post model.
-	 * @param int             $course_id   Course ID.
-	 * @param int             $section_id  Section being moved.
-	 * @param int             $position    Desired 1-based position.
+	 * @param int $course_id Course ID.
+	 * @param int $section_id Section being moved.
+	 * @param int $position Desired 1-based position.
 	 *
 	 * @return void
+	 * @throws Exception
 	 */
 	protected static function reorder_section( CoursePostModel $course_post, int $course_id, int $section_id, int $position ): void {
-		$course = CourseModel::find( $course_id, false );
-		if ( ! $course instanceof CourseModel ) {
+		$courseModel = CourseModel::find( $course_id, false );
+		if ( ! $courseModel instanceof CourseModel ) {
 			return;
 		}
-		$course->sections_items = null; // Force a fresh read from the relationship tables, not the JSON snapshot.
+
+		$sections = CourseSectionDB::getInstance()->get_sections_of_course( $course_id );
 
 		$ids = array();
-		foreach ( $course->get_section_items() as $section ) {
-			$ids[] = absint( $section->section_id ?? 0 );
+		foreach ( $sections as $section ) {
+			$section_id_found = absint( $section->section_id ?? 0 );
+			if ( $section_id_found > 0 && $section_id_found !== $section_id ) {
+				$ids[] = $section_id_found;
+			}
 		}
-		$ids = array_values( array_filter( $ids ) );
 
-		$ids   = array_values( array_diff( $ids, array( $section_id ) ) );
 		$index = max( 0, min( count( $ids ), $position - 1 ) );
 		array_splice( $ids, $index, 0, array( $section_id ) );
 
@@ -228,10 +233,11 @@ class SectionTools {
 		if ( ! $course instanceof CourseModel ) {
 			return array();
 		}
-		$course->sections_items = null; // Force a fresh read from the relationship tables, not the JSON snapshot.
+		$course->sections_items      = null; // Force a fresh read from the relationship tables, not the JSON snapshot.
+		$course->sections_items_edit = null;
 
 		$items = array();
-		foreach ( $course->get_section_items() as $section ) {
+		foreach ( $course->get_section_items_for_edit() as $section ) {
 			if ( absint( $section->section_id ?? 0 ) !== $section_id ) {
 				continue;
 			}

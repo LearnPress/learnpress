@@ -4,15 +4,9 @@ namespace LearnPress\Databases;
 
 use Exception;
 use LearnPress\Filters\CourseSectionFilter;
-use LearnPress\Models\CourseModel;
-use LearnPress\Models\CourseSectionItemModel;
-use LearnPress\Models\CourseSectionModel;
-use LearnPress\Models\PostModel;
 use LP_Helper;
 
-if ( ! defined( 'ABSPATH' ) ) {
-	exit; // Exit if accessed directly
-}
+defined( 'ABSPATH' ) || exit;
 
 /**
  * Class CourseSectionDB
@@ -20,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Refactor of LP_Section_DB
  *
  * @since 4.3.0
- * @version 1.0.0
+ * @version 1.0.1
  */
 class CourseSectionDB extends DataBase {
 	public static $_instance;
@@ -82,6 +76,67 @@ class CourseSectionDB extends DataBase {
 		}
 
 		return $this->execute( $filter, $total_rows );
+	}
+
+	/**
+	 * Get all sections of course (include sections empty items), order by section_order.
+	 *
+	 * @param int $course_id
+	 *
+	 * @return array
+	 * @throws Exception
+	 * @since 4.5.1
+	 * @version 1.0.0
+	 */
+	public function get_sections_of_course( int $course_id ): array {
+		$filter                    = new CourseSectionFilter();
+		$filter->section_course_id = $course_id;
+		$filter->limit             = -1;
+		$filter->run_query_count   = false;
+
+		$sections = $this->get_sections( $filter );
+
+		return is_array( $sections ) ? $sections : [];
+	}
+
+	/**
+	 * Get sections join items of course, order by section_order, item_order.
+	 * Each row has fields of section, item and post_status, post_title of item.
+	 *
+	 * @param int  $course_id
+	 * @param bool $for_edit false: only items publish (frontend), true: items of all statuses (edit curriculum).
+	 *
+	 * @return array
+	 * @throws Exception
+	 * @since 4.5.1
+	 * @version 1.0.0
+	 */
+	public function get_sections_items_of_course( int $course_id, bool $for_edit = false ): array {
+		$filter                    = new CourseSectionFilter();
+		$filter->section_course_id = $course_id;
+		$filter->limit             = -1;
+		$filter->run_query_count   = false;
+		$filter->only_fields       = [
+			'st.section_id',
+			'st.section_course_id',
+			'st.section_name',
+			'st.section_order',
+			'st.section_description',
+			'si.item_id',
+			'si.item_order',
+			'si.item_type',
+			'p.post_status',
+			'p.post_title',
+		];
+		$filter->join[]            = "INNER JOIN {$this->tb_lp_section_items} AS si ON si.section_id = st.section_id";
+		$filter->join[]            = "INNER JOIN {$this->tb_posts} AS p ON si.item_id = p.ID"
+			. ( $for_edit ? '' : " AND p.post_status = 'publish'" );
+		$filter->order_by          = 'st.section_order ASC, si.item_order';
+		$filter->order             = 'ASC';
+
+		$sections_items = $this->get_sections( $filter );
+
+		return is_array( $sections_items ) ? $sections_items : [];
 	}
 
 	/**

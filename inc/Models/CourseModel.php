@@ -15,6 +15,7 @@ namespace LearnPress\Models;
 
 use Exception;
 use LearnPress\Databases\Course\CourseSectionItemsDB;
+use LearnPress\Databases\CourseSectionDB;
 use LearnPress\Databases\UserItemsDB;
 use LearnPress\Filters\PostFilter;
 use LearnPress\Models\UserItems\UserCourseModel;
@@ -108,7 +109,7 @@ class CourseModel {
 	/**
 	 * @var array|null list sections items for edit curriculum (items publish, draft, pending, private, future, trash).
 	 * Saved to json of course, only valid when $sections_items is set.
-	 * @since 4.3.3
+	 * @since 4.5.1
 	 */
 	public $sections_items_edit;
 	/**
@@ -506,11 +507,12 @@ class CourseModel {
 	 * Frontend must use get_section_items().
 	 *
 	 * @return array
-	 * @since 4.3.3
+	 * @since 4.5.1
 	 * @version 1.0.1
 	 */
 	public function get_section_items_for_edit(): array {
-		if ( isset( $this->sections_items, $this->sections_items_edit ) && is_array( $this->sections_items_edit ) ) {
+		if ( isset( $this->sections_items, $this->sections_items_edit )
+			&& is_array( $this->sections_items_edit ) ) {
 			return $this->sections_items_edit;
 		}
 
@@ -556,13 +558,15 @@ class CourseModel {
 	 * @param int    $item_id
 	 * @param string $item_type Optional. Curriculum item type to match as well. Empty
 	 *                          keeps the legacy ID-only match for callers not yet migrated.
+	 * @param bool   $for_edit  Optional. True to search items of all statuses (admin/edit
+	 *                          context); false keeps publish-only (frontend).
 	 *
 	 * @return int
 	 * @since 4.2.8
-	 * @version 1.1.0
+	 * @version 1.1.1
 	 */
-	public function get_section_of_item( int $item_id, string $item_type = '' ): int {
-		$section_items = $this->get_section_items();
+	public function get_section_of_item( int $item_id, string $item_type = '', bool $for_edit = false ): int {
+		$section_items = $for_edit ? $this->get_section_items_for_edit() : $this->get_section_items();
 
 		foreach ( $section_items as $section ) {
 			if ( empty( $section->items ) ) {
@@ -717,21 +721,19 @@ class CourseModel {
 	 *
 	 * @return array
 	 * @since 4.1.6.9
-	 * @version 1.0.5
+	 * @version 1.0.6
 	 * @author tungnx
 	 */
 	private function get_sections_and_items_course_from_db_and_sort( bool $for_edit = false ): array {
-		$sections_items = [];
-		$course_id      = $this->get_id();
-		$lp_course_db   = LP_Course_DB::getInstance();
+		$sections_items    = [];
+		$course_id         = $this->get_id();
+		$course_section_db = CourseSectionDB::getInstance();
 
 		try {
-			$sections_results = $lp_course_db->get_sections( $course_id );
-			if ( $for_edit ) {
-				$sections_items_results = $lp_course_db->get_sections_and_items_for_edit( $course_id );
-			} else {
-				$sections_items_results = $lp_course_db->get_full_sections_and_items_course( $course_id );
-			}
+			$sections_results = $course_section_db->get_sections_of_course( $course_id );
+			// Frontend only get items publish, edit curriculum get items of all statuses.
+			$sections_items_results = $course_section_db->get_sections_items_of_course( $course_id, $for_edit );
+
 			$count_items      = count( $sections_items_results );
 			$index_items_last = $count_items - 1;
 			$section_current  = 0;
@@ -1347,18 +1349,25 @@ class CourseModel {
 	 * @param int $item_id
 	 * @param string $item_type
 	 * @param bool $check_assign | default true check assign item to course
+	 * @param bool $for_edit | default false. True to check assign against items of all
+	 *             statuses (admin/edit context); false keeps publish-only (frontend).
 	 *
 	 * @return mixed|false|null|WP_Post|PostModel
 	 * @since v4.2.7.6
-	 * @version 1.0.3
+	 * @version 1.0.4
 	 */
-	public function get_item_model( int $item_id, string $item_type, bool $check_assign = true ) {
+	public function get_item_model(
+		int $item_id,
+		string $item_type,
+		bool $check_assign = true,
+		bool $for_edit = false
+	) {
 		try {
 			$item = false;
 
 			// Find item has in section. Match the composite (item_id, item_type) identity,
 			// so a quiz ID can never resolve through a lesson request and vice versa.
-			$section_id = $this->get_section_of_item( $item_id, $item_type );
+			$section_id = $this->get_section_of_item( $item_id, $item_type, $for_edit );
 			if ( $check_assign && ! $section_id ) {
 				return $item;
 			}

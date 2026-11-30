@@ -417,7 +417,7 @@ class AdminEditCurriculumTemplate {
 		/**
 		 * @var $itemModel PostModel
 		 */
-		$itemModel = $courseModel->get_item_model( $item_id, $item_type );
+		$itemModel = $courseModel->get_item_model( $item_id, $item_type, true, true );
 
 		// Status of item, item not publish still keep position in section.
 		$item_status = $item->post_status ?? ( $itemModel->post_status ?? 'publish' );

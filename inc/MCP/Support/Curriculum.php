@@ -2,6 +2,7 @@
 
 namespace LearnPress\MCP\Support;
 
+use Exception;
 use LearnPress\Models\CourseModel;
 use LearnPress\Models\CoursePostModel;
 use LearnPress\Models\CourseSectionItemModel;
@@ -25,7 +26,7 @@ class Curriculum {
 	 * @return array|null { section_id, section_name, item_order, item_type } or null.
 	 */
 	public static function locate_item( CourseModel $course, int $item_id ) {
-		foreach ( $course->get_section_items() as $section ) {
+		foreach ( $course->get_section_items_for_edit() as $section ) {
 			$section_id   = absint( $section->section_id ?? 0 );
 			$section_name = (string) ( $section->section_name ?? '' );
 			$items        = is_array( $section->items ?? null ) ? $section->items : array();
@@ -69,13 +70,14 @@ class Curriculum {
 	 * Remove a lesson/quiz from a course section (relationship-only).
 	 *
 	 * @param int $section_id Section ID.
-	 * @param int $item_id    Item ID.
-	 * @param int $course_id  Course ID.
+	 * @param int $item_id Item ID.
+	 * @param int $course_id Course ID.
 	 *
 	 * @return bool True when a relationship row was found and removed.
+	 * @throws Exception
 	 */
 	public static function remove_item_from_section( int $section_id, int $item_id, int $course_id = 0 ): bool {
-		$relation = CourseSectionItemModel::find( $section_id, $item_id, true );
+		$relation = CourseSectionItemModel::find( $section_id, $item_id );
 		if ( ! $relation instanceof CourseSectionItemModel ) {
 			return false;
 		}
@@ -135,14 +137,15 @@ class Curriculum {
 	 *
 	 * Works for same-section reordering (old == new) and cross-section moves.
 	 *
-	 * @param CoursePostModel $course_post    Course post model.
-	 * @param int             $course_id      Course ID.
-	 * @param int             $item_id        Item post ID.
-	 * @param int             $new_section_id Target section ID.
-	 * @param int             $old_section_id Current section ID.
-	 * @param int             $position       Desired 1-based position; <= 0 appends.
+	 * @param CoursePostModel $course_post Course post model.
+	 * @param int $course_id Course ID.
+	 * @param int $item_id Item post ID.
+	 * @param int $new_section_id Target section ID.
+	 * @param int $old_section_id Current section ID.
+	 * @param int $position Desired 1-based position; <= 0 appends.
 	 *
 	 * @return void
+	 * @throws Exception
 	 */
 	public static function place_item(
 		CoursePostModel $course_post,
@@ -155,8 +158,9 @@ class Curriculum {
 		$course = CourseModel::find( $course_id, false );
 		$ids    = array();
 		if ( $course instanceof CourseModel ) {
-			$course->sections_items = null; // Force a fresh read from the relationship tables, not the JSON snapshot.
-			foreach ( $course->get_section_items() as $section ) {
+			$course->sections_items      = null; // Force a fresh read from the relationship tables, not the JSON snapshot.
+			$course->sections_items_edit = null;
+			foreach ( $course->get_section_items_for_edit() as $section ) {
 				if ( absint( $section->section_id ?? 0 ) !== $new_section_id ) {
 					continue;
 				}
@@ -198,7 +202,7 @@ class Curriculum {
 	 */
 	public static function collect_items( CourseModel $course, string $item_type, int $section_id = 0 ): array {
 		$items = array();
-		foreach ( $course->get_section_items() as $section ) {
+		foreach ( $course->get_section_items_for_edit() as $section ) {
 			$current_section_id = absint( $section->section_id ?? $section->id ?? 0 );
 			if ( $section_id > 0 && $section_id !== $current_section_id ) {
 				continue;

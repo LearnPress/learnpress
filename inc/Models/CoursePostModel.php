@@ -256,7 +256,7 @@ class CoursePostModel extends PostModel {
 		$courseSectionItemModel->save();
 
 		// For each section to find item then update section id of item and position of item in the new section
-		$sections_items = $courseModel->get_section_items();
+		$sections_items = $courseModel->get_section_items_for_edit();
 		foreach ( $sections_items as $section_items ) {
 			$section_id = $section_items->section_id ?? 0;
 

@@ -104,7 +104,7 @@ class CourseService {
 	 *
 	 * @throws Exception
 	 * @since 4.3.6
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	public function duplicate( CourseModel $courseModel ): CourseModel {
 		$coursePostModel = new CoursePostModel( $courseModel );
@@ -115,7 +115,7 @@ class CourseService {
 		$coursePostModelNew->save();
 
 		// Duplicate sections
-		$sections = $courseModel->get_section_items();
+		$sections = $courseModel->get_section_items_for_edit();
 		foreach ( $sections as $section ) {
 			$section_name        = $section->section_name ?? $section->title ?? '';
 			$section_description = $section->section_description ?? $section->description ?? '';

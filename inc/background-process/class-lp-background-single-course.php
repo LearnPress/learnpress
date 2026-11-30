@@ -88,20 +88,7 @@ if ( ! class_exists( 'LP_Background_Single_Course' ) ) {
 			$courseModel->get_first_item_id();
 			$courseModel->get_total_items();
 			$courseModel->get_section_items();
-			/**
-			 * Update for case data old, section_order and item_order begin = 0
-			 * Use items of all statuses (draft, pending, trash...), not only publish,
-			 * so items not publish keep their position in section.
-			 */
-			$sections_items = $courseModel->get_section_items_for_edit();
-			$section_curd   = new LP_Section_CURD( $courseModel->get_id() );
-			$section_ids    = LP_Database::get_values_by_key( $sections_items, 'section_id' );
-			$section_curd->update_sections_order( $section_ids );
-
-			foreach ( $sections_items as $section_items ) {
-				$section_curd->update_section_items( $section_items->section_id, $section_items->items );
-			}
-			// End
+			$courseModel->get_section_items_for_edit();
 			$courseModel->get_final_quiz();
 			$courseModel->get_categories();
 			$courseModel->get_tags();
