@@ -116,7 +116,7 @@ class LP_Assets extends LP_Abstract_Assets {
 					0
 				),
 				'lp-ai-assistant'    => new LP_Asset_Key(
-					self::url( 'css/frontend/ai-assistant' . self::$_min_assets . '.css' ),
+					self::url( 'css/frontend/ai-assistant' . $is_rtl . self::$_min_assets . '.css' ),
 					array(),
 					array( LP_PAGE_SINGLE_COURSE_CURRICULUM ),
 					1
@@ -568,14 +568,15 @@ class LP_Assets extends LP_Abstract_Assets {
 	 */
 	public function load_styles_on_head() {
 		$max_width         = esc_html( LP_Settings::get_option( 'width_container', '1290px' ) );
-		$padding_container = apply_filters( 'learn-press/container-padding-width', '1rem' );
+		$padding_container = esc_html( (string) apply_filters( 'learn-press/container-padding-width', '1rem' ) );
 		$primary_color     = esc_html( LP_Settings::get_option( 'primary_color' ) );
 		$secondary_color   = esc_html( LP_Settings::get_option( 'secondary_color' ) );
 		?>
 		<style id="learn-press-custom-css">
 			:root {
 				--lp-container-max-width: <?php echo $max_width; ?>;
-				--lp-cotainer-padding: <?php echo $padding_container; ?>;
+				--lp-container-padding: <?php echo $padding_container; ?>;
+				--lp-cotainer-padding: var(--lp-container-padding);
 				--lp-primary-color: <?php echo ! empty( $primary_color ) ? $primary_color : '#ffb606'; ?>;
 				--lp-secondary-color: <?php echo ! empty( $secondary_color ) ? $secondary_color : '#442e66'; ?>;
 			}

@@ -7,10 +7,10 @@ const Edit = ( props ) => {
 
 	return (
 		<div { ...blockProps }>
-			<div class="search-course">
+			<div className="search-course">
 				<input type="text" name="s" autocomplete="off" placeholder="Search for course content" />
 				<button name="submit" aria-label="Search for course content">
-					<i class="lp-icon-search"></i>
+					<i className="lp-icon-search"></i>
 				</button>
 			</div>
 		</div>

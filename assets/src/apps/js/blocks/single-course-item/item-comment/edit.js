@@ -10,17 +10,17 @@ const Edit = ( props ) => {
 			<div className="learn-press-comments">
 				<div className="comment-respond">
 					<h3 className="comment-reply-title">Leave a Reply</h3>
-					<p class="comment-form-comment">
+					<p className="comment-form-comment">
 						<label for="comment">
-							Comment <span class="required">*</span>
+							Comment <span className="required">*</span>
 						</label>{ ' ' }
 						<textarea name="comment" cols="45" rows="8" maxlength="65525"></textarea>
 					</p>
-					<p class="form-submit wp-block-button">
+					<p className="form-submit wp-block-button">
 						<input
 							name="submit"
 							type="submit"
-							class="submit wp-element-button"
+							className="submit wp-element-button"
 							value="Post Comment"
 						/>
 					</p>

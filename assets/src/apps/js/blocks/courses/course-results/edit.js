@@ -5,7 +5,7 @@ export const edit = ( props ) => {
 	return (
 		<>
 			<div { ...blockProps }>
-				<div class="course-results">
+				<div className="course-results">
 					{ sprintf( __( 'Showing %d-%d of %d results', 'learnpress' ), 1, 6, 20 ) }
 				</div>
 			</div>

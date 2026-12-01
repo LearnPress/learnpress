@@ -7,13 +7,13 @@ const Edit = ( props ) => {
 
 	return (
 		<div { ...blockProps }>
-			<div class="items-progress">
-				<span class="number">
-					<span class="items-completed">43</span> of 86 items
+			<div className="items-progress">
+				<span className="number">
+					<span className="items-completed">43</span> of 86 items
 				</span>
-				<div class="learn-press-progress">
+				<div className="learn-press-progress">
 					<div
-						class="learn-press-progress__active"
+						className="learn-press-progress__active"
 						data-value="50%"
 						style={ { left: '-50%' } }
 					></div>

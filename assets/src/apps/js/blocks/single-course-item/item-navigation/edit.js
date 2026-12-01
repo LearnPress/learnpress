@@ -7,14 +7,14 @@ const Edit = ( props ) => {
 
 	return (
 		<div { ...blockProps }>
-			<div class="course-item-nav" data-nav="all">
-				<div class="prev">
-					<div class="course-item-nav__name">Lesson 1</div>
+			<div className="course-item-nav" data-nav="all">
+				<div className="prev">
+					<div className="course-item-nav__name">Lesson 1</div>
 					<a>Prev</a>
 				</div>
 
-				<div class="next">
-					<div class="course-item-nav__name">Lesson 3</div>
+				<div className="next">
+					<div className="course-item-nav__name">Lesson 3</div>
 					<a>Next</a>
 				</div>
 			</div>

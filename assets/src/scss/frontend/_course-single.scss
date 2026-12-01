@@ -284,8 +284,8 @@
 		&__inner {
 			max-width: var(--lp-container-max-width);
 			margin: 0 auto;
-			padding-right: var(--lp-cotainer-padding);
-			padding-left: var(--lp-cotainer-padding);
+			padding-right: var(--lp-container-padding, var(--lp-cotainer-padding));
+			padding-left: var(--lp-container-padding, var(--lp-cotainer-padding));
 			padding-top: 40px;
 			padding-bottom: 40px;
 
@@ -625,8 +625,8 @@
 		&__inner {
 			max-width: var(--lp-container-max-width);
 			margin: 0 auto;
-			padding-right: var(--lp-cotainer-padding);
-			padding-left: var(--lp-cotainer-padding);
+			padding-right: var(--lp-container-padding, var(--lp-cotainer-padding));
+			padding-left: var(--lp-container-padding, var(--lp-cotainer-padding));
 		}
 
 		.course-meta {

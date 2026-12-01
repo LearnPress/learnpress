@@ -7,8 +7,8 @@ const Edit = ( props ) => {
 
 	return (
 		<div { ...blockProps }>
-			<a class="back-course" aria-label="Back to course">
-				<i class="lp-icon-times"></i>
+			<a className="back-course" aria-label="Back to course">
+				<i className="lp-icon-times"></i>
 			</a>
 		</div>
 	);

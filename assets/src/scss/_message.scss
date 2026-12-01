@@ -1,6 +1,6 @@
 $msg-success: #E7F6E9;
 $msg-error: #FFEBED;
-$msg-waring: #FEF8E1;
+$msg-warning: #FEF8E1;
 $msg-info: #E3F1FE;
 $msg-border-success: #28A746;
 $msg-border-error: #E31A1A;
@@ -12,7 +12,7 @@ $msg-border-info: #2E91FA;
 	display: flex;
 	align-items: center;
 	margin: 0 !important; // fix system WP override
-	padding: 10px 20px;
+	padding: 10px 12px;
 	border-radius: var( --lp-border-radius, 5px);
 	background-color: #E5F7FF;
 	color: #111111;
@@ -36,7 +36,7 @@ $msg-border-info: #2E91FA;
 		background-color: $msg-error;
 		//color: #FF3B30;
 		border: 1px solid $msg-border-error;
-		padding: 10px 20px; // to override style of WP for this class
+		padding: 10px 12px; // to override style of WP for this class
 
 		&::before {
 			content: "\f071";
@@ -45,7 +45,7 @@ $msg-border-info: #2E91FA;
  	}
 
 	&.warning {
-		background-color: $msg-waring;
+		background-color: $msg-warning;
 		//color: #FF9500;
 		border: 1px solid $msg-border-warning;
 
@@ -165,7 +165,7 @@ $msg-border-info: #2E91FA;
 			margin: 0 auto; // Fixed by on Backend of WP has style div.error
 		}
 		&.warning{
-			background-color: $msg-waring;
+			background-color: $msg-warning;
 			color: #fb9422;
 			padding: 12px 20px;
 			border: none;

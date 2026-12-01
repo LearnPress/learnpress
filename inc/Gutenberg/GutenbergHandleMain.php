@@ -99,12 +99,22 @@ class GutenbergHandleMain {
 				$block_template->ancestor = null;
 			}*/
 
+			$default_version = defined( 'LEARNPRESS_VERSION' ) ? (string) LEARNPRESS_VERSION : '1.0.0';
+			$asset           = method_exists( $block_template, 'get_asset_metadata' )
+				? $block_template->get_asset_metadata()
+				: [
+					'dependencies' => [],
+					'version'      => $default_version,
+				];
+			$is_debug        = class_exists( \LP_Debug::class ) && \LP_Debug::is_debug();
+			$script_version  = $is_debug ? uniqid() : $asset['version'];
+
 			// Register script to load on the Backend Edit.
 			wp_register_script(
 				$block_template->name, // Block name
 				$block_template->source_js, // Block script
-				[], // Dependencies
-				uniqid(), // Version,
+				$asset['dependencies'], // Dependencies
+				$script_version, // Version
 				[ 'strategy' => 'defer' ]
 			);
 

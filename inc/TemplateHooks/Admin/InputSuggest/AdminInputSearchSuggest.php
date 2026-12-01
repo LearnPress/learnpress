@@ -65,7 +65,7 @@ class AdminInputSearchSuggest {
 				$is_multiple ? 'data-type-select="multiple"' : ''
 			),
 			'input_search' => sprintf(
-				'<input type="text"
+				'<input type="search"
 					%s
 					class="lp-input-search-suggest"
 					autocomplete="off"

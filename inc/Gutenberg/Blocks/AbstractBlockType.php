@@ -132,8 +132,44 @@ abstract class AbstractBlockType extends WP_Block_Type {
 		return $this->namespace . '/' . $this->block_name;
 	}
 
+	protected function get_min_suffix(): string {
+		$base_path = LP_PLUGIN_PATH . 'assets/js/dist/blocks/' . $this->block_name;
+		$is_debug  = class_exists( \LP_Debug::class ) && \LP_Debug::is_debug();
+
+		if ( $is_debug && file_exists( $base_path . '.js' ) ) {
+			return '';
+		}
+
+		return file_exists( $base_path . '.min.js' ) ? '.min' : '';
+	}
+
 	protected function get_source_js() {
-		return LP_PLUGIN_URL . 'assets/js/dist/blocks/' . $this->block_name . '.js';
+		return LP_PLUGIN_URL . 'assets/js/dist/blocks/' . $this->block_name . $this->get_min_suffix() . '.js';
+	}
+
+	/**
+	 * Read Webpack-generated .asset.php metadata (dependencies & content-hash version) for this block.
+	 *
+	 * @return array{dependencies: array<int, string>, version: string}
+	 */
+	public function get_asset_metadata(): array {
+		$default_version = defined( 'LEARNPRESS_VERSION' ) ? (string) LEARNPRESS_VERSION : '1.0.0';
+		$asset_file      = LP_PLUGIN_PATH . 'assets/js/dist/blocks/' . $this->block_name . $this->get_min_suffix() . '.asset.php';
+
+		if ( file_exists( $asset_file ) ) {
+			$asset = include $asset_file;
+			if ( is_array( $asset ) ) {
+				return [
+					'dependencies' => is_array( $asset['dependencies'] ?? null ) ? $asset['dependencies'] : [],
+					'version'      => ! empty( $asset['version'] ) ? (string) $asset['version'] : $default_version,
+				];
+			}
+		}
+
+		return [
+			'dependencies' => [],
+			'version'      => $default_version,
+		];
 	}
 
 	protected function get_class_hash() {

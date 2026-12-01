@@ -8,12 +8,12 @@ const Edit = ( props ) => {
 	return (
 		<div { ...blockProps }>
 			<div id="learn-press-content-item">
-				<div class="content-item-scrollable">
-					<div class="content-item-wrap">
-						<div class="content-item-summary">
-							<h1 class="course-item-title lesson-title">Lesson 2</h1>
+				<div className="content-item-scrollable">
+					<div className="content-item-wrap">
+						<div className="content-item-summary">
+							<h1 className="course-item-title lesson-title">Lesson 2</h1>
 
-							<div class="content-item-description lesson-description">
+							<div className="content-item-description lesson-description">
 								<p>
 									Vidisse advesperascit mediocribus adulter everti fiant redderet sequens discimus
 									hinc licentiam lectulis levares

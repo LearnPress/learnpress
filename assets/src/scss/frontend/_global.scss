@@ -120,8 +120,8 @@ p {
 .lp-content-area {
 	max-width: var(--lp-container-max-width) !important;
 	margin: 0 auto;
-	padding-right: var(--lp-cotainer-padding);
-	padding-left: var(--lp-cotainer-padding);
+	padding-right: var(--lp-container-padding, var(--lp-cotainer-padding));
+	padding-left: var(--lp-container-padding, var(--lp-cotainer-padding));
 
 	&.learn-press-message {
 		margin-bottom: 24px;

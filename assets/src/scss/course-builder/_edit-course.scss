@@ -832,12 +832,6 @@
 		}
 	}
 
-	.cb-featured-image-actions {
-		display: flex;
-		flex-direction: row;
-		gap: 12px;
-	}
-
 	.cb-set-featured-image {
 		padding: 8px 16px;
 		border: 1px solid $cb-primary;
@@ -1770,12 +1764,6 @@
 		}
 	}
 
-	.cb-featured-image-actions {
-		display: flex;
-		flex-direction: row;
-		gap: 12px;
-	}
-
 	.cb-remove-featured-image,
 	.cb-set-featured-image {
 		padding: 10px 14px;
@@ -2531,17 +2519,13 @@
 // Apply mixin to wrappers
 // =============================================
 
-// Old wrapper (legacy layout)
-.lp-course-builder-content__section {
+// Apply course-edit-styles once across legacy and new layout wrappers
+.lp-course-builder-content__section,
+.lp-cb-tab-content .cb-section__course-edit {
 	@include course-edit-styles;
 }
 
-// New layout wrapper
 .lp-cb-tab-content {
-	.cb-section__course-edit {
-		@include course-edit-styles;
-	}
-
 	// Hide old header when inside new layout (already has header from render_detail_view)
 	.cb-section__header {
 		display: none !important;

@@ -358,7 +358,7 @@ class LP_Admin_Assets extends LP_Abstract_Assets {
 				),
 				'lp-admin'            => $lp_admin_js,
 				'lp-admin-mcp-api-keys' => new LP_Asset_Key(
-					$this->url( 'js/dist/admin/mcp-api-keys.js' ),
+					$this->url( 'js/dist/admin/mcp-api-keys' . self::$_min_assets . '.js' ),
 					[ 'lp-load-ajax' ],
 					[ 'learnpress_page_learn-press-settings' ],
 					0,
@@ -367,7 +367,7 @@ class LP_Admin_Assets extends LP_Abstract_Assets {
 					array( 'strategy' => 'defer' )
 				),
 				'lp-admin-webhooks'     => new LP_Asset_Key(
-					$this->url( 'js/dist/admin/webhooks.js' ),
+					$this->url( 'js/dist/admin/webhooks' . self::$_min_assets . '.js' ),
 					[ 'lp-load-ajax', 'lp-admin' ],
 					[ 'learnpress_page_learn-press-settings' ],
 					0,
