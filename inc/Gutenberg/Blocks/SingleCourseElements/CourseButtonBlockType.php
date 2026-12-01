@@ -134,7 +134,7 @@ class CourseButtonBlockType extends AbstractCourseBlockType {
 			preg_match( '#class="(.*)"#i', $wrapper, $class_wrapper_find );
 			if ( isset( $class_wrapper_find['1'] ) ) {
 				// Find class button lp to replace.
-				$pattern_btn_find = '#<button.*>.*</button>#i';
+				$pattern_btn_find = '#<button.*>.*</button>#is';
 				preg_match( $pattern_btn_find, $html_button, $lp_btn_find );
 				if ( isset( $lp_btn_find[0] ) ) {
 					preg_match( '#class="(.*)"#i', $lp_btn_find[0], $lp_btn_class_find );
