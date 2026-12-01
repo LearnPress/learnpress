@@ -75,7 +75,9 @@ class LPUserItemsDBTest extends BrainMonkeyTestCase {
 		$GLOBALS['wpdb'] = $this->wpdb;
 
 		// Loaded after the fake wpdb is set: the DB file calls LP_Course_DB::getInstance() at file level.
-		require_once LP_INC_PATH . 'class-lp-helper.php';
+		if ( ! class_exists( '\\LP_Helper', false ) ) {
+			require_once LP_INC_PATH . 'class-lp-helper.php';
+		}
 		require_once LP_INC_PATH . 'Databases/class-lp-db.php';
 		require_once LP_INC_PATH . 'Databases/class-lp-course-db.php';
 		require_once LP_INC_PATH . 'Databases/class-lp-user-items-db.php';

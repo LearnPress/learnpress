@@ -26,9 +26,15 @@ class CourseNoteAccessTest extends BrainMonkeyTestCase {
 	protected function setUp(): void {
 		parent::setUp();
 		defined( 'LP_PAGE_SINGLE_COURSE_CURRICULUM' ) || define( 'LP_PAGE_SINGLE_COURSE_CURRICULUM', 'lesson' );
-		eval( 'class LP_Page_Controller { public static function page_current() { return LP_PAGE_SINGLE_COURSE_CURRICULUM; } }
-			class LP_Global { public static $item; public static function course_item() { return self::$item; } }
-			class LP_Settings { public static function get_option($key, $default = "") { return $default; } }' );
+		if ( ! class_exists( 'LP_Page_Controller', false ) ) {
+			eval( 'class LP_Page_Controller { public static function page_current() { return LP_PAGE_SINGLE_COURSE_CURRICULUM; } }' );
+		}
+		if ( ! class_exists( 'LP_Global', false ) ) {
+			eval( 'class LP_Global { public static $item; public static function course_item() { return self::$item; } }' );
+		}
+		if ( ! class_exists( 'LP_Settings', false ) ) {
+			eval( 'class LP_Settings { public static function get_option($key, $default = "") { return $default; } }' );
+		}
 		\LP_Global::$item = new class() {
 			public function get_course_id() { return 10; }
 			public function get_id() { return 20; }

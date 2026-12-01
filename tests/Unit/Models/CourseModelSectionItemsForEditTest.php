@@ -7,6 +7,7 @@ namespace LearnPress\Tests\Unit\Models;
 use Brain\Monkey\Functions;
 use LearnPress\Databases\CourseSectionDB;
 use LearnPress\Models\CourseModel;
+use LearnPress\Models\LessonPostModel;
 use LearnPress\Tests\Helpers\BrainMonkeyTestCase;
 use Mockery;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
@@ -37,6 +38,35 @@ class CourseModelSectionItemsForEditTest extends BrainMonkeyTestCase {
 	protected function tearDown(): void {
 		CourseSectionDB::$_instance = null;
 		parent::tearDown();
+	}
+
+	/**
+	 * Create a CourseModel test double that isolates get_item_model() from wpdb/WP cache.
+	 *
+	 * @param array<string, mixed> $data
+	 * @param array<int, object>   $item_models Map of item_id => model returned by get_item_model().
+	 */
+	private function make_course( array $data = [ 'ID' => 5 ], array $item_models = [] ): CourseModel {
+		return new class( $data, $item_models ) extends CourseModel {
+			/**
+			 * @var array<int, object>
+			 */
+			private array $stub_item_models;
+
+			public function __construct( array $data, array $item_models ) {
+				$this->stub_item_models = $item_models;
+				parent::__construct( $data );
+			}
+
+			public function get_item_model(
+				int $item_id,
+				string $item_type,
+				bool $check_assign = true,
+				bool $for_edit = false
+			) {
+				return $this->stub_item_models[ $item_id ] ?? false;
+			}
+		};
 	}
 
 	/**
@@ -81,7 +111,7 @@ class CourseModelSectionItemsForEditTest extends BrainMonkeyTestCase {
 			]
 		);
 
-		$course   = new CourseModel( [ 'ID' => 5 ] );
+		$course   = $this->make_course( [ 'ID' => 5 ] );
 		$sections = $course->get_section_items_for_edit();
 
 		$this->assertCount( 2, $sections );
@@ -91,13 +121,58 @@ class CourseModelSectionItemsForEditTest extends BrainMonkeyTestCase {
 		$this->assertSame( 'trash', $sections[1]->items[0]->post_status );
 	}
 
+	public function test_get_section_items_for_edit_populates_lesson_preview(): void {
+		$this->expect_db(
+			[ $this->section( 1, 1 ) ],
+			[
+				$this->row( 1, 1, 11, 1, 'publish' ),
+				$this->row( 1, 1, 12, 2, 'draft' ),
+			]
+		);
+
+		$preview_lesson = Mockery::mock( LessonPostModel::class );
+		$preview_lesson->shouldReceive( 'has_preview' )->once()->andReturn( true );
+
+		$regular_lesson = Mockery::mock( LessonPostModel::class );
+		$regular_lesson->shouldReceive( 'has_preview' )->once()->andReturn( false );
+
+		$course   = $this->make_course(
+			[ 'ID' => 5 ],
+			[
+				11 => $preview_lesson,
+				12 => $regular_lesson,
+			]
+		);
+		$sections = $course->get_section_items_for_edit();
+
+		$this->assertCount( 1, $sections );
+		$this->assertTrue( $sections[0]->items[0]->preview );
+		$this->assertFalse( $sections[0]->items[1]->preview );
+	}
+
 	public function test_get_section_items_frontend_gets_only_publish_items(): void {
 		$this->expect_db( [ $this->section( 1, 1 ) ], [], false );
 
-		$sections = ( new CourseModel( [ 'ID' => 5 ] ) )->get_section_items();
+		$sections = $this->make_course( [ 'ID' => 5 ] )->get_section_items();
 
 		$this->assertCount( 1, $sections );
 		$this->assertSame( [], $sections[0]->items );
+	}
+
+	public function test_get_section_items_invalidates_stale_sections_items_edit(): void {
+		$this->expect_db( [ $this->section( 1, 1 ) ], [], false );
+
+		$course = $this->make_course(
+			[
+				'ID'                  => 5,
+				'sections_items'      => null,
+				'sections_items_edit' => [ (object) [ 'section_id' => 99, 'items' => [] ] ],
+			]
+		);
+
+		$course->get_section_items();
+
+		$this->assertNull( $course->sections_items_edit );
 	}
 
 	public function test_get_section_items_for_edit_keeps_empty_sections_and_sets_edit_key(): void {
@@ -106,7 +181,7 @@ class CourseModelSectionItemsForEditTest extends BrainMonkeyTestCase {
 			[ $this->row( 1, 1, 11, 1, 'pending' ) ]
 		);
 
-		$course   = new CourseModel( [ 'ID' => 5 ] );
+		$course   = $this->make_course( [ 'ID' => 5 ] );
 		$sections = $course->get_section_items_for_edit();
 
 		$this->assertCount( 2, $sections );
@@ -122,7 +197,7 @@ class CourseModelSectionItemsForEditTest extends BrainMonkeyTestCase {
 		$this->db->shouldNotReceive( 'get_sections_items_of_course' );
 
 		$cached = [ (object) [ 'section_id' => 1, 'items' => [] ] ];
-		$course = new CourseModel(
+		$course = $this->make_course(
 			[
 				'ID'                  => 5,
 				'sections_items'      => [],
@@ -137,7 +212,7 @@ class CourseModelSectionItemsForEditTest extends BrainMonkeyTestCase {
 		$this->expect_db( [ $this->section( 1, 1 ) ], [ $this->row( 1, 1, 11, 1, 'draft' ) ] );
 
 		// sections_items null = curriculum changed, edit key is stale.
-		$course = new CourseModel(
+		$course = $this->make_course(
 			[
 				'ID'                  => 5,
 				'sections_items'      => null,
