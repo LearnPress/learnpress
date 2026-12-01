@@ -312,8 +312,8 @@ if ( ! class_exists( 'LP_Course_Post_Type' ) ) {
 						continue;
 					}
 
-					$alias            = 'tr_' . $taxonomy;
-					$filter->join[]   = "INNER JOIN {$post_db->wpdb->term_relationships} {$alias}
+					$alias           = 'tr_' . $taxonomy;
+					$filter->join[]  = "INNER JOIN {$post_db->wpdb->term_relationships} {$alias}
 						ON {$alias}.object_id = p.ID";
 					$filter->where[] = 'AND ' . $alias . '.term_taxonomy_id IN (' . implode( ',', $tt_ids ) . ')';
 				}

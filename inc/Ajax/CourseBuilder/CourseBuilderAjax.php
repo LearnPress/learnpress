@@ -1291,11 +1291,7 @@ class CourseBuilderAjax extends AbstractAjax {
 				}*/
 
 				if ( $course_id ) {
-					$courseModelCache = CourseModel::find( $course_id, true );
-					if ( $courseModelCache ) {
-						$courseModelCache->sections_items = null;
-						$courseModelCache->save();
-					}
+					$this->clean_course_curriculum_cache( (int) $course_id );
 				}
 
 				$response->message = __( 'Update lesson successfully', 'learnpress' );
@@ -1303,11 +1299,6 @@ class CourseBuilderAjax extends AbstractAjax {
 
 			if ( $settings ) {
 				$this->save_lesson_settings_to_model( $lesson_model, $data );
-			}
-
-			// Remove lesson from curriculum if status is not public
-			if ( ! empty( $target_status ) && $target_status !== 'publish' ) {
-				$this->remove_course_item_from_curriculum( $lesson_id, $course_id );
 			}
 
 			$response->status              = 'success';
@@ -1342,10 +1333,11 @@ class CourseBuilderAjax extends AbstractAjax {
 				if ( $course_id ) {
 					$courseModelForHtml = CourseModel::find( $course_id, true );
 					if ( $courseModelForHtml && $lesson_model_for_html ) {
-						$item            = new stdClass();
-						$item->item_id   = $lesson_id;
-						$item->title     = $lesson_model_for_html->post_title;
-						$item->item_type = LP_LESSON_CPT;
+						$item              = new stdClass();
+						$item->item_id     = $lesson_id;
+						$item->title       = $lesson_model_for_html->post_title;
+						$item->item_type   = LP_LESSON_CPT;
+						$item->post_status = $lesson_model_for_html->post_status;
 						AdminEditCurriculumTemplate::instance()->context_data = [ 'is_course_builder' => true ];
 						$response->data->section_item_html                    = AdminEditCurriculumTemplate::instance()->html_section_item( $courseModelForHtml, $item );
 					}
@@ -1452,8 +1444,10 @@ class CourseBuilderAjax extends AbstractAjax {
 				$saved_lesson_status = $status;
 			}
 
-			if ( $saved_lesson_status !== 'publish' ) {
+			if ( 'delete' === $status ) {
 				$this->remove_course_item_from_curriculum( $lesson_id, $course_id );
+			} elseif ( $course_id > 0 ) {
+				$this->clean_course_curriculum_cache( $course_id );
 			}
 
 			$response->data->status              = $saved_lesson_status;
@@ -1670,11 +1664,7 @@ class CourseBuilderAjax extends AbstractAjax {
 				$quiz_model->save();
 
 				if ( $course_id ) {
-					$courseModelCache = CourseModel::find( $course_id, true );
-					if ( $courseModelCache ) {
-						$courseModelCache->sections_items = null;
-						$courseModelCache->save();
-					}
+					$this->clean_course_curriculum_cache( (int) $course_id );
 				}
 
 				$response->message = __( 'Update quiz successfully', 'learnpress' );
@@ -1682,11 +1672,6 @@ class CourseBuilderAjax extends AbstractAjax {
 
 			if ( $settings ) {
 				$this->save_quiz_settings_to_model( $quiz_model, $data );
-			}
-
-			// Remove quiz from curriculum if status is not public
-			if ( $target_status !== 'publish' ) {
-				$this->remove_course_item_from_curriculum( $quiz_id, $course_id );
 			}
 
 			$response->status             = 'success';
@@ -1724,10 +1709,11 @@ class CourseBuilderAjax extends AbstractAjax {
 				if ( $course_id ) {
 					$courseModelForHtml = CourseModel::find( $course_id, true );
 					if ( $courseModelForHtml && $quiz_model_for_html ) {
-						$item            = new stdClass();
-						$item->item_id   = $quiz_id;
-						$item->title     = $quiz_model_for_html->post_title;
-						$item->item_type = LP_QUIZ_CPT;
+						$item              = new stdClass();
+						$item->item_id     = $quiz_id;
+						$item->title       = $quiz_model_for_html->post_title;
+						$item->item_type   = LP_QUIZ_CPT;
+						$item->post_status = $quiz_model_for_html->post_status;
 						AdminEditCurriculumTemplate::instance()->context_data = [ 'is_course_builder' => true ];
 						$response->data->section_item_html                    = AdminEditCurriculumTemplate::instance()->html_section_item( $courseModelForHtml, $item );
 					}
@@ -1873,8 +1859,10 @@ class CourseBuilderAjax extends AbstractAjax {
 				$saved_quiz_status = $status;
 			}
 
-			if ( $saved_quiz_status !== 'publish' ) {
+			if ( 'delete' === $status ) {
 				$this->remove_course_item_from_curriculum( $quiz_id, $course_id );
+			} elseif ( $course_id > 0 ) {
+				$this->clean_course_curriculum_cache( $course_id );
 			}
 
 			$response->data->status              = $saved_quiz_status;
@@ -2216,8 +2204,10 @@ class CourseBuilderAjax extends AbstractAjax {
 				return;
 			}
 
-			$courseModel->sections_items = null;
-			$courseModel->total_items    = null;
+			$courseModel->sections_items      = null;
+			$courseModel->sections_items_edit = null;
+			$courseModel->total_items         = null;
+			$courseModel->first_item_id       = null;
 			$courseModel->save( true );
 		} catch ( Throwable $e ) {
 			error_log( __METHOD__ . ': ' . $e->getMessage() );

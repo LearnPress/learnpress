@@ -569,7 +569,7 @@ abstract class LP_Abstract_Post_Type {
 
 			$course_id = $wpdb->get_var( $query );
 			if ( $course_id ) {
-				return __( 'This item has already been assigned to the course. It will be removed from the course if it is not published.', 'learnpress' );
+				return __( 'This item has already been assigned to the course. It will be hidden on the frontend if it is not published.', 'learnpress' );
 			}
 		} elseif ( LP_QUESTION_CPT === $post_type ) {
 			$query = $wpdb->prepare(

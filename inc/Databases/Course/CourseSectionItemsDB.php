@@ -132,7 +132,7 @@ class CourseSectionItemsDB extends DataBase {
 	 */
 	public function get_first_item_id( int $course_id ): int {
 		$filter                  = new CourseSectionItemsFilter();
-		$filter->fields          = [ 'item_id' ];
+		$filter->only_fields     = [ 'si.item_id' ];
 		$filter->limit           = 1;
 		$filter->run_query_count = false;
 		$filter->order_by        = 's.section_order ASC, si.item_order';
@@ -172,9 +172,14 @@ class CourseSectionItemsDB extends DataBase {
 
 		$filter->fields[] = 'COUNT(si.item_id) AS count_items';
 		foreach ( $item_types as $item_type ) {
+			$item_type_safe = sanitize_key( (string) $item_type );
+			if ( '' === $item_type_safe ) {
+				continue;
+			}
+
 			$filter->fields[] = $this->wpdb->prepare(
-				"SUM(si.item_type = %s) AS `$item_type`",
-				$item_type
+				"SUM(si.item_type = %s) AS `{$item_type_safe}`",
+				$item_type_safe
 			);
 		}
 

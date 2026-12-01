@@ -80,10 +80,19 @@ if ( ! class_exists( 'LP_Question_Post_Type' ) ) {
 				$filter->run_query_count = false;
 				$quiz_question_rows      = $quiz_questions_db->get_quiz_questions( $filter );
 
+				if ( empty( $quiz_question_rows ) ) {
+					return;
+				}
+
+				$filter_delete             = new QuizQuestionsFilter();
+				$filter_delete->collection = $quiz_questions_db->tb_lp_quiz_questions;
+				$filter_delete->where[]    = $quiz_questions_db->wpdb->prepare( 'AND question_id = %d', $post->ID );
+				$quiz_questions_db->delete_execute( $filter_delete );
+
 				foreach ( $quiz_question_rows as $row ) {
 					try {
 						$quizQuestionModel = new QuizQuestionModel( $row );
-						$quizQuestionModel->delete();
+						$quizQuestionModel->clean_caches();
 					} catch ( Throwable $e ) {
 						LP_Debug::error_log( $e );
 					}

@@ -68,8 +68,10 @@ class CourseJsonDB extends DataBase {
 			$filter->where[]    = $this->wpdb->prepare( "AND $ca.post_status IN (" . $post_status_format . ')', $filter->post_status );
 		}
 
-		// Exclude status auto-draft, because Admin of WP not show auto-draft in list post, so all front-end and back-end of LP also not show auto-draft
-		if ( ! in_array( 'auto-draft', $filter->post_status, true ) ) {
+		// Exclude status auto-draft on list queries, because Admin of WP not show auto-draft in list post, so all front-end and back-end of LP also not show auto-draft.
+		// Keep auto-draft reachable when looking up directly by ID (e.g. CourseModel::find/save checking row existence).
+		if ( empty( $filter->ID )
+			&& ! in_array( 'auto-draft', $filter->post_status, true ) ) {
 			$filter->where[] = $this->wpdb->prepare( "AND $ca.post_status != %s", 'auto-draft' );
 		}
 
@@ -86,8 +88,8 @@ class CourseJsonDB extends DataBase {
 
 		// Course ids
 		if ( ! empty( $filter->ids ) ) {
-			$ids        = array_map( 'absint', $filter->ids );
-			$ids_format = join( ',', $ids );
+			$ids             = array_map( 'absint', $filter->ids );
+			$ids_format      = join( ',', $ids );
 			$filter->where[] = "AND $ca.ID IN ($ids_format)";
 		}
 

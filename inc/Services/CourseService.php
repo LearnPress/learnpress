@@ -130,7 +130,13 @@ class CourseService {
 			// Duplicate items for section
 			$items = $section->items ?? [];
 			foreach ( $items as $item ) {
-				$item_title   = $item->title ?? '';
+				$item_status = (string) ( $item->post_status ?? 'publish' );
+				// Do not duplicate trashed items into the new course.
+				if ( 'trash' === $item_status ) {
+					continue;
+				}
+
+				$item_title   = (string) ( $item->title ?? '' );
 				$item_type    = $item->type ?? $item->item_type ?? '';
 				$item_content = '';
 
@@ -138,6 +144,13 @@ class CourseService {
 				$item_post = get_post( $item->item_id ?? $item->id ?? 0 );
 				if ( $item_post ) {
 					$item_content = $item_post->post_content ?? '';
+					if ( '' === $item_title ) {
+						$item_title = (string) ( $item_post->post_title ?? '' );
+					}
+				}
+
+				if ( '' === trim( $item_title ) ) {
+					$item_title = __( '(no title)', 'learnpress' );
 				}
 
 				$courseSectionModel->create_item_and_add(
@@ -145,6 +158,7 @@ class CourseService {
 						'item_title'   => $item_title,
 						'item_type'    => $item_type,
 						'item_content' => $item_content,
+						'item_status'  => $item_status,
 					]
 				);
 			}

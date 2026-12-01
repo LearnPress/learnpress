@@ -127,10 +127,12 @@ class SampleDataService {
 		unset( $courseModel->first_item_id );
 		unset( $courseModel->total_items );
 		unset( $courseModel->sections_items );
+		unset( $courseModel->sections_items_edit );
 		unset( $courseModel->meta_data->_lp_final_quiz );
 		$courseModel->get_first_item_id();
 		$courseModel->get_total_items();
 		$courseModel->get_section_items();
+		$courseModel->get_section_items_for_edit();
 		$courseModel->get_final_quiz();
 		$courseModel->save();
 

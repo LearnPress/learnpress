@@ -484,6 +484,9 @@ class CourseModel {
 			return $this->sections_items;
 		}
 
+		// sections_items was reset, so any cached sections_items_edit is stale too.
+		$this->sections_items_edit = null;
+
 		try {
 			$this->sections_items = $this->get_sections_and_items_course_from_db_and_sort();
 		} catch ( Throwable $e ) {
@@ -763,17 +766,14 @@ class CourseModel {
 				$item->item_order = $item_order;
 				$item->type       = $sections_item->item_type;
 				$item->item_type  = $sections_item->item_type;
+				$item->title = html_entity_decode( $sections_item->post_title ?? '' );
 				if ( $for_edit ) {
 					$item->post_status = $sections_item->post_status ?? '';
-					$item->title       = html_entity_decode( $sections_item->post_title ?? '' );
-				} else {
+				}
+				if ( LP_LESSON_CPT === $item->item_type ) {
 					$item_tmp = $this->get_item_model( (int) $item->id, (string) $item->type, false );
-					if ( $item_tmp ) {
-						$item->title = html_entity_decode( $item_tmp->post_title ?? '' );
-						if ( LP_LESSON_CPT === $item->item_type ) {
-							/** @var $item_tmp LessonPostModel */
-							$item->preview = $item_tmp->has_preview();
-						}
+					if ( $item_tmp instanceof LessonPostModel ) {
+						$item->preview = $item_tmp->has_preview();
 					}
 				}
 
@@ -1398,7 +1398,7 @@ class CourseModel {
 				$filter->post_type = $item_type;
 				$item              = PostModel::get_item_model_from_db( $filter );
 			}
-		} catch ( Exception $e ) {
+		} catch ( Throwable $e ) {
 			LP_Debug::error_log( $e );
 		}
 

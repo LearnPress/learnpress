@@ -270,7 +270,8 @@ class CoursePostModel extends PostModel {
 		}
 
 		// Clear cache
-		$courseModel->sections_items = null;
+		$courseModel->sections_items      = null;
+		$courseModel->sections_items_edit = null;
 	}
 
 	public function check_capabilities_create(): bool {
