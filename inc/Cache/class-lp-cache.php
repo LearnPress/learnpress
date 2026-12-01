@@ -155,10 +155,13 @@ class LP_Cache {
 	public function save_cache_keys( string $key_group, string $key_cache_new ) {
 		try {
 			$keys = $this->get_cache( $key_group );
-			if ( false === $keys ) {
-				$keys_cache = array();
-			} else {
-				$keys_cache = is_array( $keys ) ? $keys : LP_Helper::json_decode( $keys, true );
+			if ( is_string( $keys ) ) {
+				$keys = json_decode( $keys, true );
+			}
+			$keys_cache = is_array( $keys ) ? $keys : array();
+
+			if ( in_array( $key_cache_new, $keys_cache, true ) ) {
+				return;
 			}
 
 			$keys_cache[] = $key_cache_new;

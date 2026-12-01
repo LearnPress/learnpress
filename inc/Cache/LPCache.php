@@ -263,10 +263,13 @@ class LPCache {
 	 */
 	public function save_cache_keys( string $key_group, string $key_cache_new ) {
 		try {
-			$keys       = $this->get_cache( $key_group );
-			$keys_cache = false === $keys ? array() : $keys;
+			$keys = $this->get_cache( $key_group, 'array' );
+			if ( is_string( $keys ) ) {
+				$keys = json_decode( $keys, true );
+			}
+			$keys_cache = is_array( $keys ) ? $keys : array();
 
-			if ( in_array( $key_cache_new, $keys_cache ) ) {
+			if ( in_array( $key_cache_new, $keys_cache, true ) ) {
 				return;
 			}
 
@@ -292,8 +295,16 @@ class LPCache {
 				return;
 			}
 
-			foreach ( $keys as $key ) {
-				$this->clear( $key );
+			if ( is_string( $keys ) ) {
+				$keys = json_decode( $keys, true );
+			}
+
+			if ( is_array( $keys ) ) {
+				foreach ( $keys as $key ) {
+					if ( is_string( $key ) && '' !== $key ) {
+						$this->clear( $key );
+					}
+				}
 			}
 
 			$this->clear( $key_group );

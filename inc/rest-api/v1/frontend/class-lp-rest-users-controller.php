@@ -313,7 +313,7 @@ class LP_REST_Users_Controller extends LP_Abstract_REST_Controller {
 			$quiz_id    = absint( $request['item_id'] ?? 0 );
 			$course_id  = absint( $request['course_id'] ?? 0 );
 			$answered   = $request['answered'] ?? [];
-			$time_spend = $request['time_spend'] ?? 0;
+			$time_spend = absint( $request['time_spend'] ?? 0 );
 			$userModel  = UserModel::find( $user_id, true );
 
 			$courseModel = CourseModel::find( $course_id, true );
@@ -343,7 +343,13 @@ class LP_REST_Users_Controller extends LP_Abstract_REST_Controller {
 				$userQuizModelFake->ref_type  = LP_COURSE_CPT;
 				$result                       = $userQuizModelFake->calculate_quiz_result( $answered );
 
-				// Set time spent
+				// Set time spent capped by quiz duration
+				if ( class_exists( 'LP_Duration' ) ) {
+					$duration = ( new LP_Duration( $quizPostModel->get_duration() ) )->get();
+					if ( $duration > 0 ) {
+						$time_spend = min( $time_spend, $duration );
+					}
+				}
 				$interval             = gmdate( 'H:i:s', $time_spend );
 				$result['time_spend'] = $interval;
 				// End

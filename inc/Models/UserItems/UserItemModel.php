@@ -492,6 +492,7 @@ class UserItemModel {
 			// Update data for table user_item_results
 			if ( $this->must_create_new_data_table_result ) {
 				$this->create_data_table_result();
+				$this->must_create_new_data_table_result = 0;
 			} else {
 				$this->update_data_table_result();
 			}

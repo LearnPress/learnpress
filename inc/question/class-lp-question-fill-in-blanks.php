@@ -379,24 +379,42 @@ if ( ! class_exists( 'LP_Question_Fill_In_Blanks' ) ) {
 					$return['answered'] = array();
 
 					if ( ! empty( $blanks ) ) {
+						$normalized_answers = array();
+						if ( is_array( $user_answer ) ) {
+							foreach ( $user_answer as $answer_id => $answer_value ) {
+								if ( ! is_scalar( $answer_value ) ) {
+									continue;
+								}
+
+								$answer_id = trim( (string) $answer_id );
+								if ( '' === $answer_id || array_key_exists( $answer_id, $normalized_answers ) ) {
+									continue;
+								}
+
+								$normalized_answers[ $answer_id ] = (string) $answer_value;
+							}
+						}
+
 						$total_field_input    = count( $blanks );
 						$total_answer_correct = 0;
 
-						foreach ( $user_answer as $answer_id => $answer_value ) {
-							$answer_id = trim( $answer_id );
+						foreach ( $blanks as $blank ) {
+							$blank_id = isset( $blank['id'] ) ? trim( (string) $blank['id'] ) : '';
+							if ( '' === $blank_id
+								|| ! array_key_exists( $blank_id, $normalized_answers )
+								|| array_key_exists( $blank_id, $return['blanks'] ) ) {
+								continue;
+							}
 
-							foreach ( $blanks as $blank ) {
-								if ( $answer_id === $blank['id'] ) {
-									$user_fill     = trim( $answer_value );
-									$blank_correct = $this->check_answer( $blank, $answer_value );
+							$answer_value  = $normalized_answers[ $blank_id ];
+							$user_fill     = trim( $answer_value );
+							$blank_correct = $this->check_answer( $blank, $answer_value );
 
-									$return['blanks'][ $answer_id ]   = $blank_correct;
-									$return['answered'][ $answer_id ] = $user_fill;
+							$return['blanks'][ $blank_id ]   = $blank_correct;
+							$return['answered'][ $blank_id ] = $user_fill;
 
-									if ( $blank_correct ) {
-										$total_answer_correct++;
-									}
-								}
+							if ( $blank_correct ) {
+								++$total_answer_correct;
 							}
 						}
 

@@ -844,7 +844,9 @@ class UserCourseModel extends UserItemModel {
 
 			if ( $quiz_result ) {
 				if ( ! isset( $quiz_result['result'] ) ) {
-					$evaluate['result'] = $quiz_result['user_mark'] * 100 / $quiz_result['mark'];
+					$evaluate['result'] = ! empty( $quiz_result['mark'] )
+						? $quiz_result['user_mark'] * 100 / $quiz_result['mark']
+						: 0;
 				} else {
 					$evaluate['result'] = $quiz_result['result'];
 				}
@@ -1018,7 +1020,7 @@ class UserCourseModel extends UserItemModel {
 	 * @return bool|WP_Error
 	 *
 	 * @since 4.2.7.5
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	public function can_finish() {
 		$can_finish = true;
@@ -1040,7 +1042,7 @@ class UserCourseModel extends UserItemModel {
 					CoursePostModel::META_KEY_HAS_FINISH,
 					'yes'
 				);
-				if ( $allow_finish_when_all_item_completed ) {
+				if ( 'yes' === $allow_finish_when_all_item_completed ) {
 					$course_total_items_obj = $courseModel->get_total_items();
 					if ( $course_total_items_obj && $course_results['completed_items'] < $course_total_items_obj->count_items ) {
 						throw new Exception( __( 'You must complete all items in course', 'learnpress' ) );

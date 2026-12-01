@@ -641,7 +641,7 @@ class AdminCreateCourseAITemplate {
 				),
 				sprintf(
 					'<a href="%s" target="_blank">%s</a>',
-					esc_url( 'https://learnpresslms.com/docs/learnpress/guide-to-using-ai-to-create-courses-in-learpress/' ),
+					esc_url( 'https://learnpresslms.com/docs/learnpress/guide-to-using-ai-to-create-courses-in-learnpress/' ),
 					esc_html__( 'View LearnPress AI documentation.', 'learnpress' ),
 				),
 			),

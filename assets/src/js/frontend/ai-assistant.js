@@ -151,7 +151,7 @@ export class AIAssistantWidget {
 	}
 
 	bindQuizCompletedHook() {
-		if ( this.config.itemType === 'lp_quiz' ) {
+		if ( this.config.itemType !== 'lp_quiz' ) {
 			return;
 		}
 
