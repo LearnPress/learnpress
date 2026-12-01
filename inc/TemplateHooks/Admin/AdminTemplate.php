@@ -241,6 +241,45 @@ class AdminTemplate {
 	}
 
 	/**
+	 * Render backend navigation tabs.
+	 *
+	 * @param array $data Nav tab configuration. Accepts:
+	 *                    - classes: CSS classes for the wrapper.
+	 *                    - items:   Array of HTML anchors for each tab item.
+	 *
+	 * @return string HTML markup for the nav tabs.
+	 * @since 4.5.1
+	 * @version 1.0.0
+	 */
+	public static function html_nav_tabs( array $data = [] ): string {
+		$classes = $data['classes'] ?? '';
+		$items   = $data['items'] ?? [];
+
+		if ( empty( $items ) ) {
+			return '';
+		}
+
+		$html_tab_item = '';
+		foreach ( $items as $item ) {
+			$html_tab_item .= sprintf(
+				'<li class="lp-be-nav-tab__item">%s</li>',
+				wp_kses_post( $item )
+			);
+		}
+
+		$section = [
+			'wrapper'     => sprintf(
+				'<ul class="lp-be-nav-tab %s">',
+				esc_attr( $classes )
+			),
+			'items'       => $html_tab_item,
+			'wrapper-end' => '</ul>',
+		];
+
+		return Template::combine_components( $section );
+	}
+
+	/**
 	 * HTML form filter
 	 *
 	 * @param array $data
@@ -275,14 +314,29 @@ class AdminTemplate {
 	}
 
 	/**
-	 * Display content html by format WP Admin Screen
+	 * Render content using the WordPress admin screen layout.
 	 *
-	 * @param array $data ['tabs' => [ 'tab' => 'name' ], 'content' => '', 'title' => '', 'id' => ''].
+	 * @param array $data {
+	 *     Optional screen configuration.
+	 *
+	 *     @type array  $be_tabs         Backend navigation configuration passed to html_nav_tabs().
+	 *                                 Accepts 'items' (HTML anchors) and optional wrapper 'classes'.
+	 *                                 Takes precedence over 'tabs' when non-empty. Default [].
+	 *     @type array  $tabs            Legacy tabs mapped as tab key => label. Default [].
+	 *                                 The active tab is resolved from the 'tab' request parameter,
+	 *                                 falling back to the first tab.
+	 *     @type string $content         HTML content displayed below the tabs. Default ''.
+	 *     @type string $title           Screen heading, sanitized with wp_kses_post(). Default ''.
+	 *     @type string $id              Wrapper CSS class and page slug for legacy tab URLs. Default ''.
+	 *     @type bool   $hide_notices_wp  Whether to hide WordPress notices inserted after the header.
+	 *                                 Default false.
+	 * }
 	 * @return string
 	 * @since 4.4.5
 	 * @version 1.0.0
 	 */
 	public static function html_on_wp_admin_screen( array $data = [] ): string {
+		$tabs_be    = $data['be_tabs'] ?? [];
 		$tabs       = $data['tabs'] ?? [];
 		$active_tab = LP_Request::get_param( 'tab' );
 		if ( empty( $active_tab ) || ! isset( $tabs[ $active_tab ] ) ) {
@@ -300,7 +354,9 @@ class AdminTemplate {
 		}
 
 		$html_tabs = '';
-		if ( $tabs ) {
+		if ( $tabs_be ) {
+			$html_tabs = self::html_nav_tabs( $tabs_be );
+		} elseif ( $tabs ) {
 			foreach ( $tabs as $tab => $tab_title ) {
 				$active_class = ( $tab == $active_tab ) ? ' nav-tab-active' : '';
 
@@ -330,16 +386,16 @@ class AdminTemplate {
 				'<h1 class="wp-heading-inline">%s</h1>',
 				wp_kses_post( $title )
 			) : '',
-			'tabs'         => $tabs ? sprintf(
-				'<h2 class="nav-tab-wrapper">%s</h2>',
-				$html_tabs
-			) : '',
 			'wrap-wp-header-end' => sprintf(
 				'<div class="%s">',
 				$hide_notices_wp ? 'lp-hidden' : ''
 			), // Hide notices of WP insert after wp-header-end
 			'wp-header-end'   => '<hr class="wp-header-end">',
 			'wrap-wp-header-end-close' => '</div>',
+			'tabs'         => $tabs_be ? $html_tabs : ( $tabs ? sprintf(
+				'<h2 class="nav-tab-wrapper">%s</h2>',
+				$html_tabs
+			) : '' ),
 			'wrap-content' => '<div class="lp-admin-tabs">',
 			'content'      => $content,
 			'wrap-content-end' => '</div>',

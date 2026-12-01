@@ -53,25 +53,27 @@ class AdminStatisticsReportTable {
 		return $callbacks;
 	}
 
-	/**
-	 * Tabs of the Statistics page.
-	 *
-	 * @return array
-	 */
-	private static function get_tabs(): array {
-		return array(
+	public function html_statistics() {
+		$tabs = array(
 			'overview'    => __( 'Overview', 'learnpress' ),
 			'orders'      => __( 'Orders', 'learnpress' ),
 			'courses'     => __( 'Courses', 'learnpress' ),
 			'users'       => __( 'Users', 'learnpress' ),
 			'instructors' => __( 'Instructors', 'learnpress' ),
 		);
-	}
+		$valid_tabs = array_keys( $tabs );
+		$tab        = isset( $_REQUEST['tab'] ) ? LP_Helper::sanitize_params_submitted( $_REQUEST['tab'] ) : 'overview';
+		$tab        = in_array( $tab, $valid_tabs, true ) ? $tab : 'overview';
 
-	public function html_statistics() {
-		$tabs = self::get_tabs();
-		$tab  = isset( $_REQUEST['tab'] ) ? LP_Helper::sanitize_params_submitted( $_REQUEST['tab'] ) : 'overview';
-		$tab  = array_key_exists( $tab, $tabs ) ? $tab : 'overview';
+		$tab_items = array();
+		foreach ( $tabs as $tab_key => $tab_title ) {
+			$tab_items[] = sprintf(
+				'<a class="%s" href="%s">%s</a>',
+				$tab_key === $tab ? 'active' : '',
+				esc_url( admin_url( 'admin.php?page=learn-press-statistics&tab=' . $tab_key ) ),
+				esc_html( $tab_title )
+			);
+		}
 
 		$view = "statistics/{$tab}";
 		ob_start();
@@ -80,10 +82,11 @@ class AdminStatisticsReportTable {
 
 		echo AdminTemplate::html_on_wp_admin_screen(
 			array(
-				'tabs'    => $tabs,
+				'be_tabs' => array( 'items' => $tab_items ),
 				'content' => $content,
 				'title'   => __( 'Statistics', 'learnpress' ),
 				'id'      => 'learn-press-statistics',
+				'hide_notices_wp' => 1
 			)
 		);
 	}
