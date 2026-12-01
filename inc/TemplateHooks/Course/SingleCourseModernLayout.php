@@ -495,7 +495,7 @@ class SingleCourseModernLayout {
 	 *
 	 * @return string
 	 * @since 4.2.8.3
-	 * @version 1.0.2
+	 * @version 1.0.3
 	 */
 	public function html_info_learning( CourseModel $course, $user = false ): string {
 		$html_info_learning = '';
@@ -523,10 +523,15 @@ class SingleCourseModernLayout {
 				);
 				$html_graduation = $userCourseTemplate->html_graduation( $userCourseModel );
 			} else {
-				$started_date       = $userCourseModel->get_start_time();
-				$duration           = $course->get_duration();
-				$will_end_date      = new LP_Datetime( strtotime( "+ $duration", strtotime( $started_date ) ) );
-				$will_end_date      = $will_end_date->format( LP_Datetime::I18N_FORMAT );
+				$started_date = $userCourseModel->get_start_time();
+				$duration     = $course->get_duration();
+				if ( (int) $duration > 0 ) {
+					$will_end_date = new LP_Datetime( strtotime( "+ $duration", strtotime( $started_date ) ) );
+					$will_end_date = $will_end_date->format( LP_Datetime::I18N_FORMAT );
+				} else {
+					$will_end_date = __( 'Lifetime Access', 'learnpress' );
+				}
+
 				$html_will_end_date = sprintf(
 					'<div class="will-end-date">%s: %s</div>',
 					esc_html__( 'Expiry date', 'learnpress' ),
