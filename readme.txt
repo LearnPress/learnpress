@@ -304,6 +304,12 @@ https://translate.wordpress.org/projects/wp-plugins/learnpress/
 
 == Changelog ==
 
+= 4.5.1 (2026-12-02) =
+* Fix: security.
+* Fix: minor bugs.
+* Add: new feature - updating a course item's status will no longer unassign it from the course.
+* Update: UI/UX.
+
 = 4.5.0 (2026-11-20) =
 * Refactor storing results and question answers for quizzes.
 * Fix: minor bugs.

@@ -1031,10 +1031,10 @@ class LP_Page_Controller {
 	 * @return bool
 	 */
 	public static function is_page_courses(): bool {
-		static $flag;
+		/*static $flag;
 		if ( ! is_null( $flag ) ) {
 			return $flag;
-		}
+		}*/
 
 		$is_tag      = is_tax( LP_COURSE_TAXONOMY_TAG );
 		$is_category = is_tax( LP_COURSE_CATEGORY_TAX );
