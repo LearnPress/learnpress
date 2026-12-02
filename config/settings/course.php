@@ -72,7 +72,7 @@ return apply_filters(
 					'title'   => esc_html__( 'Archive page layout', 'learnpress' ),
 					'desc'    => esc_html__( 'Display the List course type on the Course Archive page.', 'learnpress' ),
 					'id'      => 'archive_courses_layout',
-					'default' => 'list',
+					'default' => 'grid',
 					'type'    => 'select',
 					'options' => learn_press_courses_layouts(),
 				),

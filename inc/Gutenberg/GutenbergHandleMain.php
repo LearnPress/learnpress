@@ -123,20 +123,22 @@ class GutenbergHandleMain {
 				$args[ $property ] = $value;
 			}
 
-			$block_type = $block_template->name;
 			/**
 			 * register_block_type_from_metadata
 			 *
 			 * For case declare path to file block.json
 			 */
 			if ( ! empty( $block_template->path_block_json ) ) {
-				$block_type = $block_template->path_block_json;
+				register_block_type_from_metadata(
+					$block_template->path_block_json,
+					$args
+				);
+			} else {
+				register_block_type(
+					$block_template->name,
+					$args
+				);
 			}
-
-			register_block_type(
-				$block_type,
-				$args
-			);
 		}
 	}
 
