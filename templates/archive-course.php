@@ -27,6 +27,8 @@ if ( ! wp_is_block_theme() ) {
  */
 do_action( 'learn-press/before-main-content' );
 
+do_action( 'learn-press/before-main-archive-course' );
+
 $page_title = learn_press_page_title( false );
 $classes    = [];
 
@@ -63,6 +65,8 @@ if ( is_active_sidebar( 'archive-courses-sidebar' ) ) {
 </div>
 
 <?php
+do_action( 'learn-press/after-main-archive-course' );
+
 /**
  * LP Hook
  */
