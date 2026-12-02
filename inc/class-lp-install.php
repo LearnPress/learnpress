@@ -161,7 +161,7 @@ if ( ! function_exists( 'LP_Install' ) ) {
 		 */
 		private function create_tables() {
 			$db     = $this->lp_db;
-			$tables = Config::instance()->get( 'tables-v4', 'table' );
+			$tables = Config::instance()->get( 'tables-v5', 'table' );
 			foreach ( $tables as $table ) {
 				$db->wpdb->query( $table );
 
