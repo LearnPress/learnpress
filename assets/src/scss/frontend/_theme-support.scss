@@ -301,7 +301,7 @@ body.twentyseventeen.learnpress-page {
 	content: "\e929";
 }
 
-.starkid.learnpress-v4 {
+.starkid.learnpress-v4, .wp-theme-starkid.learnpress-v4 {
 	.lp-archive-courses{
 		--lp-primary-color: var(--thim-body-primary-color);
 	}
@@ -319,7 +319,7 @@ body.twentyseventeen.learnpress-page {
 	}
 }
 
-.eduma {
+.eduma,.wp-theme-eduma {
 	&.nofixcss_learn {
 		#popup-header {
 			border-bottom: 1px solid var(--lp-border-color, #E1E1E1);
@@ -399,7 +399,7 @@ body.twentyseventeen.learnpress-page {
 
 }
 
-.ivy-school {
+.ivy-school,.wp-theme-ivy-school {
 	&.nofixcss_learn {
 		#popup-sidebar .search-course {
 			--thim-color-white: var(--thim-font-body-color, #333);
@@ -467,7 +467,7 @@ body.twentyseventeen.learnpress-page {
 	}
 }
 
-.course-builder {
+.course-builder,.wp-theme-course-builder {
 
 	&.nofixcss_learn {
 		.lp-single-course.lp-4 #popup-header .popup-header__inner .course-title a:hover {
@@ -612,7 +612,7 @@ body.twentyseventeen.learnpress-page {
 	}
 }
 
-.coaching {
+.coaching,.wp-theme-coaching {
 	&.nofixcss_learn {
 		&.learnpress-v4 #popup-header .popup-header__inner .course-title a:hover {
 			color: $color-primary;
@@ -674,7 +674,7 @@ body.twentyseventeen.learnpress-page {
 	}
 }
 
-.elearningwp {
+.elearningwp,.wp-theme-elearningwp {
 	&:not(.nofixcss_learn) {
 		.back-course {
 			--lp-color-meta: #fff;
