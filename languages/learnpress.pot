@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-02T01:52:33+00:00\n"
+"POT-Creation-Date: 2026-12-02T03:26:43+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: learnpress\n"
@@ -125,7 +125,7 @@ msgstr ""
 #: config/settings/permalink.php:165
 #: config/wp-menus.php:64
 #: inc/TemplateHooks/Admin/AdminAddonsPage.php:831
-#: inc/TemplateHooks/Admin/AdminSettingsPage.php:308
+#: inc/TemplateHooks/Admin/AdminSettingsPage.php:324
 #: inc/TemplateHooks/CourseBuilder/BuilderPopupTemplate.php:328
 #: inc/TemplateHooks/CourseBuilder/Course/BuilderEditCourseTemplate.php:260
 #: inc/TemplateHooks/CourseBuilder/Lesson/BuilderEditLessonTemplate.php:158
@@ -985,7 +985,7 @@ msgstr ""
 #: inc/admin/views/setup/header.php:52
 #: inc/ExternalPlugin/Elementor/LPElementor.php:56
 #: inc/ExternalPlugin/Elementor/LPElementor.php:112
-#: inc/Gutenberg/GutenbergHandleMain.php:430
+#: inc/Gutenberg/GutenbergHandleMain.php:432
 msgid "LearnPress"
 msgstr ""
 
@@ -3961,11 +3961,11 @@ msgid "LearnPress Themes"
 msgstr ""
 
 #: config/wp-menus.php:94
+#: inc/TemplateHooks/Admin/AdminToolsPage.php:89
 msgid "Tools"
 msgstr ""
 
 #: config/wp-menus.php:95
-#: inc/TemplateHooks/Admin/AdminToolsPage.php:89
 msgid "LearnPress Tools"
 msgstr ""
 
@@ -10614,7 +10614,7 @@ msgid "User is not Instructor!"
 msgstr ""
 
 #: inc/ExternalPlugin/Elementor/Widgets/Instructor/SingleInstructorElementor.php:16
-#: inc/Gutenberg/GutenbergHandleMain.php:419
+#: inc/Gutenberg/GutenbergHandleMain.php:421
 msgid "Single Instructor"
 msgstr ""
 
@@ -10988,35 +10988,35 @@ msgctxt "search course input placeholder"
 msgid "Search for course content"
 msgstr ""
 
-#: inc/Gutenberg/GutenbergHandleMain.php:326
+#: inc/Gutenberg/GutenbergHandleMain.php:328
 msgid "LearnPress Legacy"
 msgstr ""
 
-#: inc/Gutenberg/GutenbergHandleMain.php:331
+#: inc/Gutenberg/GutenbergHandleMain.php:333
 msgid "LearnPress Global"
 msgstr ""
 
-#: inc/Gutenberg/GutenbergHandleMain.php:336
+#: inc/Gutenberg/GutenbergHandleMain.php:338
 msgid "LearnPress Course Elements"
 msgstr ""
 
-#: inc/Gutenberg/GutenbergHandleMain.php:398
+#: inc/Gutenberg/GutenbergHandleMain.php:400
 msgid "Layout List Course"
 msgstr ""
 
-#: inc/Gutenberg/GutenbergHandleMain.php:399
+#: inc/Gutenberg/GutenbergHandleMain.php:401
 msgid "List Course Learnpress"
 msgstr ""
 
-#: inc/Gutenberg/GutenbergHandleMain.php:408
+#: inc/Gutenberg/GutenbergHandleMain.php:410
 msgid "Layout Grid Course"
 msgstr ""
 
-#: inc/Gutenberg/GutenbergHandleMain.php:409
+#: inc/Gutenberg/GutenbergHandleMain.php:411
 msgid "List Course Learnpress - layout grid"
 msgstr ""
 
-#: inc/Gutenberg/GutenbergHandleMain.php:420
+#: inc/Gutenberg/GutenbergHandleMain.php:422
 msgid "Single Instructor Learnpress"
 msgstr ""
 

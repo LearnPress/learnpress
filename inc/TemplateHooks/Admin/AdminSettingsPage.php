@@ -303,6 +303,21 @@ class AdminSettingsPage {
 			$flat_tabs[ $tab_id ] = apply_filters( 'learn-press/admin/submenu-heading-tab-title', $tab_title, $tab_id );
 		}
 
+		$active_tab_id = LP_Request::get_param( 'tab' );
+		if ( empty( $active_tab_id ) || ! isset( $flat_tabs[ $active_tab_id ] ) ) {
+			$active_tab_id = array_key_first( $flat_tabs );
+		}
+
+		$tab_items = array();
+		foreach ( $flat_tabs as $tab_id => $tab_title ) {
+			$tab_items[] = sprintf(
+				'<a class="%s" href="%s">%s</a>',
+				$tab_id === $active_tab_id ? 'active' : '',
+				esc_url( admin_url( 'admin.php?page=' . self::PAGE_ID . '&tab=' . $tab_id ) ),
+				esc_html( $tab_title )
+			);
+		}
+
 		ob_start();
 		do_action( 'learn-press/admin/heading-icon', $active_tab );
 		echo esc_html__( 'Settings', 'learnpress' );
@@ -332,7 +347,7 @@ class AdminSettingsPage {
 
 		echo AdminTemplate::html_on_wp_admin_screen(
 			array(
-				'tabs'    => $flat_tabs,
+				'be_tabs' => array( 'items' => $tab_items ),
 				'content' => Template::instance()->nest_elements( $wrapper, $page_content ),
 				'title'   => $title,
 				'id'      => self::PAGE_ID,

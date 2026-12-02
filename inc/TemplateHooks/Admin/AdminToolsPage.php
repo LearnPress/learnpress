@@ -68,6 +68,16 @@ class AdminToolsPage {
 		$tab       = isset( $_REQUEST['tab'] ) ? LP_Helper::sanitize_params_submitted( $_REQUEST['tab'] ) : '';
 		$tab       = array_key_exists( $tab, $tabs ) ? $tab : ( array_key_first( $tabs ) ?? '' );
 
+		$tab_items = array();
+		foreach ( $tabs as $tab_key => $tab_title ) {
+			$tab_items[] = sprintf(
+				'<a class="%s" href="%s">%s</a>',
+				$tab_key === $tab ? 'active' : '',
+				esc_url( admin_url( 'admin.php?page=learn-press-tools&tab=' . $tab_key ) ),
+				esc_html( $tab_title )
+			);
+		}
+
 		ob_start();
 		?>
 			<div class="lp-admin-tab-content">
@@ -84,9 +94,9 @@ class AdminToolsPage {
 
 		echo AdminTemplate::html_on_wp_admin_screen(
 			array(
-				'tabs'    => $tabs,
+				'be_tabs' => array( 'items' => $tab_items ),
 				'content' => $content,
-				'title'   => __( 'LearnPress Tools', 'learnpress' ),
+				'title'   => __( 'Tools', 'learnpress' ),
 				'id'      => 'learn-press-tools',
 			)
 		);
