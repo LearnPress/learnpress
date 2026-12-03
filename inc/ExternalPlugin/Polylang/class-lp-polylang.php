@@ -8,6 +8,7 @@
  * @author tungnx
  */
 
+use LearnPress\Filters\Course\CourseJsonFilter;
 use LearnPress\Filters\UserItemsFilter;
 use LearnPress\Helpers\Singleton;
 
@@ -32,6 +33,9 @@ class LP_Polylang {
 		add_filter( 'lp/profile/args/user_courses_statistic', [ $this, 'lang_arg_query_course' ] );
 		add_filter( 'learnpress/rest/frontend/profile/course_tab/query', [ $this, 'args_query_user_courses' ], 10, 2 );
 		add_action( 'learn-press/courses/handle_params_for_query_courses', [ $this, 'filter_query_courses' ], 10, 2 );
+		// Query on table learnpress_courses (CourseService/Courses::get_list_courses).
+		add_action( 'learn-press/services/courses/handle_params_for_query_list_courses', [ $this, 'filter_query_json_courses' ], 10, 2 );
+		add_action( 'learn-press/courses/handle_params_for_query_list_courses', [ $this, 'filter_query_json_courses' ], 10, 2 );
 		add_filter( 'lp/user/course/query/filter', [ $this, 'filter_query_user_courses' ], 10 );
 		add_filter( 'pll_the_language_link', [ $this, 'get_link_switcher' ], 10, 3 );
 		add_filter( 'learn-press/rewrite/rules', [ $this, 'pll_rewrite_rules' ] );
@@ -110,6 +114,44 @@ class LP_Polylang {
 				INNER JOIN $lp_db->tb_terms AS pll_terms
 					ON pll_term_taxonomy.term_id = pll_terms.term_id
 				WHERE r_term_pll.object_id = p.ID
+					AND pll_terms.slug = %s
+			)",
+			$pll_current_lang
+		);
+
+		return $filter;
+	}
+
+	/**
+	 * Query get course by current language on table learnpress_courses.
+	 * Clone of filter_query_courses() but for CourseJsonFilter (alias c).
+	 *
+	 * @param CourseJsonFilter $filter
+	 * @param array $param
+	 *
+	 * @return CourseJsonFilter
+	 * @since 4.5.2
+	 * @version 1.0.0
+	 */
+	public function filter_query_json_courses( CourseJsonFilter $filter, array $param ): CourseJsonFilter {
+		$pll_current_lang = $param['pll-current-lang'] ?? '';
+		if ( empty( $pll_current_lang ) ) {
+			$pll_current_lang = LP_Request::get_param( 'pll-current-lang' );
+
+			if ( empty( $pll_current_lang ) ) {
+				return $filter;
+			}
+		}
+
+		$lp_db           = LP_Database::getInstance();
+		$filter->where[] = $lp_db->wpdb->prepare(
+			"AND EXISTS (
+				SELECT 1 FROM $lp_db->tb_term_relationships AS r_term_pll
+				INNER JOIN $lp_db->tb_term_taxonomy AS pll_term_taxonomy
+					ON r_term_pll.term_taxonomy_id = pll_term_taxonomy.term_taxonomy_id
+				INNER JOIN $lp_db->tb_terms AS pll_terms
+					ON pll_term_taxonomy.term_id = pll_terms.term_id
+				WHERE r_term_pll.object_id = c.ID
 					AND pll_terms.slug = %s
 			)",
 			$pll_current_lang
