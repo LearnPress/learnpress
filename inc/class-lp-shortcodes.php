@@ -33,6 +33,7 @@ if ( ! class_exists( 'LP_Shortcodes' ) ) {
 				//'button_purchase'     => __CLASS__ . '::button_purchase',
 				//'button_course'       => __CLASS__ . '::button_course',
 				'course_curriculum'   => __CLASS__ . '::course_curriculum',
+				'notifications'       => __CLASS__ . '::notifications',
 			);
 
 			foreach ( $shortcodes as $shortcode => $function ) {
@@ -214,6 +215,18 @@ if ( ! class_exists( 'LP_Shortcodes' ) ) {
 			}
 
 			return self::wrapper_shortcode( ob_get_clean() );
+		}
+
+		/**
+		 * In-app notifications bell + dropdown. Guests get an empty string.
+		 *
+		 * @param array $atts
+		 *
+		 * @return string
+		 */
+		public static function notifications( $atts = array() ): string {
+			return \LearnPress\TemplateHooks\Notification\NotificationTemplate::instance()
+				->html_icon_notification( is_array( $atts ) ? $atts : array() );
 		}
 
 		public static function login_form( $atts, $content = '' ) {

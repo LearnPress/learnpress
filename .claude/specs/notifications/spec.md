@@ -2,7 +2,7 @@
 
 > In-app notification center for LearnPress: a bell with an unread badge and dropdown, plus a private Profile tab, backed by two new tables and a Service API that core events and add-ons can use.
 
-**Branch:** `develop`
+**Branch:** `noti`
 **Created:** 2026-12-02
 
 ## Goal
@@ -101,7 +101,7 @@ CREATE TABLE IF NOT EXISTS {prefix}learnpress_notification_users (
 - [ ] Shortcode `[learn_press_notifications]` in `LP_Shortcodes::init()`
 - [ ] Classic widget extending `LPWidgetBase`, registered in `LPRegisterWidget`
 - [ ] Gutenberg block in `config/gutenberg/block-elements.php` (dynamic, server-rendered)
-- [ ] Elementor widget in `lp-elementor-widgets-config.php` (+ `loadAjax` callback)
+- [ ] Elementor widget in `lp-elementor-widgets-config.php` (reuses `NotificationTemplate:html_list_notifications` AJAX callback; no separate Elementor `loadAjax` callback)
 - [ ] Guests: render nothing (or a login link if the instance setting asks for it)
 - [ ] Conditional assets: only enqueue notification JS/CSS when at least one integration or the Profile `notifications` tab is rendered on the page
 
@@ -155,8 +155,10 @@ CREATE TABLE IF NOT EXISTS {prefix}learnpress_notification_users (
 - 2026-12-02 — Phase 1 UI: bell + dropdown, private Profile tab, mark read / mark all read, archive
 - 2026-12-02 — Sources: Service API + core events (`course_enrolled` and `course_finished` keyed by `user_item_id` for retake support; `order_completed` sent to `$order->get_users()` only for paid orders `total > 0`, skipping free courses/orders)
 - 2026-12-02 — Icon: reuse `lp-icon-bell-o`; no new SVG needed
+- 2026-12-02 — Hook, expiry & retention defaults: `learn-press/notification/created` fires after recipient attachment with `( int $notification_id, int[] $inserted_user_ids, array $payload, string $type )` (only newly inserted user IDs); expired messages (`expires_at <= UTC_TIMESTAMP()`) are immediately excluded from inbox/unread queries; daily WP-Cron cleans expired messages, archived rows older than 30 days, and orphans in bounded batches of 500 rows (filterable)
 
 ## Changes
+- 2026-12-02 — Refined plan & spec: depend on `learnpress-widgets` for `lp-icon-bell-o` font on non-LP pages, include full `apiVersion: 3` Gutenberg block file set (`block.json`, `index.js`, `edit.js`, `save.js`) under `assets/src/apps/js/blocks/notifications`, and drop redundant Elementor `loadAjax` callback in favor of shared `NotificationTemplate:html_list_notifications`.
 
 ## References
 - Pattern references: `NoteDB`, `NoteFilter`, `NoteModel`, `NoteService`, `NoteAjax`, `ProfileNotesTemplate` (student-notes spec)

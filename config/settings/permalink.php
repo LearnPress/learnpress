@@ -136,6 +136,14 @@ return apply_filters(
 					'desc'        => sprintf( 'e.g. %s', "{$profile_url}/<code>" . $settings->get( 'profile_endpoints.orders', 'orders' ) . '</code>' ),
 				),
 				array(
+					'title'       => esc_html__( 'Notifications', 'learnpress' ),
+					'id'          => 'profile_endpoints[notifications]',
+					'type'        => 'text',
+					'default'     => 'notifications',
+					'placeholder' => 'notifications',
+					'desc'        => sprintf( 'e.g. %s', "{$profile_url}/<code>" . $settings->get( 'profile_endpoints.notifications', 'notifications' ) . '</code>' ),
+				),
+				array(
 					'title'       => esc_html__( 'Order details', 'learnpress' ),
 					'id'          => 'profile_endpoints[order-details]',
 					'type'        => 'text',

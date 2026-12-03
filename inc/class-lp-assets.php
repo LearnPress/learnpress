@@ -127,6 +127,13 @@ class LP_Assets extends LP_Abstract_Assets {
 					array( LP_PAGE_SINGLE_COURSE_CURRICULUM ),
 					1
 				),
+				// learnpress-widgets provides @font-face for lp-icon-bell-o on non-LP pages.
+				'lp-notifications'   => new LP_Asset_Key(
+					self::url( 'css/frontend/notifications' . $is_rtl . self::$_min_assets . '.css' ),
+					array( 'learnpress-widgets' ),
+					array(),
+					1
+				),
 				'lp-user-quiz'       => new LP_Asset_Key(
 					self::url( 'css/frontend/user-quiz' . $is_rtl . self::$_min_assets . '.css' ),
 					array( 'learnpress' ),
@@ -504,6 +511,16 @@ class LP_Assets extends LP_Abstract_Assets {
 					array( LP_PAGE_SINGLE_COURSE_CURRICULUM ),
 					1,
 					1,
+				),
+				// Registered only; integrations enqueue when a bell/tab actually renders.
+				'lp-notifications'          => new LP_Asset_Key(
+					self::url( 'js/dist/frontend/notifications' . self::$_min_assets . '.js' ),
+					array( 'lp-load-ajax' ),
+					array(),
+					1,
+					1,
+					'',
+					array( 'strategy' => 'defer' )
 				),
 				'lp-user-quiz'              => new LP_Asset_Key(
 					self::url( 'dist/js/frontend/user-quiz' . self::$_min_assets . '.js' ),

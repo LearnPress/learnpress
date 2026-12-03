@@ -1,0 +1,21 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "learnpress/notifications",
+	"title": "LearnPress Notifications",
+	"category": "learnpress-category",
+	"icon": "bell",
+	"description": "Renders the LearnPress in-app notification bell for logged-in users.",
+	"textdomain": "learnpress",
+	"keywords": [ "learnpress notifications", "learnpress" ],
+	"attributes": {},
+	"supports": {
+		"multiple": true,
+		"align": [ "wide", "full" ],
+		"html": false,
+		"spacing": {
+			"padding": true,
+			"margin": true
+		}
+	}
+}

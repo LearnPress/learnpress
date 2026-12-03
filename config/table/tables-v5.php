@@ -269,6 +269,36 @@ return array(
 			KEY created_at (created_at)
 		) $collate;
 	",
+	$lp_db->tb_lp_notification_messages => "
+		CREATE TABLE IF NOT EXISTS {$lp_db->tb_lp_notification_messages} (
+			notification_id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			type varchar(100) NOT NULL DEFAULT '',
+			payload longtext NOT NULL COMMENT 'JSON data for apps: version, title, description, image, action, data.',
+			content_html longtext NOT NULL COMMENT 'Sanitized HTML rendered from payload, for web.',
+			event_key varchar(191) NULL DEFAULT NULL,
+			created_at datetime NOT NULL,
+			expires_at datetime NULL DEFAULT NULL,
+			PRIMARY KEY (notification_id),
+			UNIQUE KEY event_key (event_key),
+			KEY type (type),
+			KEY created_at (created_at)
+		) $collate;
+	",
+	$lp_db->tb_lp_notification_users  => "
+		CREATE TABLE IF NOT EXISTS {$lp_db->tb_lp_notification_users} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			notification_id bigint(20) unsigned NOT NULL,
+			user_id bigint(20) unsigned NOT NULL,
+			read_at datetime NULL DEFAULT NULL,
+			archived_at datetime NULL DEFAULT NULL,
+			created_at datetime NOT NULL,
+			PRIMARY KEY (id),
+			UNIQUE KEY user_notification (user_id, notification_id),
+			KEY user_inbox_list (user_id, archived_at, id),
+			KEY user_unread_count (user_id, archived_at, read_at),
+			KEY notification_id (notification_id)
+		) $collate;
+	",
 	$lp_db->tb_thim_cache             => "
 		CREATE TABLE IF NOT EXISTS {$lp_db->tb_thim_cache} (
 			key_cache VARCHAR (100) NOT NULL UNIQUE,

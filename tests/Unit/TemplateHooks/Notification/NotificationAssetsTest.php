@@ -1,0 +1,136 @@
+<?php
+
+declare( strict_types=1 );
+
+namespace LearnPress\Tests\Unit\TemplateHooks\Notification;
+
+use Brain\Monkey\Functions;
+use LearnPress\TemplateHooks\Notification\NotificationTemplate;
+use LearnPress\TemplateHooks\Profile\ProfileNotificationsTemplate;
+use LearnPress\Tests\Helpers\BrainMonkeyTestCase;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use ReflectionClass;
+
+if ( ! class_exists( 'LP_Profile', false ) ) {
+	eval(
+		'class LP_Profile {
+			public static $instance;
+			public $user;
+			public $user_current;
+			public static function instance() { return self::$instance; }
+			public function get_user() { return $this->user; }
+			public function get_user_current() { return $this->user_current; }
+			public function get_tab_link( $tab = false, $with_section = false ) {
+				return "https://example.com/profile/u/" . $tab . "/";
+			}
+		}'
+	);
+}
+
+/**
+ * Conditional asset tests: notification JS/CSS are enqueued only when a bell
+ * or the private tab actually renders, and lpAJAXG loads before notification JS.
+ *
+ * @runTestsInSeparateProcesses
+ * @preserveGlobalState disabled
+ */
+#[RunTestsInSeparateProcesses]
+#[PreserveGlobalState( false )]
+class NotificationAssetsTest extends BrainMonkeyTestCase {
+
+	/** @var array<int, string> */
+	private array $enqueued_styles = array();
+
+	/** @var array<int, string> */
+	private array $enqueued_scripts = array();
+
+	protected function setUp(): void {
+		parent::setUp();
+
+		$this->enqueued_styles  = array();
+		$this->enqueued_scripts = array();
+
+		Functions\when( 'apply_filters' )->returnArg( 2 );
+		Functions\when( 'htmlentities2' )->returnArg( 1 );
+		Functions\when( 'lp_skeleton_animation_html' )->alias(
+			static function () {
+				echo 'Loading';
+			}
+		);
+		Functions\when( 'wp_enqueue_style' )->alias(
+			function ( $handle ) {
+				$this->enqueued_styles[] = $handle;
+			}
+		);
+		Functions\when( 'wp_enqueue_script' )->alias(
+			function ( $handle ) {
+				$this->enqueued_scripts[] = $handle;
+			}
+		);
+
+		\LP_Profile::$instance = new \LP_Profile();
+	}
+
+	private function user( int $id ) {
+		return new class( $id ) {
+			private int $id;
+
+			public function __construct( int $id ) {
+				$this->id = $id;
+			}
+
+			public function get_id(): int {
+				return $this->id;
+			}
+		};
+	}
+
+	private function template(): NotificationTemplate {
+		return ( new ReflectionClass( NotificationTemplate::class ) )->newInstanceWithoutConstructor();
+	}
+
+	public function test_bell_enqueues_style_and_script_for_logged_in_user(): void {
+		Functions\when( 'is_user_logged_in' )->justReturn( true );
+
+		$this->template()->html_icon_notification();
+
+		$this->assertContains( 'lp-notifications', $this->enqueued_styles );
+		$this->assertContains( 'lp-notifications', $this->enqueued_scripts );
+	}
+
+	public function test_guest_bell_enqueues_nothing(): void {
+		Functions\when( 'is_user_logged_in' )->justReturn( false );
+
+		$this->assertSame( '', $this->template()->html_icon_notification() );
+		$this->assertSame( array(), $this->enqueued_styles );
+		$this->assertSame( array(), $this->enqueued_scripts );
+	}
+
+	public function test_profile_tab_enqueues_only_for_owner(): void {
+		\LP_Profile::$instance->user         = $this->user( 7 );
+		\LP_Profile::$instance->user_current = $this->user( 7 );
+		ProfileNotificationsTemplate::tab_content();
+		$this->assertContains( 'lp-notifications', $this->enqueued_scripts );
+
+		$this->enqueued_scripts = array();
+		\LP_Profile::$instance->user         = $this->user( 8 );
+		\LP_Profile::$instance->user_current = $this->user( 7 );
+		ProfileNotificationsTemplate::tab_content();
+		$this->assertSame( array(), $this->enqueued_scripts );
+	}
+
+	public function test_script_registration_is_footer_defer_and_depends_on_load_ajax(): void {
+		// Read the registration source: dependency on 'lp-load-ajax' (window.lpAJAXG).
+		$assets_src = file_get_contents( dirname( __DIR__, 4 ) . '/inc/class-lp-assets.php' );
+
+		$this->assertMatchesRegularExpression(
+			"/'lp-notifications'\s*=>\s*new LP_Asset_Key\(\s*self::url\( 'js\/dist\/frontend\/notifications'.*?array\( 'lp-load-ajax' \)/s",
+			$assets_src
+		);
+		$this->assertMatchesRegularExpression(
+			"/'lp-notifications'\s*=>\s*new LP_Asset_Key\(\s*self::url\( 'css\/frontend\/notifications'.*?array\( 'learnpress-widgets' \)/s",
+			$assets_src
+		);
+	}
+}

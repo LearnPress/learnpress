@@ -1,0 +1,261 @@
+/**
+ * In-app notifications: bell, dropdown and private Profile tab.
+ * Standalone stylesheet — the lp-icon font comes from the `learnpress-widgets`
+ * dependency; never @import "../lp-icon-font" here (relative font URLs would 404).
+ *
+ * @since 4.5.2
+ */
+@import "../variables";
+
+$lp-notification-unread: var(--lp-notification-unread-bg, rgba(14, 165, 233, 0.08));
+
+.lp-notifications {
+	position: relative;
+	display: inline-block;
+
+	&__bell {
+		position: relative;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 40px;
+		height: 40px;
+		padding: 0;
+		border: none;
+		background: transparent;
+		color: inherit;
+		font-size: 20px;
+		cursor: pointer;
+
+		&:hover,
+		&:focus-visible {
+			color: $color-primary;
+			outline: none;
+		}
+	}
+
+	&__badge {
+		position: absolute;
+		top: 2px;
+		right: 0;
+		min-width: 18px;
+		height: 18px;
+		padding: 0 5px;
+		border-radius: 9px;
+		background: #d63638;
+		color: $color-white;
+		font-size: 11px;
+		font-weight: 600;
+		line-height: 18px;
+		text-align: center;
+	}
+
+	&__dropdown {
+		position: absolute;
+		top: calc(100% + 8px);
+		right: 0;
+		z-index: 9999;
+		width: 360px;
+		max-width: calc(100vw - 32px);
+		border: 1px solid $border-color;
+		border-radius: $border-radius-global;
+		background: $color-white;
+		box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+		overflow: hidden;
+	}
+
+	&__header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 12px 16px;
+		border-bottom: 1px solid $border-color;
+	}
+
+	&__heading {
+		font-size: $font-size-small;
+		font-weight: 600;
+	}
+
+	&__mark-all {
+		padding: 0;
+		border: none;
+		background: transparent;
+		color: $color-primary;
+		font-size: $font-size-label;
+		cursor: pointer;
+
+		&[disabled] {
+			opacity: 0.5;
+			cursor: default;
+		}
+	}
+
+	&__list {
+		max-height: 420px;
+		overflow-y: auto;
+	}
+
+	&__items {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	&__loading,
+	&__error {
+		padding: 24px 16px;
+		color: $text-color-meta;
+		text-align: center;
+	}
+
+	&__empty {
+		margin: 0;
+		padding: 24px 16px;
+		color: $text-color-meta;
+		font-size: $font-size-small;
+		text-align: center;
+	}
+
+	&__footer {
+		padding: 10px 16px;
+		border-top: 1px solid $border-color;
+		text-align: center;
+	}
+
+	&__view-all {
+		color: $color-primary;
+		font-size: $font-size-small;
+		font-weight: $link-font-weight;
+	}
+
+	&__sentinel {
+		height: 1px;
+	}
+}
+
+.lp-notification-item {
+	display: flex;
+	gap: 10px;
+	align-items: flex-start;
+	padding: 12px 16px;
+	border-bottom: 1px solid $border-color;
+
+	&:last-child {
+		border-bottom: none;
+	}
+
+	&--unread {
+		background: $lp-notification-unread;
+	}
+
+	&[data-pending] {
+		opacity: 0.6;
+		pointer-events: none;
+	}
+
+	&__content {
+		flex: 1;
+		min-width: 0;
+		font-size: $font-size-small;
+		line-height: 1.5;
+	}
+
+	&__inner {
+		display: flex;
+		gap: 10px;
+		align-items: flex-start;
+	}
+
+	&__thumb img {
+		display: block;
+		width: 40px;
+		height: 40px;
+		border-radius: $border-radius-global;
+		object-fit: cover;
+	}
+
+	&__title {
+		font-weight: 600;
+
+		a {
+			color: inherit;
+		}
+	}
+
+	&__desc {
+		margin-top: 2px;
+		color: $text-color-accent;
+	}
+
+	&__cta {
+		margin-top: 6px;
+	}
+
+	&__cta-link {
+		color: $color-primary;
+		font-weight: $link-font-weight;
+	}
+
+	&__meta {
+		flex-shrink: 0;
+	}
+
+	&__time {
+		color: $text-color-meta;
+		font-size: $font-size-label;
+		white-space: nowrap;
+	}
+
+	&__actions {
+		display: flex;
+		flex-shrink: 0;
+		gap: 6px;
+
+		button {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 28px;
+			height: 28px;
+			padding: 0;
+			border: none;
+			border-radius: $border-radius-global;
+			background: transparent;
+			color: $text-color-meta;
+			cursor: pointer;
+
+			&:hover {
+				background: $bg-grey;
+				color: $text-color-base;
+			}
+		}
+	}
+}
+
+// Private Profile tab: full-width list, no dropdown positioning.
+.lp-profile-notifications {
+	display: block;
+
+	.lp-notifications__header {
+		justify-content: flex-end;
+	}
+
+	.lp-notifications__list {
+		max-height: none;
+		overflow: visible;
+		border: 1px solid $border-color;
+		border-radius: $border-radius-global;
+		background: $color-white;
+	}
+}
+
+@media (max-width: 480px) {
+	.lp-notifications__dropdown {
+		position: fixed;
+		top: auto;
+		right: 8px;
+		left: 8px;
+		width: auto;
+	}
+}

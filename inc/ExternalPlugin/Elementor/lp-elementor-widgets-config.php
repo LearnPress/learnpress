@@ -32,6 +32,7 @@ use LearnPress\ExternalPlugin\Elementor\Widgets\Instructor\Sections\InstructorCo
 use LearnPress\ExternalPlugin\Elementor\Widgets\Instructor\Sections\InstructorCountCoursesElementor;
 use LearnPress\ExternalPlugin\Elementor\Widgets\Instructor\ListInstructorsElementor;
 use LearnPress\ExternalPlugin\Elementor\Widgets\LoginUserFormElementor;
+use LearnPress\ExternalPlugin\Elementor\Widgets\NotificationsElementor;
 use LearnPress\ExternalPlugin\Elementor\Widgets\RegisterUserFormElementor;
 use LearnPress\ExternalPlugin\Elementor\Widgets\Course\Dynamic\CountCoursesFreeDynamicElementor;
 use LearnPress\ExternalPlugin\Elementor\Widgets\Course\Dynamic\CountStudentDynamicElementor;
@@ -52,6 +53,7 @@ return [
 			'login-form'                => LoginUserFormElementor::class,
 			'register-form'             => RegisterUserFormElementor::class,
 			'list-courses'              => CourseListElementor::class,
+			'notifications'             => NotificationsElementor::class,
 			//'list-courses-by-page'      => ListCoursesByPageElementor::class,
 			// Single Course
 			'course-price'              => CoursePriceElementor::class,

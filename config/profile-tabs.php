@@ -11,6 +11,7 @@ use LearnPress\TemplateHooks\Profile\ProfileOrderTemplate;
 use LearnPress\TemplateHooks\Profile\ProfileQuizzesTemplate;
 use LearnPress\TemplateHooks\Profile\ProfileStudentEnrolledTemplate;
 use LearnPress\TemplateHooks\Profile\ProfileNotesTemplate;
+use LearnPress\TemplateHooks\Profile\ProfileNotificationsTemplate;
 
 $settings         = LP_Settings::instance();
 $default_settings = array(
@@ -48,6 +49,13 @@ $default_settings = array(
 		'callback' => [ ProfileNotesTemplate::class, 'tab_content' ],
 		'priority' => 26,
 		'icon'     => '<i class="lp-icon-edit-square"></i>',
+	),
+	'notifications'     => array(
+		'title'    => esc_html__( 'Notifications', 'learnpress' ),
+		'slug'     => $settings->get( 'profile_endpoints.notifications', 'notifications' ),
+		'callback' => [ ProfileNotificationsTemplate::class, 'tab_content' ],
+		'priority' => 27,
+		'icon'     => '<i class="lp-icon-bell-o"></i>',
 	),
 	'order-details'     => array(
 		'title'    => esc_html__( 'Order details', 'learnpress' ),

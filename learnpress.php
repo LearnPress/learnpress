@@ -4,7 +4,7 @@
  * Plugin URI: https://thimpress.com/learnpress
  * Description: LearnPress is a WordPress complete solution for creating a Learning Management System (LMS). It can help you to create courses, lessons and quizzes.
  * Author: ThimPress
- * Version: 4.5.1
+ * Version: 4.5.2
  * Author URI: http://thimpress.com
  * Requires at least: 6.0
  * Requires PHP: 7.4
@@ -33,6 +33,7 @@ use LearnPress\Ajax\SampleDataAJAX;
 use LearnPress\Ajax\SetupWizardAjax;
 use LearnPress\Ajax\AI\AIAssistantAjax;
 use LearnPress\Ajax\NoteAjax;
+use LearnPress\Ajax\NotificationAjax;
 use LearnPress\Ajax\MCP\McpApiKeysAjax;
 use LearnPress\Ajax\Webhook\WebhooksAjax;
 use LearnPress\Ajax\CourseBuilder\CBEditCourseAjax;
@@ -103,10 +104,13 @@ use LearnPress\TemplateHooks\Profile\ProfileOrderTemplate;
 use LearnPress\TemplateHooks\Profile\ProfileQuizzesTemplate;
 use LearnPress\TemplateHooks\Profile\ProfileStudentEnrolledTemplate;
 use LearnPress\TemplateHooks\Profile\ProfileNotesTemplate;
+use LearnPress\TemplateHooks\Profile\ProfileNotificationsTemplate;
+use LearnPress\TemplateHooks\Notification\NotificationTemplate;
 use LearnPress\TemplateHooks\Profile\ProfileStudentStatisticsTemplate;
 use LearnPress\TemplateHooks\Course\CourseAIAssistantTemplate;
 use LearnPress\TemplateHooks\Course\CourseNoteTemplate;
 use LearnPress\Services\NoteService;
+use LearnPress\Services\NotificationService;
 use LearnPress\Services\CourseItemStatusService;
 use LearnPress\Widgets\LPRegisterWidget;
 use LearnPress\WPGDPR\ErasePersonalData;
@@ -417,6 +421,8 @@ if ( ! class_exists( 'LearnPress' ) ) {
 			ProfileCoursesTemplate::instance();
 			ProfileStudentEnrolledTemplate::instance();
 			ProfileNotesTemplate::instance();
+			ProfileNotificationsTemplate::instance();
+			NotificationTemplate::instance();
 
 			// Admin template hooks.
 			AdminEditCurriculumTemplate::instance();
@@ -444,6 +450,8 @@ if ( ! class_exists( 'LearnPress' ) ) {
 			ExportPersonalData::instance();
 			// Student Notes: delete notes together with their user / course / lesson.
 			NoteService::instance();
+			// In-app notifications: core events create notifications for users.
+			NotificationService::instance();
 			// Course items keep position on status change, refresh curriculum of courses.
 			CourseItemStatusService::instance();
 
@@ -804,6 +812,7 @@ if ( ! class_exists( 'LearnPress' ) ) {
 					OpenAiAjax::catch_lp_ajax();
 					AIAssistantAjax::catch_lp_ajax();
 					NoteAjax::catch_lp_ajax();
+					NotificationAjax::catch_lp_ajax();
 					ExportOrderCSVAjax::catch_lp_ajax();
 					McpApiKeysAjax::catch_lp_ajax();
 					WebhooksAjax::catch_lp_ajax();

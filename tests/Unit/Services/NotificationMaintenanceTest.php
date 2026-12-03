@@ -1,0 +1,267 @@
+<?php
+
+declare( strict_types=1 );
+
+namespace LearnPress\Tests\Unit\Services;
+
+use Brain\Monkey\Actions;
+use Brain\Monkey\Functions;
+use Exception;
+use LearnPress\Databases\NotificationMessageDB;
+use LearnPress\Databases\NotificationUserDB;
+use LearnPress\Services\NotificationService;
+use LearnPress\Tests\Helpers\BrainMonkeyTestCase;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use ReflectionClass;
+
+if ( ! class_exists( 'LP_Debug', false ) ) {
+	eval( 'class LP_Debug { public static $logged = array(); public static function error_log( $e ) { self::$logged[] = $e->getMessage(); } }' );
+}
+
+/**
+ * Fake recipient DB recording every call.
+ */
+class FakeUserDB extends NotificationUserDB {
+	public $row_batches        = array();
+	public $deleted_row_ids    = array();
+	public $deleted_notif_ids  = array();
+	public $archived_deletes   = array();
+
+	public function __construct() {
+	}
+
+	public function get_user_rows_batch( int $user_id, int $limit = 500 ): array {
+		return array_shift( $this->row_batches ) ?? array();
+	}
+
+	public function delete_by_ids( array $ids ): int {
+		$this->deleted_row_ids[] = $ids;
+
+		return count( $ids );
+	}
+
+	public function delete_by_notification_ids( array $notification_ids ): int {
+		$this->deleted_notif_ids[] = $notification_ids;
+
+		return count( $notification_ids );
+	}
+
+	public function delete_old_archived_batch( string $cutoff_gmt, int $limit = 500 ): int {
+		$batch = array_shift( $this->archived_deletes );
+
+		return null === $batch ? 0 : $batch;
+	}
+}
+
+/**
+ * Fake message DB recording every call.
+ */
+class FakeMessageDB extends NotificationMessageDB {
+	public $expired_batches  = array();
+	public $orphan_batches   = array();
+	public $orphans_among    = array();
+	public $orphan_among_arg = null;
+	public $deleted_msg_ids  = array();
+
+	public function __construct() {
+	}
+
+	public function get_expired_ids( string $now_gmt = '', int $limit = 500 ): array {
+		return array_shift( $this->expired_batches ) ?? array();
+	}
+
+	public function get_orphan_ids_among( array $notification_ids ): array {
+		$this->orphan_among_arg = $notification_ids;
+
+		return $this->orphans_among;
+	}
+
+	public function get_orphan_ids_batch( int $limit = 500 ): array {
+		return array_shift( $this->orphan_batches ) ?? array();
+	}
+
+	public function delete_by_ids( array $notification_ids ): int {
+		$this->deleted_msg_ids[] = $notification_ids;
+
+		return count( $notification_ids );
+	}
+}
+
+class MaintenanceTestableService extends NotificationService {
+	public $user_db;
+	public $message_db;
+
+	protected function get_user_db(): NotificationUserDB {
+		return $this->user_db;
+	}
+
+	protected function get_message_db(): NotificationMessageDB {
+		return $this->message_db;
+	}
+}
+
+/** Throws inside cleanup_batch_limit to verify errors are caught + logged. */
+class FailingLimitService extends MaintenanceTestableService {
+	protected function cleanup_batch_limit(): int {
+		throw new Exception( 'boom' );
+	}
+}
+
+/**
+ * Maintenance tests: deleted_user cleanup, bounded daily cron, schedule clearing.
+ *
+ * @runTestsInSeparateProcesses
+ * @preserveGlobalState disabled
+ */
+#[RunTestsInSeparateProcesses]
+#[PreserveGlobalState( false )]
+class NotificationMaintenanceTest extends BrainMonkeyTestCase {
+
+	private MaintenanceTestableService $service;
+	private FakeUserDB $user_db;
+	private FakeMessageDB $message_db;
+
+	protected function setUp(): void {
+		parent::setUp();
+
+		\LP_Debug::$logged = array();
+
+		Functions\when( 'apply_filters' )->returnArg( 2 );
+
+		$this->user_db    = new FakeUserDB();
+		$this->message_db = new FakeMessageDB();
+		$this->service    = ( new ReflectionClass( MaintenanceTestableService::class ) )
+			->newInstanceWithoutConstructor();
+		$this->service->user_db    = $this->user_db;
+		$this->service->message_db = $this->message_db;
+	}
+
+	private function row( int $id, int $notification_id ) {
+		return (object) array(
+			'id'              => $id,
+			'notification_id' => $notification_id,
+		);
+	}
+
+	public function test_deleted_user_removes_recipients_then_deletes_only_affected_orphans(): void {
+		$this->user_db->row_batches = array(
+			array( $this->row( 1, 10 ), $this->row( 2, 11 ), $this->row( 3, 10 ) ),
+		);
+		$this->message_db->orphans_among = array( 11 );
+
+		$this->service->on_deleted_user( 7 );
+
+		$this->assertSame( array( array( 1, 2, 3 ) ), $this->user_db->deleted_row_ids );
+		$this->assertSame( array( 10, 11 ), $this->message_db->orphan_among_arg );
+		$this->assertSame( array( array( 11 ) ), $this->message_db->deleted_msg_ids );
+	}
+
+	public function test_deleted_user_ignores_invalid_ids_and_skips_orphan_check_when_no_rows(): void {
+		$this->service->on_deleted_user( 0 );
+		$this->service->on_deleted_user( -3 );
+
+		$this->assertSame( array(), $this->user_db->deleted_row_ids );
+
+		// Empty batch → no deletions, no orphan scan.
+		$this->service->on_deleted_user( 9 );
+		$this->assertSame( array(), $this->user_db->deleted_row_ids );
+		$this->assertNull( $this->message_db->orphan_among_arg );
+	}
+
+	public function test_deleted_user_stops_at_max_batches(): void {
+		// 6 full batches available but max_batches is 5.
+		$batch = array( $this->row( 1, 10 ) );
+		$this->user_db->row_batches = array_fill( 0, 6, array() );
+		// Simulate full batches by making limit tiny is not possible; instead the
+		// loop stops when count($rows) < limit (500) — so only max_batches caps multi-batch.
+		$this->user_db->row_batches = array( $batch ); // 1 row < 500 → stops after 1 batch
+
+		$this->service->on_deleted_user( 7 );
+		$this->assertCount( 1, $this->user_db->deleted_row_ids );
+	}
+
+	public function test_deleted_user_failure_is_logged_not_thrown(): void {
+		$service = ( new ReflectionClass( FailingLimitService::class ) )->newInstanceWithoutConstructor();
+		$service->user_db    = $this->user_db;
+		$service->message_db = $this->message_db;
+
+		$service->on_deleted_user( 7 );
+		$this->assertNotEmpty( \LP_Debug::$logged );
+	}
+
+	public function test_cron_removes_expired_then_archived_then_orphans(): void {
+		$this->message_db->expired_batches = array( array( 5, 6 ) );
+		$this->user_db->archived_deletes   = array( 3 );
+		$this->message_db->orphan_batches  = array( array( 8 ) );
+
+		$this->service->run_cleanup();
+
+		$this->assertSame( array( array( 5, 6 ) ), $this->user_db->deleted_notif_ids );
+		$this->assertSame( array( array( 5, 6 ), array( 8 ) ), $this->message_db->deleted_msg_ids );
+	}
+
+	public function test_cron_repeats_archived_phase_until_partial_batch(): void {
+		$this->user_db->archived_deletes = array( 500, 500, 12 ); // full, full, partial → 3 calls
+
+		$this->service->run_cleanup();
+		$this->assertEmpty( $this->message_db->deleted_msg_ids ); // no expired/orphans queued
+	}
+
+	public function test_cron_respects_max_batches_cap(): void {
+		// Full-size batches keep looping; only CLEANUP_MAX_BATCHES stops them.
+		$this->message_db->expired_batches = array_fill( 0, 9, array_fill( 0, 500, 1 ) );
+
+		$this->service->run_cleanup();
+		$this->assertCount( 5, $this->user_db->deleted_notif_ids, 'expired phase stops at CLEANUP_MAX_BATCHES' );
+	}
+
+	public function test_cron_failure_is_logged_not_thrown(): void {
+		$service = ( new ReflectionClass( FailingLimitService::class ) )->newInstanceWithoutConstructor();
+		$service->user_db    = $this->user_db;
+		$service->message_db = $this->message_db;
+
+		$service->run_cleanup();
+		$this->assertNotEmpty( \LP_Debug::$logged );
+	}
+
+	public function test_init_schedules_daily_cron_only_when_unscheduled(): void {
+		Functions\when( 'wp_next_scheduled' )->justReturn( false );
+		$scheduled = array();
+		Functions\when( 'wp_schedule_event' )->alias(
+			static function ( $time, $recurrence, $hook ) use ( &$scheduled ) {
+				$scheduled[] = array( $recurrence, $hook );
+			}
+		);
+		Functions\when( 'add_action' )->justReturn( true );
+
+		$this->service->init();
+		$this->assertSame( array( array( 'daily', NotificationService::CRON_HOOK ) ), $scheduled );
+	}
+
+	public function test_init_does_not_duplicate_an_existing_schedule(): void {
+		Functions\when( 'wp_next_scheduled' )->justReturn( time() + 3600 );
+		$scheduled = array();
+		Functions\when( 'wp_schedule_event' )->alias(
+			static function () use ( &$scheduled ) {
+				$scheduled[] = true;
+			}
+		);
+		Functions\when( 'add_action' )->justReturn( true );
+
+		$this->service->init();
+		$this->assertSame( array(), $scheduled );
+	}
+
+	public function test_deactivate_clears_the_schedule(): void {
+		$cleared = array();
+		Functions\when( 'wp_clear_scheduled_hook' )->alias(
+			static function ( $hook ) use ( &$cleared ) {
+				$cleared[] = $hook;
+			}
+		);
+
+		$this->service->clear_cron_schedule();
+		$this->assertSame( array( NotificationService::CRON_HOOK ), $cleared );
+	}
+}

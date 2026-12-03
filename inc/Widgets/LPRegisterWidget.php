@@ -27,14 +27,12 @@ class LPRegisterWidget {
 		$widgets = apply_filters(
 			'learn-press/widgets/register',
 			[
-				//FilterCourseWidget::class,
+				NotificationsWidget::class,
 			]
 		);
 
 		foreach ( $widgets as $widget ) {
 			register_widget( $widget );
 		}
-
 	}
 }
-

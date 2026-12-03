@@ -16,6 +16,7 @@ use LearnPress\Gutenberg\Blocks\CourseFilterElements\CoursePriceFilterBlockType;
 use LearnPress\Gutenberg\Blocks\CourseFilterElements\CourseSearchFilterBlockType;
 use LearnPress\Gutenberg\Blocks\CourseFilterElements\CourseTagFilterBlockType;
 use LearnPress\Gutenberg\Blocks\Breadcrumb\BreadcrumbBlockType;
+use LearnPress\Gutenberg\Blocks\Notifications\NotificationsBlockType;
 use LearnPress\Gutenberg\Blocks\Courses\ListCoursesBlockType;
 use LearnPress\Gutenberg\Blocks\Courses\CourseItemTemplateBlock;
 use LearnPress\Gutenberg\Blocks\Courses\CourseOrderByBlockType;
@@ -136,5 +137,6 @@ return apply_filters(
 		new ItemNavigationBlockType(),
 		new ItemProgressBlockType(),
 		new ItemSearchBlockType(),
+		new NotificationsBlockType(),
 	)
 );

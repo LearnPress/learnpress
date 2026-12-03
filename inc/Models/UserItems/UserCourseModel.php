@@ -85,7 +85,7 @@ class UserCourseModel extends UserItemModel {
 	 * @version 1.0.2
 	 */
 	public static function find( int $user_id, int $course_id, bool $check_cache = false ) {
-		static $staticData = [];
+		//static $staticData = [];
 
 		$filter            = new UserItemsFilter();
 		$filter->user_id   = $user_id;
@@ -101,9 +101,9 @@ class UserCourseModel extends UserItemModel {
 				return $userCourseModel;
 			}
 
-			if ( isset( $staticData[ $key_cache ] ) ) {
+			/*if ( isset( $staticData[ $key_cache ] ) ) {
 				return $staticData[ $key_cache ];
-			}
+			}*/
 		}
 
 		$userCourseModel = static::get_user_item_model_from_db( $filter );
@@ -113,7 +113,7 @@ class UserCourseModel extends UserItemModel {
 			$lpUserCourseCache->set_cache( $key_cache, $userCourseModel );
 		}
 
-		$staticData[ $key_cache ] = $userCourseModel;
+		//$staticData[ $key_cache ] = $userCourseModel;
 
 		return $userCourseModel;
 	}

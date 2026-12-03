@@ -77,6 +77,14 @@ if ( ! function_exists( 'LP_Install' ) ) {
 			$question_answer_config_table = $tables[ $this->lp_db->tb_lp_question_answer_config ];
 			$this->lp_db->wpdb->query( $question_answer_config_table );
 
+			// Create notification tables if not exist.
+			if ( ! empty( $tables[ $this->lp_db->tb_lp_notification_messages ] ) ) {
+				$this->lp_db->wpdb->query( $tables[ $this->lp_db->tb_lp_notification_messages ] );
+			}
+			if ( ! empty( $tables[ $this->lp_db->tb_lp_notification_users ] ) ) {
+				$this->lp_db->wpdb->query( $tables[ $this->lp_db->tb_lp_notification_users ] );
+			}
+
 			// Since v4.5.0 - Check and add missing columns to user_item_results table.
 			$this->check_and_add_columns_user_item_results();
 			$this->check_and_add_columns_user_items();
