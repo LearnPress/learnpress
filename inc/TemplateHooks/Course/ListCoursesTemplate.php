@@ -9,6 +9,7 @@
 namespace LearnPress\TemplateHooks\Course;
 
 use LearnPress\Databases\Course\CourseJsonDB;
+use LearnPress\Databases\DataBase;
 use LearnPress\Filters\Course\CourseJsonFilter;
 use LearnPress\Helpers\Singleton;
 use LearnPress\Helpers\Template;
@@ -173,12 +174,12 @@ class ListCoursesTemplate {
 	public static function render_courses( array $settings = [] ): stdClass {
 		// Security: settings can come from request (AJAX args), list courses public only show published.
 		$settings['c_status'] = 'publish';
-		$filter               = new CourseJsonFilter();
-		CourseService::handle_params_for_query_list_courses( $filter, $settings );
+		$filter               = new LP_Course_Filter();
+		Courses::handle_params_for_query_courses( $filter, $settings );
 
 		$total_rows                   = 0;
-		$courses                      = CourseService::get_list_courses( $filter, $total_rows );
-		$total_pages                  = LP_Database::get_total_pages( $filter->limit, $total_rows );
+		$courses                      = Courses::get_courses( $filter, $total_rows );
+		$total_pages                  = DataBase::get_total_pages( $filter->limit, $total_rows );
 		$settings['total_pages']      = $total_pages;
 		$settings['total_rows']       = $total_rows;
 		$settings['courses_per_page'] = $filter->limit;
