@@ -139,7 +139,7 @@ class QuizPostModel extends PostModel {
 	 * @param array $statuses
 	 *
 	 * @return int[]
-	 * @version 1.0.2
+	 * @version 1.0.3
 	 * @since 4.2.7.6
 	 */
 	public function get_question_ids( array $statuses = [ 'publish' ] ): array {
@@ -147,17 +147,20 @@ class QuizPostModel extends PostModel {
 		$question_ids   = [];
 
 		try {
-			$filter                      = new QuizQuestionsFilter();
-			$filter->only_fields         = [ QuizQuestionsFilter::COL_QUESTION_ID ];
-			$filter->field_count         = QuizQuestionsFilter::COL_QUESTION_ID;
-			$filter->quiz_id             = $this->get_id();
+			$filter              = new QuizQuestionsFilter();
+			$filter->only_fields = [ QuizQuestionsFilter::COL_QUESTION_ID ];
+			$filter->field_count = QuizQuestionsFilter::COL_QUESTION_ID;
+			$filter->quiz_id     = $this->get_id();
+			// Order by position of question in quiz (saved by update_question_position).
+			$filter->order_by            = 'qq.' . QuizQuestionsFilter::COL_QUESTION_ORDER . ' ASC, qq.' . QuizQuestionsFilter::COL_QUIZ_QUESTION_ID;
+			$filter->order               = 'ASC';
 			$filter->return_string_query = true;
 			$query_str                   = $lp_question_db->get_quiz_questions( $filter );
 			$question_ids                = $lp_question_db->wpdb->get_col( $query_str );
 
 			// Hook old
 			if ( has_filter( 'learn-press/quiz/get-question-ids' ) ) {
-				$course_ids            = CourseSectionItemModel::get_courses_from_item_id( $this->get_id(), $this->post_type );
+				$course_ids = CourseSectionItemModel::get_courses_from_item_id( $this->get_id(), $this->post_type );
 				if ( ! empty( $course_ids ) ) {
 					$course_id_of_quiz_old = $course_ids[0] ? $course_ids[0]->section_course_id : 0;
 
