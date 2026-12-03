@@ -8,11 +8,14 @@
 
 namespace LearnPress\TemplateHooks\Course;
 
+use LearnPress\Databases\Course\CourseJsonDB;
+use LearnPress\Filters\Course\CourseJsonFilter;
 use LearnPress\Helpers\Singleton;
 use LearnPress\Helpers\Template;
 use LearnPress\Models\CourseModel;
 use LearnPress\Models\Courses;
 use LearnPress\Models\UserItems\UserCourseModel;
+use LearnPress\Services\CourseService;
 use LearnPress\TemplateHooks\TemplateAJAX;
 use LP_Course;
 use LP_Course_Filter;
@@ -54,7 +57,7 @@ class ListCoursesTemplate {
 	 *
 	 * @return array
 	 * @since 4.4.14
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	public static function get_params_url(): array {
 		/**
@@ -68,6 +71,9 @@ class ListCoursesTemplate {
 				'order_by',
 				'order',
 				'sort_by',
+				'c_type_price',
+				'on_sale',
+				'on_feature',
 				'c_search',
 				'c_authors',
 				'c_level',
@@ -167,11 +173,11 @@ class ListCoursesTemplate {
 	public static function render_courses( array $settings = [] ): stdClass {
 		// Security: settings can come from request (AJAX args), list courses public only show published.
 		$settings['c_status'] = 'publish';
-		$filter               = new LP_Course_Filter();
-		Courses::handle_params_for_query_courses( $filter, $settings );
+		$filter               = new CourseJsonFilter();
+		CourseService::handle_params_for_query_list_courses( $filter, $settings );
 
 		$total_rows                   = 0;
-		$courses                      = Courses::get_courses( $filter, $total_rows );
+		$courses                      = CourseService::get_list_courses( $filter, $total_rows );
 		$total_pages                  = LP_Database::get_total_pages( $filter->limit, $total_rows );
 		$settings['total_pages']      = $total_pages;
 		$settings['total_rows']       = $total_rows;
@@ -875,9 +881,18 @@ class ListCoursesTemplate {
 
 		// If page is course category, get total students of this category.
 		if ( ! empty( $category_current ) ) {
-			$filter->join[]  = "INNER JOIN {$lp_user_items_db->tb_posts} AS p ON ui.item_id = p.ID";
-			$filter->join[]  = "INNER JOIN {$lp_user_items_db->tb_term_relationships} AS r_term ON ui.item_id = r_term.object_id";
-			$filter->where[] = $lp_user_items_db->wpdb->prepare( 'AND r_term.term_taxonomy_id = %d', $category_current );
+			$filter->where[] = $lp_user_items_db->wpdb->prepare(
+				"AND EXISTS (
+					SELECT 1 FROM {$lp_user_items_db->tb_term_relationships} AS r_term
+					INNER JOIN {$lp_user_items_db->tb_term_taxonomy} AS tx
+						ON r_term.term_taxonomy_id = tx.term_taxonomy_id
+					WHERE r_term.object_id = ui.item_id
+						AND tx.taxonomy = %s
+						AND tx.term_id = %d
+				)",
+				LP_COURSE_CATEGORY_TAX,
+				$category_current
+			);
 		}
 
 		$count   = UserCourseModel::count_students( $filter );

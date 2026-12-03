@@ -42,7 +42,7 @@ class CourseJsonDB extends DataBase {
 	 *
 	 * @return array|int|string|null
 	 * @throws Exception
-	 * @version 1.0.2
+	 * @version 1.0.3
 	 * @since 4.2.6.9
 	 */
 	public function get_courses( CourseJsonFilter $filter, int &$total_rows = 0 ) {
@@ -151,17 +151,18 @@ class CourseJsonDB extends DataBase {
 		/**
 		 * Type price
 		 *
-		 * if 'free' and 'paid' are not in the array or not null, we will filter the price
+		 * If both 'free' and 'paid' are in the array, do not filter by price.
 		 */
 		if ( ! empty( $filter->type_price ) &&
-			( ! in_array( 'free', $filter->type_price ) && ! in_array( 'paid', $filter->type_price ) ) ) {
+			( ! in_array( 'free', $filter->type_price, true )
+				|| ! in_array( 'paid', $filter->type_price, true ) ) ) {
 			foreach ( $filter->type_price as $type_price ) {
 				switch ( $type_price ) {
 					case 'free':
-						$filter->where[] = 'AND price_to_sort = 0';
+						$filter->where[] = "AND ($ca.price_to_sort = 0 OR $ca.price_to_sort IS NULL)";
 						break;
 					case 'paid':
-						$filter->where[] = 'AND price_to_sort > 0';
+						$filter->where[] = "AND $ca.price_to_sort > 0";
 						break;
 				}
 			}
@@ -169,7 +170,7 @@ class CourseJsonDB extends DataBase {
 
 		// Is sale
 		if ( ! empty( $filter->is_sale ) ) {
-			$filter->where[] = 'AND is_sale = 1';
+			$filter->where[] = "AND $ca.is_sale = 1";
 		}
 
 		// Is feature
@@ -210,78 +211,40 @@ class CourseJsonDB extends DataBase {
 
 	/**
 	 * Get list courses is on popular
-	 * Use "UNION" to merge 2 query
+	 * Count users attended (enrolled/purchased/finished) per course via LEFT JOIN,
+	 * so courses without any user item still appear with total = 0.
 	 *
 	 * @param CourseJsonFilter $filter
 	 *
 	 * @return  CourseJsonFilter
 	 * @throws Exception
-	 * @version 1.0.9
+	 * @version 1.1.0
 	 * @since 4.3.2.3
 	 */
 	public function get_courses_order_by_popular( CourseJsonFilter &$filter ): CourseJsonFilter {
-		// Set list name columns get
-		//$columns_table_posts = $this->get_cols_of_table( $this->tb_posts );
-		//$filter->fields      = array_merge( $columns_table_posts, $filter->fields );
-		$db = CourseJsonDB::getInstance();
-
-		$filter_user_course       = clone $filter;
-		$filter_course_not_attend = clone $filter;
-
-		// Query get users total attend courses
-		$fields_user_course_require = [ 'c.ID', 'COUNT(c.ID) AS total' ];
-		$filter_user_course->fields = array( 'c.ID', 'COUNT(c.ID) AS total' );
-		if ( ! empty( $filter_user_course->only_fields ) ) {
-			$pattern = '#ID.*#';
-			foreach ( $filter_user_course->only_fields as $k => $field ) {
-				if ( preg_match( $pattern, $field ) ) {
-					unset( $filter_user_course->only_fields[ $k ] );
-				}
-			}
-			$filter_user_course->only_fields = array_unique( array_merge( $filter_user_course->only_fields, $fields_user_course_require ) );
-		}
-
-		$filter_user_course->join[]              = "INNER JOIN {$this->tb_lp_user_items} AS ui ON c.ID = ui.item_id";
-		$filter_user_course->where[]             = $this->wpdb->prepare( 'AND ui.item_type = %s', LP_COURSE_CPT );
-		$filter_user_course->where[]             = $this->wpdb->prepare(
-			'AND (status = %s OR status = %s OR status = %s)',
+		$filter->join[] = $this->wpdb->prepare(
+			"LEFT JOIN {$this->tb_lp_user_items} AS ui
+				ON c.ID = ui.item_id
+				AND ui.item_type = %s
+				AND ui.status IN (%s, %s, %s)",
+			LP_COURSE_CPT,
 			LP_COURSE_ENROLLED,
 			LP_COURSE_PURCHASED,
 			LP_COURSE_FINISHED
 		);
-		$filter_user_course->group_by            = 'c.ID';
-		$filter_user_course->order_by            = '';
-		$filter_user_course->return_string_query = true;
 
-		$query_user_course = $db->get_courses( $filter_user_course );
-
-		// Query get courses not attend
-		$filter_user_course_cl              = clone $filter_user_course;
-		$filter_user_course_cl->only_fields = array( 'c.ID' );
-		$query_user_course_for_not_in       = $db->get_courses( $filter_user_course_cl );
-
-		$fields_user_course_not_attend_require = [ 'c.ID', '0 AS total' ];
-		$filter_course_not_attend->fields      = [ 'c.ID', '0 AS total' ];
-		if ( ! empty( $filter_course_not_attend->only_fields ) ) {
-			$pattern = '#ID.*#';
-			foreach ( $filter_course_not_attend->only_fields as $k => $field ) {
-				if ( preg_match( $pattern, $field ) ) {
-					unset( $filter_course_not_attend->only_fields[ $k ] );
-				}
-			}
-			$filter_course_not_attend->only_fields = array_unique( array_merge( $filter_course_not_attend->only_fields, $fields_user_course_not_attend_require ) );
+		$field_total = 'COUNT(ui.item_id) AS total';
+		if ( ! empty( $filter->only_fields ) ) {
+			$filter->only_fields = array_unique(
+				array_merge( $filter->only_fields, array( $field_total ) )
+			);
+		} else {
+			$filter->fields[] = $field_total;
 		}
-		$filter_course_not_attend->where[] = 'AND c.ID NOT IN(' . $query_user_course_for_not_in . ')';
 
-		$filter_course_not_attend->order_by            = '';
-		$filter_course_not_attend->return_string_query = true;
-
-		$query_course_not_attend = $db->get_courses( $filter_course_not_attend );
-
-		$filter->union[]  = $query_user_course;
-		$filter->union[]  = $query_course_not_attend;
+		$filter->group_by = 'c.ID';
 		$filter->order_by = 'total';
-		$filter->order    = 'DESC';
+		$filter->order    = 'DESC, c.ID DESC';
 
 		return $filter;
 	}
