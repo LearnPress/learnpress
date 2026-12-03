@@ -1,0 +1,150 @@
+<?php
+/**
+ * Class JwtManager
+ *
+ * Encode/decode JWT tokens for REST API v2.
+ * Claims are compatible with v1: iss, iat, nbf, exp, data.user.id
+ *
+ * @since 4.4.0
+ * @version 1.0.0
+ */
+
+namespace LearnPress\REST\Auth;
+
+use LearnPress\Vendor\Firebase\JWT\BeforeValidException;
+use LearnPress\Vendor\Firebase\JWT\ExpiredException;
+use LearnPress\Vendor\Firebase\JWT\JWT;
+use LearnPress\Vendor\Firebase\JWT\Key;
+use LearnPress\Vendor\Firebase\JWT\SignatureInvalidException;
+use Throwable;
+use WP_Error;
+
+defined( 'ABSPATH' ) || exit();
+
+class JwtManager {
+	const ALG = 'HS256';
+
+	/**
+	 * Get the secret key used to sign tokens.
+	 *
+	 * @return string|WP_Error
+	 */
+	private function get_secret_key() {
+		$secret = '';
+		if ( defined( 'LP_SECURE_AUTH_KEY' ) && LP_SECURE_AUTH_KEY ) {
+			$secret = LP_SECURE_AUTH_KEY;
+		} elseif ( defined( 'SECURE_AUTH_KEY' ) && SECURE_AUTH_KEY ) {
+			$secret = SECURE_AUTH_KEY;
+		}
+
+		if ( empty( $secret ) ) {
+			return new WP_Error(
+				'lp_jwt_not_configured',
+				esc_html__( 'JWT secret key is not configured. Please contact the administrator.', 'learnpress' ),
+				array( 'status' => 500 )
+			);
+		}
+
+		return $secret;
+	}
+
+	/**
+	 * Encode a token for a user.
+	 *
+	 * @param int $user_id
+	 *
+	 * @return string|WP_Error token string or error when JWT is not configured
+	 */
+	public function encode( int $user_id ) {
+		$secret = $this->get_secret_key();
+		if ( is_wp_error( $secret ) ) {
+			return $secret;
+		}
+
+		$issued_at  = time();
+		$not_before = apply_filters( 'learn-press/rest-v2/jwt/not_before', $issued_at, $user_id );
+		$expire     = apply_filters( 'learn-press/rest-v2/jwt/expire', $issued_at + WEEK_IN_SECONDS, $issued_at, $user_id );
+
+		$payload = array(
+			'iss'  => get_bloginfo( 'url' ),
+			'iat'  => $issued_at,
+			'nbf'  => $not_before,
+			'exp'  => $expire,
+			'data' => array(
+				'user' => array(
+					'id' => $user_id,
+				),
+			),
+		);
+
+		/**
+		 * Let users modify token data before signing.
+		 *
+		 * @param array $payload
+		 * @param int $user_id
+		 */
+		$payload = apply_filters( 'learn-press/rest-v2/jwt/token_before_sign', $payload, $user_id );
+
+		return JWT::encode( $payload, $secret, self::ALG );
+	}
+
+	/**
+	 * Decode and validate a token.
+	 *
+	 * @param string $token
+	 *
+	 * @return object|WP_Error decoded payload or error (401 bad signature/expired/bad iss, 500 not configured)
+	 */
+	public function decode( string $token ) {
+		$secret = $this->get_secret_key();
+		if ( is_wp_error( $secret ) ) {
+			return $secret;
+		}
+
+		try {
+			$payload = JWT::decode( $token, new Key( $secret, self::ALG ) );
+		} catch ( ExpiredException $e ) {
+			return new WP_Error(
+				'lp_jwt_expired',
+				esc_html__( 'Token has expired.', 'learnpress' ),
+				array( 'status' => 401 )
+			);
+		} catch ( SignatureInvalidException $e ) {
+			return new WP_Error(
+				'lp_jwt_invalid_signature',
+				esc_html__( 'Token signature is invalid.', 'learnpress' ),
+				array( 'status' => 401 )
+			);
+		} catch ( BeforeValidException $e ) {
+			return new WP_Error(
+				'lp_jwt_not_yet_valid',
+				esc_html__( 'Token is not yet valid.', 'learnpress' ),
+				array( 'status' => 401 )
+			);
+		} catch ( Throwable $e ) {
+			return new WP_Error(
+				'lp_jwt_invalid_token',
+				esc_html__( 'Token is invalid.', 'learnpress' ),
+				array( 'status' => 401 )
+			);
+		}
+
+		if ( ! isset( $payload->iss ) || $payload->iss !== get_bloginfo( 'url' ) ) {
+			return new WP_Error(
+				'lp_jwt_bad_iss',
+				esc_html__( 'The token issuer does not match this server.', 'learnpress' ),
+				array( 'status' => 401 )
+			);
+		}
+
+		if ( ! isset( $payload->data->user->id ) ) {
+			return new WP_Error(
+				'lp_jwt_bad_payload',
+				esc_html__( 'User ID not found in the token.', 'learnpress' ),
+				array( 'status' => 401 )
+			);
+		}
+
+		return $payload;
+	}
+}

@@ -5,6 +5,7 @@
  * @version 1.0.2
  */
 
+use LearnPress\Ajax\SendEmailAjax;
 use LearnPress\Background\LPBackgroundAjax;
 use LearnPress\CourseBuilder\CourseBuilder;
 use LearnPress\Helpers\Template;
@@ -569,7 +570,7 @@ if ( ! class_exists( 'LP_Admin' ) ) {
 						'params'       => [ $user_data->user_email ],
 						'lp-load-ajax' => 'send_mail_become_a_teacher_accept',
 					];
-					LPBackgroundAjax::handle( $data_send );
+					LPBackgroundAjax::handle( $data_send, [], SendEmailAjax::class );
 
 					do_action( 'learn-press/user-become-a-teacher-accept', $user_data->user_email );
 					wp_redirect( admin_url( 'users.php?lp-action=accepted-request&user_id=' . $user_id ) );
@@ -583,7 +584,7 @@ if ( ! class_exists( 'LP_Admin' ) ) {
 						'params'       => [ $user_data->user_email ],
 						'lp-load-ajax' => 'send_mail_become_a_teacher_deny',
 					];
-					LPBackgroundAjax::handle( $data_send );
+					LPBackgroundAjax::handle( $data_send, [], SendEmailAjax::class );
 
 					do_action( 'learn-press/user-become-a-teacher-deny', $user_data->user_email );
 					wp_redirect( admin_url( 'users.php?lp-action=denied-request&user_id=' . $user_id ) );

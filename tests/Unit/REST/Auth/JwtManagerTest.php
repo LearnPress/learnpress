@@ -1,0 +1,198 @@
+<?php
+
+declare( strict_types=1 );
+
+namespace LearnPress\Tests\Unit\REST\Auth;
+
+use Brain\Monkey\Functions;
+use LearnPress\REST\Auth\JwtManager;
+use LearnPress\Tests\Helpers\BrainMonkeyTestCase;
+use LearnPress\Vendor\Firebase\JWT\JWT;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+
+defined( 'WEEK_IN_SECONDS' ) || define( 'WEEK_IN_SECONDS', 604800 );
+
+/**
+ * Unit tests for LearnPress\REST\Auth\JwtManager.
+ *
+ * @runTestsInSeparateProcesses
+ * @preserveGlobalState disabled
+ */
+#[RunTestsInSeparateProcesses]
+#[PreserveGlobalState( false )]
+class JwtManagerTest extends BrainMonkeyTestCase {
+
+	const SECRET = 'test-secret-key-for-jwt-signing';
+	const SITE_URL = 'http://example.test';
+
+	/**
+	 * Define the secret constant. Called per-test (not in setUp) so the
+	 * missing-secret test can skip it. Safe because tests run in separate processes.
+	 */
+	private function define_secret(): void {
+		if ( ! defined( 'LP_SECURE_AUTH_KEY' ) ) {
+			define( 'LP_SECURE_AUTH_KEY', self::SECRET );
+		}
+	}
+
+	protected function setUp(): void {
+		parent::setUp();
+
+		Functions\when( 'get_bloginfo' )->alias(
+			static function ( $show = '' ) {
+				return 'url' === $show ? self::SITE_URL : '';
+			}
+		);
+
+		Functions\when( 'apply_filters' )->alias(
+			static function ( $hook, $value ) {
+				return $value;
+			}
+		);
+
+		Functions\when( 'is_wp_error' )->alias(
+			static function ( $thing ) {
+				return $thing instanceof \WP_Error;
+			}
+		);
+	}
+
+	public function test_encode_decode_round_trip(): void {
+		$this->define_secret();
+		$manager = new JwtManager();
+		$token   = $manager->encode( 42 );
+
+		$this->assertIsString( $token );
+
+		$payload = $manager->decode( $token );
+
+		$this->assertNotInstanceOf( \WP_Error::class, $payload );
+		$this->assertSame( self::SITE_URL, $payload->iss );
+		$this->assertSame( 42, (int) $payload->data->user->id );
+		$this->assertGreaterThan( time(), $payload->exp );
+		$this->assertSame( $payload->iat + WEEK_IN_SECONDS, $payload->exp );
+	}
+
+	public function test_decode_expired_token_returns_401(): void {
+		$this->define_secret();
+		$manager = new JwtManager();
+		$expired = JWT::encode(
+			[
+				'iss'  => self::SITE_URL,
+				'iat'  => time() - WEEK_IN_SECONDS - 100,
+				'nbf'  => time() - WEEK_IN_SECONDS - 100,
+				'exp'  => time() - 50,
+				'data' => [ 'user' => [ 'id' => 42 ] ],
+			],
+			self::SECRET,
+			'HS256'
+		);
+
+		$result = $manager->decode( $expired );
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 'lp_jwt_expired', $result->get_error_code() );
+	}
+
+	public function test_decode_tampered_token_returns_401(): void {
+		$this->define_secret();
+		$manager = new JwtManager();
+		$token   = $manager->encode( 42 );
+
+		// Tamper with the payload section but keep structure valid.
+		$parts    = explode( '.', $token );
+		$payload  = json_decode( base64_decode( strtr( $parts[1], '-_', '+/' ) ), true );
+		$payload['data']['user']['id'] = 99;
+		$parts[1] = rtrim( strtr( base64_encode( (string) json_encode( $payload ) ), '+/', '-_' ), '=' );
+		$tampered = implode( '.', $parts );
+
+		$result = $manager->decode( $tampered );
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 'lp_jwt_invalid_signature', $result->get_error_code() );
+	}
+
+	public function test_decode_wrong_iss_returns_401(): void {
+		$this->define_secret();
+		$manager = new JwtManager();
+		$token   = JWT::encode(
+			[
+				'iss'  => 'http://evil.test',
+				'iat'  => time(),
+				'nbf'  => time(),
+				'exp'  => time() + 3600,
+				'data' => [ 'user' => [ 'id' => 42 ] ],
+			],
+			self::SECRET,
+			'HS256'
+		);
+
+		$result = $manager->decode( $token );
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 'lp_jwt_bad_iss', $result->get_error_code() );
+	}
+
+	public function test_decode_garbage_token_returns_401(): void {
+		$this->define_secret();
+		$manager = new JwtManager();
+		$result  = $manager->decode( 'not-a-jwt' );
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 'lp_jwt_invalid_token', $result->get_error_code() );
+	}
+
+	public function test_v1_signed_token_decodes(): void {
+		$this->define_secret();
+		// Simulate a token signed by v1 with identical claims and HS256.
+		$v1_token = JWT::encode(
+			[
+				'iss'  => self::SITE_URL,
+				'iat'  => time(),
+				'nbf'  => time(),
+				'exp'  => time() + WEEK_IN_SECONDS,
+				'data' => [ 'user' => [ 'id' => '7' ] ],
+			],
+			self::SECRET,
+			'HS256'
+		);
+
+		$manager = new JwtManager();
+		$payload = $manager->decode( $v1_token );
+
+		$this->assertNotInstanceOf( \WP_Error::class, $payload );
+		$this->assertSame( 7, (int) $payload->data->user->id );
+	}
+
+	public function test_encode_filter_can_change_expire(): void {
+		$this->define_secret();
+		Functions\when( 'apply_filters' )->alias(
+			static function ( $hook, $value ) {
+				if ( 'learn-press/rest-v2/jwt/expire' === $hook ) {
+					return time() + 60;
+				}
+
+				return $value;
+			}
+		);
+
+		$manager = new JwtManager();
+		$payload = $manager->decode( $manager->encode( 42 ) );
+
+		$this->assertNotInstanceOf( \WP_Error::class, $payload );
+		$this->assertLessThanOrEqual( time() + 60, $payload->exp );
+	}
+	public function test_missing_secret_returns_not_configured_error(): void {
+		// No LP_SECURE_AUTH_KEY / SECURE_AUTH_KEY defined in this process.
+		$manager = new JwtManager();
+
+		$encoded = $manager->encode( 42 );
+		$this->assertInstanceOf( \WP_Error::class, $encoded );
+		$this->assertSame( 'lp_jwt_not_configured', $encoded->get_error_code() );
+
+		$decoded = $manager->decode( 'any.token.here' );
+		$this->assertInstanceOf( \WP_Error::class, $decoded );
+		$this->assertSame( 'lp_jwt_not_configured', $decoded->get_error_code() );
+	}
+}

@@ -1,5 +1,6 @@
 <?php
 
+use LearnPress\Ajax\SendEmailAjax;
 use LearnPress\Background\LPBackgroundAjax;
 use LearnPress\Models\UserItems\UserCourseModel;
 
@@ -77,7 +78,7 @@ if ( ! class_exists( 'LP_Email_Hooks' ) ) {
 							'params'       => $args,
 							'lp-load-ajax' => $this->actions[ $current_filter ],
 						];
-						LPBackgroundAjax::handle( $data_send );
+						LPBackgroundAjax::handle( $data_send, [], SendEmailAjax::class );
 					} elseif ( is_array( $this->actions[ $current_filter ] ) ) { // For old declaration, has array
 						foreach ( $this->actions[ $current_filter ] as $class_email => $path_file ) {
 							$data_send = [

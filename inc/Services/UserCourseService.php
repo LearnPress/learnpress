@@ -4,6 +4,7 @@ namespace LearnPress\Services;
 
 use Exception;
 use LearnPress;
+use LearnPress\Ajax\SendEmailAjax;
 use LearnPress\Background\LPBackgroundAjax;
 use LearnPress\Helpers\Singleton;
 use LearnPress\Helpers\Template;
@@ -312,7 +313,9 @@ class UserCourseService {
 			[
 				'params'       => $params,
 				'lp-load-ajax' => 'send_mail_user_enrolled_course',
-			]
+			],
+			[],
+			SendEmailAjax::class
 		);
 	}
 }

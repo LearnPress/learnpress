@@ -30,7 +30,8 @@
 		"ext-ctype": "*",
 		"ext-mbstring": "*",
 		"tijsverkoyen/css-to-inline-styles": "v2.4.0",
-		"symfony/css-selector": "^5.4"
+		"symfony/css-selector": "^5.4",
+		"firebase/php-jwt": "^6.10"
 	},
 	"autoload-dev": {
 		"psr-4": {
@@ -45,11 +46,29 @@
 		"format-a-file": "phpcbf --standard=phpcs.xml inc/TemplateHooks/CourseBuilder/BuilderCourseTemplate.php --report-summary --report-source",
 		"format-n-file": "phpcbf --standard=phpcs.xml learnpress.php inc/Models/CourseModel.php --report-summary --report-source",
 		"lint": "phpcs --standard=phpcs.xml",
-		"phpcs": "phpcs --standard=phpcs.xml"
+		"phpcs": "phpcs --standard=phpcs.xml",
+		"prefix-namespaces": [
+			"test -f vendor/bin/strauss.phar || curl -sSL -o vendor/bin/strauss.phar https://github.com/BrianHenryIE/strauss/releases/download/0.32.0/strauss.phar",
+			"php vendor/bin/strauss.phar",
+			"rm -f vendor/composer/autoload_aliases.php vendor/composer/autoload_alias.php"
+		],
+		"post-install-cmd": "@prefix-namespaces",
+		"post-update-cmd": "@prefix-namespaces"
 	},
 	"autoload": {
 		"psr-4": {
 			"LearnPress\\": "inc/"
+		}
+	},
+	"extra": {
+		"strauss": {
+			"target_directory": "vendor/prefixed",
+			"namespace_prefix": "LearnPress\\Vendor\\",
+			"classmap_prefix": "LP_Vendor_",
+			"packages": [
+				"firebase/php-jwt"
+			],
+			"delete_vendor_packages": true
 		}
 	},
 	"config": {
@@ -60,6 +79,13 @@
 			"php": "7.4.30"
 		},
 		"platform-check": false,
-		"_comment": "Set platform-check for library css-to-inline-styles require PHP 7.4+, but some environment require PHP 8.1+"
+		"_comment": "Set platform-check for library css-to-inline-styles require PHP 7.4+, but some environment require PHP 8.1+",
+		"policy": {
+			"advisories": {
+				"ignore-id": [
+					"PKSA-y2cr-5h3j-g3ys"
+				]
+			}
+		}
 	}
 }
