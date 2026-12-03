@@ -5,7 +5,9 @@ namespace LearnPress\Databases\Course;
 use Exception;
 use LearnPress\Databases\DataBase;
 use LearnPress\Filters\Course\CourseJsonFilter;
+use LearnPress\Filters\FilterBase;
 use LP_Helper;
+use LP_Settings;
 
 defined( 'ABSPATH' ) || exit();
 
@@ -40,7 +42,7 @@ class CourseJsonDB extends DataBase {
 	 *
 	 * @return array|int|string|null
 	 * @throws Exception
-	 * @version 1.0.1
+	 * @version 1.0.2
 	 * @since 4.2.6.9
 	 */
 	public function get_courses( CourseJsonFilter $filter, int &$total_rows = 0 ) {
@@ -77,13 +79,45 @@ class CourseJsonDB extends DataBase {
 
 		// Term ids
 		if ( ! empty( $filter->term_ids ) ) {
-			// Sanitize term ids
-			$filter->term_ids = array_map( 'absint', $filter->term_ids );
-			$term_ids_format  = join( ',', $filter->term_ids );
-			$filter->join[]   = "INNER JOIN $this->tb_term_relationships AS r_term_p ON $ca.ID = r_term_p.object_id";
-			$filter->join[]   = "INNER JOIN $this->tb_term_taxonomy AS tx_p ON r_term_p.term_taxonomy_id = tx_p.term_taxonomy_id";
-			$filter->where[]  = "AND r_term_p.term_taxonomy_id IN ($term_ids_format)";
-			$filter->where[]  = $this->wpdb->prepare( 'AND tx_p.taxonomy = %s', $filter->taxonomy );
+			$term_ids = array_values( array_filter( array_unique( array_map( 'absint', $filter->term_ids ) ) ) );
+			if ( ! empty( $term_ids ) ) {
+				$taxonomy = ! empty( $filter->taxonomy ) ? $filter->taxonomy : LP_COURSE_CATEGORY_TAX;
+				if ( LP_Settings::get_option( 'get_courses_of_subcategory' ) === 'yes' ) {
+					$term_ids = $this->recursion_sub_categories( $term_ids, $taxonomy );
+				}
+
+				$term_ids_format = LP_Helper::db_format_array( $term_ids, '%d' );
+				$filter->where[] = $this->wpdb->prepare(
+					"AND EXISTS (
+						SELECT 1 FROM {$this->tb_term_relationships} AS r_term
+						INNER JOIN {$this->tb_term_taxonomy} AS tx
+							ON r_term.term_taxonomy_id = tx.term_taxonomy_id
+						WHERE r_term.object_id = {$ca}.ID
+							AND tx.taxonomy = %s
+							AND tx.term_id IN ($term_ids_format)
+					)",
+					array_merge( [ $taxonomy ], $term_ids )
+				);
+			}
+		}
+
+		// Tag ids
+		if ( ! empty( $filter->tag_ids ) ) {
+			$tag_ids = array_values( array_filter( array_unique( array_map( 'absint', $filter->tag_ids ) ) ) );
+			if ( ! empty( $tag_ids ) ) {
+				$tag_ids_format  = LP_Helper::db_format_array( $tag_ids, '%d' );
+				$filter->where[] = $this->wpdb->prepare(
+					"AND EXISTS (
+						SELECT 1 FROM {$this->tb_term_relationships} AS r_tag
+						INNER JOIN {$this->tb_term_taxonomy} AS tag
+							ON r_tag.term_taxonomy_id = tag.term_taxonomy_id
+						WHERE r_tag.object_id = {$ca}.ID
+							AND tag.taxonomy = %s
+							AND tag.term_id IN ($tag_ids_format)
+					)",
+					array_merge( [ LP_COURSE_TAXONOMY_TAG ], $tag_ids )
+				);
+			}
 		}
 
 		// Course ids
@@ -292,5 +326,58 @@ class CourseJsonDB extends DataBase {
 		$filter->query_count = true;
 
 		return apply_filters( 'lp/user/course/query/filter/count-courses-of-author', $filter );
+	}
+
+	/**
+	 * Get child categories of category
+	 *
+	 * @param array $term_ids
+	 * @param string $taxonomy
+	 *
+	 * @return int[]
+	 * @throws Exception
+	 * @version 1.0.0
+	 * @since 4.5.2
+	 */
+	public function recursion_sub_categories( array $term_ids, string $taxonomy = LP_COURSE_CATEGORY_TAX ): array {
+		$term_ids = array_values( array_filter( array_unique( array_map( 'absint', $term_ids ) ) ) );
+		if ( empty( $term_ids ) ) {
+			return [];
+		}
+
+		$all_term_ids = $term_ids;
+		$parent_ids   = $term_ids;
+
+		while ( ! empty( $parent_ids ) ) {
+			$parent_ids_format                     = LP_Helper::db_format_array( $parent_ids, '%d' );
+			$filter_sub_category                   = new FilterBase();
+			$filter_sub_category->collection       = $this->tb_term_taxonomy;
+			$filter_sub_category->collection_alias = 'tx';
+			$filter_sub_category->only_fields      = [ 'tx.term_id' ];
+			$filter_sub_category->run_query_count  = false;
+			$filter_sub_category->limit            = -1;
+			$filter_sub_category->where[]          = $this->wpdb->prepare(
+				"AND tx.taxonomy = %s AND tx.parent IN ($parent_ids_format)",
+				array_merge( [ $taxonomy ], $parent_ids )
+			);
+
+			$sub_categories = $this->execute( $filter_sub_category );
+			if ( empty( $sub_categories ) || ! is_array( $sub_categories ) ) {
+				break;
+			}
+
+			$sub_ids = [];
+			foreach ( $sub_categories as $sub_cat ) {
+				$sub_ids[] = absint( $sub_cat->term_id );
+			}
+
+			$sub_ids    = array_values( array_diff( array_filter( array_unique( $sub_ids ) ), $all_term_ids ) );
+			$parent_ids = $sub_ids;
+			if ( ! empty( $sub_ids ) ) {
+				$all_term_ids = array_merge( $all_term_ids, $sub_ids );
+			}
+		}
+
+		return $all_term_ids;
 	}
 }

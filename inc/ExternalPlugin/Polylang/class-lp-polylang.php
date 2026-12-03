@@ -89,7 +89,7 @@ class LP_Polylang {
 	 *
 	 * @return LP_Course_Filter
 	 * @since 4.1.4
-	 * @version 1.0.2
+	 * @version 1.0.3
 	 */
 	public function filter_query_courses( LP_Course_Filter $filter, array $param ): LP_Course_Filter {
 		$pll_current_lang = $param['pll-current-lang'] ?? '';
@@ -102,10 +102,18 @@ class LP_Polylang {
 		}
 
 		$lp_db           = LP_Database::getInstance();
-		$filter->join[]  = "INNER JOIN $lp_db->tb_term_relationships AS r_term_pll ON p.ID = r_term_pll.object_id";
-		$filter->join[]  = "INNER JOIN $lp_db->tb_term_taxonomy AS pll_term_taxonomy ON r_term_pll.term_taxonomy_id = pll_term_taxonomy.term_taxonomy_id";
-		$filter->join[]  = "INNER JOIN $lp_db->tb_terms AS pll_terms ON pll_term_taxonomy.term_id = pll_terms.term_id";
-		$filter->where[] = $lp_db->wpdb->prepare( 'AND pll_terms.slug = %s', $pll_current_lang );
+		$filter->where[] = $lp_db->wpdb->prepare(
+			"AND EXISTS (
+				SELECT 1 FROM $lp_db->tb_term_relationships AS r_term_pll
+				INNER JOIN $lp_db->tb_term_taxonomy AS pll_term_taxonomy
+					ON r_term_pll.term_taxonomy_id = pll_term_taxonomy.term_taxonomy_id
+				INNER JOIN $lp_db->tb_terms AS pll_terms
+					ON pll_term_taxonomy.term_id = pll_terms.term_id
+				WHERE r_term_pll.object_id = p.ID
+					AND pll_terms.slug = %s
+			)",
+			$pll_current_lang
+		);
 
 		return $filter;
 	}
@@ -133,10 +141,18 @@ class LP_Polylang {
 
 		$lp_db = LP_Database::getInstance();
 
-		$filter->join[]  = "INNER JOIN $lp_db->tb_term_relationships AS r_term_pll ON ui.item_id = r_term_pll.object_id";
-		$filter->join[]  = "INNER JOIN $lp_db->tb_term_taxonomy AS pll_term_taxonomy ON r_term_pll.term_taxonomy_id = pll_term_taxonomy.term_taxonomy_id";
-		$filter->join[]  = "INNER JOIN $lp_db->tb_terms AS pll_terms ON pll_term_taxonomy.term_id = pll_terms.term_id";
-		$filter->where[] = $lp_db->wpdb->prepare( 'AND pll_terms.slug = %s', $pll_current_lang );
+		$filter->where[] = $lp_db->wpdb->prepare(
+			"AND EXISTS (
+				SELECT 1 FROM $lp_db->tb_term_relationships AS r_term_pll
+				INNER JOIN $lp_db->tb_term_taxonomy AS pll_term_taxonomy
+					ON r_term_pll.term_taxonomy_id = pll_term_taxonomy.term_taxonomy_id
+				INNER JOIN $lp_db->tb_terms AS pll_terms
+					ON pll_term_taxonomy.term_id = pll_terms.term_id
+				WHERE r_term_pll.object_id = ui.item_id
+					AND pll_terms.slug = %s
+			)",
+			$pll_current_lang
+		);
 
 		return $filter;
 	}

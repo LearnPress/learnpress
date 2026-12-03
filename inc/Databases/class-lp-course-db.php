@@ -501,31 +501,45 @@ class LP_Course_DB extends LP_Database {
 		// Term ids
 		if ( ! empty( $filter->term_ids ) ) {
 			// Sanitize term ids
-			$filter->term_ids = array_map( 'absint', $filter->term_ids );
-			$filter->join[]   = "INNER JOIN $this->tb_term_relationships AS r_term ON p.ID = r_term.object_id";
-			$filter->join[]   = "INNER JOIN $this->tb_term_taxonomy AS tx ON r_term.term_taxonomy_id = tx.term_taxonomy_id";
+			$term_ids = array_values( array_filter( array_unique( array_map( 'absint', $filter->term_ids ) ) ) );
+			if ( ! empty( $term_ids ) ) {
+				if ( LP_Settings::get_option( 'get_courses_of_subcategory' ) === 'yes' ) {
+					$term_ids = $this->recursion_sub_categories( $term_ids );
+				}
 
-			if ( LP_Settings::get_option( 'get_courses_of_subcategory' ) !== 'yes' ) {
-				$term_ids_format = join( ',', $filter->term_ids );
-				$filter->where[] = "AND tx.term_id IN ($term_ids_format)";
-			} else {
-				$term_all        = $this->recursion_sub_categories( $filter->term_ids );
-				$term_ids_format = join( ',', $term_all );
-				$filter->where[] = "AND tx.term_id IN ($term_ids_format)";
+				$term_ids_format = LP_Helper::db_format_array( $term_ids, '%d' );
+				$filter->where[] = $this->wpdb->prepare(
+					"AND EXISTS (
+						SELECT 1 FROM {$this->tb_term_relationships} AS r_term
+						INNER JOIN {$this->tb_term_taxonomy} AS tx
+							ON r_term.term_taxonomy_id = tx.term_taxonomy_id
+						WHERE r_term.object_id = p.ID
+							AND tx.taxonomy = %s
+							AND tx.term_id IN ($term_ids_format)
+					)",
+					array_merge( [ LP_COURSE_CATEGORY_TAX ], $term_ids )
+				);
 			}
-			$filter->where[] = $this->wpdb->prepare( 'AND tx.taxonomy = %s', LP_COURSE_CATEGORY_TAX );
 		}
 
 		// Tag ids
 		if ( ! empty( $filter->tag_ids ) ) {
 			// Sanitize tag ids
-			$filter->tag_ids = array_map( 'absint', $filter->tag_ids );
-			$filter->join[]  = "INNER JOIN $this->tb_term_relationships AS r_tag ON p.ID = r_tag.object_id";
-			$filter->join[]  = "INNER JOIN $this->tb_term_taxonomy AS tag ON r_tag.term_taxonomy_id = tag.term_taxonomy_id";
-
-			$tag_ids_format  = join( ',', $filter->tag_ids );
-			$filter->where[] = "AND tag.term_id IN ($tag_ids_format)";
-			$filter->where[] = $this->wpdb->prepare( 'AND tag.taxonomy = %s', LP_COURSE_TAXONOMY_TAG );
+			$tag_ids = array_values( array_filter( array_unique( array_map( 'absint', $filter->tag_ids ) ) ) );
+			if ( ! empty( $tag_ids ) ) {
+				$tag_ids_format  = LP_Helper::db_format_array( $tag_ids, '%d' );
+				$filter->where[] = $this->wpdb->prepare(
+					"AND EXISTS (
+						SELECT 1 FROM {$this->tb_term_relationships} AS r_tag
+						INNER JOIN {$this->tb_term_taxonomy} AS tag
+							ON r_tag.term_taxonomy_id = tag.term_taxonomy_id
+						WHERE r_tag.object_id = p.ID
+							AND tag.taxonomy = %s
+							AND tag.term_id IN ($tag_ids_format)
+					)",
+					array_merge( [ LP_COURSE_TAXONOMY_TAG ], $tag_ids )
+				);
+			}
 		}
 
 		// Level

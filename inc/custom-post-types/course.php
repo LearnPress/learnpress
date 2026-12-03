@@ -300,22 +300,30 @@ if ( ! class_exists( 'LP_Course_Post_Type' ) ) {
 						continue;
 					}
 
-					$tt_ids = array();
+					$term_ids = array();
 					foreach ( explode( ',', $term_slugs ) as $slug ) {
 						$term = get_term_by( 'slug', sanitize_title( $slug ), $taxonomy );
 						if ( $term && ! is_wp_error( $term ) ) {
-							$tt_ids[] = (int) $term->term_taxonomy_id;
+							$term_ids[] = (int) $term->term_id;
 						}
 					}
 
-					if ( empty( $tt_ids ) ) {
+					if ( empty( $term_ids ) ) {
 						continue;
 					}
 
-					$alias           = 'tr_' . $taxonomy;
-					$filter->join[]  = "INNER JOIN {$post_db->wpdb->term_relationships} {$alias}
-						ON {$alias}.object_id = p.ID";
-					$filter->where[] = 'AND ' . $alias . '.term_taxonomy_id IN (' . implode( ',', $tt_ids ) . ')';
+					$term_ids_format = LP_Helper::db_format_array( $term_ids, '%d' );
+					$filter->where[] = $post_db->wpdb->prepare(
+						"AND EXISTS (
+							SELECT 1 FROM {$post_db->wpdb->term_relationships} AS r_term
+							INNER JOIN {$post_db->wpdb->term_taxonomy} AS tx
+								ON r_term.term_taxonomy_id = tx.term_taxonomy_id
+							WHERE r_term.object_id = p.ID
+								AND tx.taxonomy = %s
+								AND tx.term_id IN ($term_ids_format)
+						)",
+						array_merge( [ $taxonomy ], $term_ids )
+					);
 				}
 
 				/*$has_price_filter = false;

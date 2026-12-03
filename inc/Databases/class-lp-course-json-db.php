@@ -62,12 +62,21 @@ class LP_Course_JSON_DB extends LP_Database {
 		// Term ids
 		if ( ! empty( $filter->term_ids ) ) {
 			// Sanitize term ids
-			$filter->term_ids = array_map( 'absint', $filter->term_ids );
-			$term_ids_format  = join( ',', $filter->term_ids );
-			$filter->join[]   = "INNER JOIN $this->tb_term_relationships AS r_term_p ON $ca.ID = r_term_p.object_id";
-			$filter->join[]   = "INNER JOIN $this->tb_term_taxonomy AS tx_p ON r_term_p.term_taxonomy_id = tx_p.term_taxonomy_id";
-			$filter->where[]  = "AND r_term_p.term_taxonomy_id IN ($term_ids_format)";
-			$filter->where[]  = $this->wpdb->prepare( 'AND tx_p.taxonomy = %s', $filter->taxonomy );
+			$term_ids = array_values( array_filter( array_unique( array_map( 'absint', $filter->term_ids ) ) ) );
+			if ( ! empty( $term_ids ) ) {
+				$term_ids_format = LP_Helper::db_format_array( $term_ids, '%d' );
+				$filter->where[] = $this->wpdb->prepare(
+					"AND EXISTS (
+						SELECT 1 FROM {$this->tb_term_relationships} AS r_term
+						INNER JOIN {$this->tb_term_taxonomy} AS tx
+							ON r_term.term_taxonomy_id = tx.term_taxonomy_id
+						WHERE r_term.object_id = {$ca}.ID
+							AND tx.taxonomy = %s
+							AND tx.term_id IN ($term_ids_format)
+					)",
+					array_merge( [ $filter->taxonomy ], $term_ids )
+				);
+			}
 		}
 
 		// Course ids
