@@ -420,6 +420,15 @@ class LPGatewayPaypalCaptureTest extends BrainMonkeyTestCase {
 		$this->assertSame( 'CAPTURE1', $order->completed_with );
 	}
 
+	public function test_capture_does_not_charge_cancelled_order(): void {
+		$order         = $this->new_order();
+		$order->status = 'cancelled';
+		$this->bind_order( $order );
+		Functions\expect( 'wp_remote_post' )->never();
+
+		$this->assertFalse( $this->new_gateway()->capture_payment_for_order( 'PAYPALORDER1' ) );
+	}
+
 	public function test_capture_skips_paypal_when_order_already_completed(): void {
 		$order         = $this->new_order();
 		$order->status = 'completed';
