@@ -4,6 +4,7 @@ namespace LearnPress\WPGDPR;
 use Exception;
 use LearnPress\Databases\NoteDB;
 use LearnPress\Filters\NoteFilter;
+use LearnPress\Helpers\LPDateTime;
 use LearnPress\Helpers\Singleton;
 use LearnPress\Models\Note\NoteModel;
 use LearnPress\Models\UserItems\UserCourseModel;
@@ -13,7 +14,6 @@ use LP_Post_DB;
 use LP_Order_Filter;
 use LP_User_Items_Filter;
 use LP_User_Items_DB;
-use LP_Datetime;
 use LP_Course_DB;
 use LP_Course_Filter;
 
@@ -391,7 +391,7 @@ class ExportPersonalData {
 					if ( empty( $duration_number ) ) {
 						$value = __( 'Lifetime', 'learnpress' );
 					} else {
-						$value = LP_Datetime::get_string_plural_duration( $duration_number, $duration_type );
+						$value = LPDateTime::get_string_plural_duration( $duration_number, $duration_type );
 					}
 					break;
 				case 'level':

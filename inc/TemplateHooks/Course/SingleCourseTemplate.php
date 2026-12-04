@@ -28,7 +28,6 @@ use LearnPressAssignment\Models\AssignmentPostModel;
 use LP_Checkout;
 use LP_Course;
 use LP_Course_Item;
-use LP_Datetime;
 use LP_Debug;
 use LP_Global;
 use LP_Material_Files_DB;
@@ -1762,7 +1761,7 @@ class SingleCourseTemplate {
 		$duration_type   = $duration_arr[1] ?? '';
 
 		if ( $duration_number > 0 ) {
-			$item_duration_plural = LP_Datetime::get_string_plural_duration( $duration_number, $duration_type );
+			$item_duration_plural = LPDateTime::get_string_plural_duration( $duration_number, $duration_type );
 
 			$html_item_duration = sprintf(
 				'<span class="duration">%s</span>',
