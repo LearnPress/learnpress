@@ -72,7 +72,6 @@ class CourseService {
 			}
 		}
 
-
 		wp_set_post_terms( $course_id, $category_ids, CoursePostModel::TAXONOMY_CATEGORY );
 	}
 
@@ -345,7 +344,12 @@ class CourseService {
 		}
 
 		// Order by
-		$order_by = LP_Helper::sanitize_params_submitted( ! empty( $param['order_by'] ) ? $param['order_by'] : 'post_date_gmt', 'key' );
+		$order_by = LP_Helper::sanitize_params_submitted(
+			! empty( $param['order_by'] )
+			? $param['order_by']
+			: apply_filters( 'learn-press/services/courses/order-by-default', 'post_date_gmt' ),
+			'key'
+		);
 		if ( $order_by === 'post_date' ) {
 			$order_by = 'post_date_gmt';
 		}
@@ -377,8 +381,6 @@ class CourseService {
 		$db = CourseJsonDB::getInstance();
 
 		try {
-			$is_order_by_popular = 'popular' === $filter->order_by;
-
 			// Order by
 			switch ( $filter->order_by ) {
 				case 'price':

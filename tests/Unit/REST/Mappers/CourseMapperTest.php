@@ -27,11 +27,19 @@ class CourseMapperTest extends BrainMonkeyTestCase {
 	protected function setUp(): void {
 		parent::setUp();
 
+		Functions\when( 'lp_course_level' )->justReturn( array( 'all' => 'All levels', 'beginner' => 'Beginner' ) );
+
 		Functions\when( 'get_avatar_url' )->justReturn( 'http://example.test/avatar.png' );
-		Functions\when( 'get_post_meta' )->justReturn( '30 minutes' );
+		Functions\when( 'get_post_meta' )->justReturn( '30 minute' );
 		Functions\when( 'absint' )->alias(
 			static function ( $value ) {
 				return abs( (int) $value );
+			}
+		);
+
+		Functions\when( 'learn_press_format_price' )->alias(
+			static function ( $price ) {
+				return '&#36;' . number_format( (float) $price, 2 );
 			}
 		);
 	}
@@ -53,6 +61,7 @@ class CourseMapperTest extends BrainMonkeyTestCase {
 			'get_price'             => 49.0,
 			'get_regular_price'     => 59.0,
 			'get_sale_price'        => 49.0,
+			'has_sale_price'        => true,
 			'is_free'               => false,
 			'get_duration'          => '10 hours',
 			'count_students'        => 120,
@@ -99,7 +108,10 @@ class CourseMapperTest extends BrainMonkeyTestCase {
 		$course = $this->make_course(
 			array(
 				'get_author_model'      => $author,
-				'get_meta_value_by_key' => array( CoursePostModel::META_KEY_LEVEL => 'beginner' ),
+				'get_meta_value_by_key' => array(
+					CoursePostModel::META_KEY_LEVEL    => 'beginner',
+					CoursePostModel::META_KEY_DURATION => '10 hour',
+				),
 			)
 		);
 
@@ -112,12 +124,12 @@ class CourseMapperTest extends BrainMonkeyTestCase {
 		$this->assertSame( 'http://example.test/courses/php-basics', $summary['permalink'] );
 		$this->assertSame( 'http://example.test/image.png', $summary['image'] );
 		$this->assertSame( 'Short excerpt', $summary['excerpt'] );
-		$this->assertSame( 49.0, $summary['price'] );
-		$this->assertSame( 59.0, $summary['regular_price'] );
-		$this->assertSame( 49.0, $summary['sale_price'] );
+		$this->assertSame( '$49.00', $summary['price'] );
+		$this->assertSame( '$59.00', $summary['regular_price'] );
+		$this->assertSame( '$49.00', $summary['sale_price'] );
 		$this->assertFalse( $summary['is_free'] );
-		$this->assertSame( '10 hours', $summary['duration'] );
-		$this->assertSame( 'beginner', $summary['level'] );
+		$this->assertSame( '10 Hours', $summary['duration'] );
+		$this->assertSame( 'Beginner', $summary['level'] );
 		$this->assertSame( 120, $summary['count_students'] );
 		$this->assertSame( 8, $summary['count_items'] );
 		$this->assertSame( 7, $summary['instructor']['id'] );
@@ -174,7 +186,7 @@ class CourseMapperTest extends BrainMonkeyTestCase {
 		$this->assertSame( 'lp_lesson', $item_out['type'] );
 		$this->assertSame( 'Intro', $item_out['title'] );
 		$this->assertTrue( $item_out['preview'] );
-		$this->assertSame( '30 minutes', $item_out['duration'] );
+		$this->assertSame( '30 Minutes', $item_out['duration'] );
 		$this->assertArrayNotHasKey( 'content', $item_out );
 		$this->assertSame( 8, $detail['curriculum']['items_count'] );
 

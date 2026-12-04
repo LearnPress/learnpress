@@ -68,37 +68,54 @@ class CoursesController extends AbstractRestController {
 	}
 
 	/**
-	 * Args for the list endpoint: collection params + filters.
+	 * Args for the list endpoint. Names match CourseService::handle_params_for_query_list_courses.
 	 *
 	 * @return array
 	 */
 	public function get_items_args(): array {
 		$params = $this->get_collection_params();
 
-		$params['orderby']['enum'] = array( 'date', 'title', 'price', 'popular' );
+		$string = static function ( string $description ): array {
+			return array(
+				'description' => $description,
+				'type'        => 'string',
+				'default'     => '',
+			);
+		};
 
-		$params['category']   = array(
-			'description' => esc_html__( 'Filter by course category term id(s), comma-separated.', 'learnpress' ),
-			'type'        => 'string',
-			'default'     => '',
+		return array_merge(
+			$params,
+			array(
+				'order'        => array(
+					'description' => esc_html__( 'Sort order. Only applies to date sorting; use price_low for cheapest first.', 'learnpress' ),
+					'type'        => 'string',
+					'default'     => 'desc',
+					'enum'        => array( 'asc', 'desc' ),
+				),
+				'order_by'     => array(
+					'description' => esc_html__( 'Sort by field.', 'learnpress' ),
+					'type'        => 'string',
+					'default'     => 'post_date_gmt',
+					'enum'        => array( 'post_date', 'post_date_gmt', 'post_title', 'post_title_desc', 'price', 'price_low', 'popular' ),
+				),
+				'c_search'     => $string( esc_html__( 'Search in course title.', 'learnpress' ) ),
+				'term_id'      => $string( esc_html__( 'Filter by course category term id(s), comma-separated.', 'learnpress' ) ),
+				'tag_id'       => $string( esc_html__( 'Filter by course tag term id(s), comma-separated.', 'learnpress' ) ),
+				'c_author'     => array(
+					'description'       => esc_html__( 'Filter by instructor (author) id.', 'learnpress' ),
+					'type'              => 'integer',
+					'sanitize_callback' => 'absint',
+				),
+				'c_authors'    => $string( esc_html__( 'Filter by instructor (author) id(s), comma-separated.', 'learnpress' ) ),
+				'c_level'      => $string( esc_html__( 'Filter by course level(s), comma-separated.', 'learnpress' ) ),
+				'c_type'       => $string( esc_html__( 'Filter by course type: online, offline.', 'learnpress' ) ),
+				'c_type_price' => $string( esc_html__( 'Filter by price type: free, paid.', 'learnpress' ) ),
+				'on_sale'      => $string( esc_html__( 'Only courses on sale.', 'learnpress' ) ),
+				'on_feature'   => $string( esc_html__( 'Only featured courses.', 'learnpress' ) ),
+				'sort_by'      => $string( esc_html__( 'Frontend filter: on_sale, on_free, on_paid, on_feature.', 'learnpress' ) ),
+				'lang'         => $string( esc_html__( 'Language code for multilingual sites (Polylang/WPML).', 'learnpress' ) ),
+			)
 		);
-		$params['tag']        = array(
-			'description' => esc_html__( 'Filter by course tag term id(s), comma-separated.', 'learnpress' ),
-			'type'        => 'string',
-			'default'     => '',
-		);
-		$params['instructor'] = array(
-			'description'       => esc_html__( 'Filter by instructor (author) id.', 'learnpress' ),
-			'type'              => 'integer',
-			'sanitize_callback' => 'absint',
-		);
-		$params['lang']       = array(
-			'description' => esc_html__( 'Language code for multilingual sites (Polylang/WPML).', 'learnpress' ),
-			'type'        => 'string',
-			'default'     => '',
-		);
-
-		return $params;
 	}
 
 	/**
@@ -109,59 +126,30 @@ class CoursesController extends AbstractRestController {
 	 * @return WP_REST_Response
 	 * @throws Exception
 	 */
-	public function get_courses( $request ) {
-		$page = max( 1, (int) $request->get_param( 'page' ) );
-		// Out-of-range values are rejected by the route schema (minimum/maximum) with a 400; clamp for direct calls.
-		$per_page = min( 100, max( 1, (int) $request->get_param( 'per_page' ) ) );
-
-		$search     = sanitize_text_field( (string) $request->get_param( 'search' ) );
-		$order      = 'asc' === strtolower( (string) $request->get_param( 'order' ) ) ? 'asc' : 'desc';
-		$orderby    = (string) $request->get_param( 'orderby' );
-		$instructor = absint( $request->get_param( 'instructor' ) );
-		$lang       = sanitize_key( (string) $request->get_param( 'lang' ) );
-		$term_ids   = $this->parse_id_list( (string) $request->get_param( 'category' ) );
-		$tag_ids    = $this->parse_id_list( (string) $request->get_param( 'tag' ) );
-
-		// Map v2 params explicitly to the filter. Unknown params are never forwarded.
-		$filter              = new CourseJsonFilter();
-		$filter->post_status = array( 'publish' );
-		$filter->page        = $page;
-		$filter->limit       = $per_page;
-		if ( '' !== $search ) {
-			$filter->post_title = $search;
+	public function get_courses( WP_REST_Request $request ): WP_REST_Response {
+		// Whitelist: c_status, c_fields, c_only_fields, ... are never forwarded.
+		$params = array();
+		foreach ( array( 'c_search', 'c_level', 'c_type', 'c_type_price', 'on_sale', 'on_feature', 'sort_by' ) as $key ) {
+			$params[ $key ] = sanitize_text_field( (string) $request->get_param( $key ) );
 		}
-		if ( ! empty( $term_ids ) ) {
-			$filter->term_ids = $term_ids;
-		}
-		if ( ! empty( $tag_ids ) ) {
-			$filter->tag_ids = $tag_ids;
-		}
-		if ( $instructor ) {
-			$filter->post_author = $instructor;
-		}
-		$this->map_ordering( $filter, $orderby, $order );
 
-		// Whitelisted params for the multilingual/filter hook (Polylang reads pll-current-lang).
-		$hook_params = array(
-			'page'             => $page,
-			'per_page'         => $per_page,
-			'search'           => $search,
-			'order'            => $order,
-			'orderby'          => $orderby,
-			'category'         => implode( ',', $term_ids ),
-			'tag'              => implode( ',', $tag_ids ),
-			'instructor'       => $instructor,
-			'lang'             => $lang,
-			'pll-current-lang' => $lang,
-		);
+		foreach ( array( 'term_id', 'tag_id', 'c_authors' ) as $key ) {
+			$params[ $key ] = implode( ',', $this->parse_id_list( (string) $request->get_param( $key ) ) );
+		}
 
-		/**
-		 * Let integrations (Polylang/WPML) adjust the filter, e.g. by language.
-		 *
-		 * @param CourseJsonFilter $filter
-		 * @param array $hook_params whitelisted, sanitized v2 params
-		 */
-		do_action( 'learn-press/services/courses/handle_params_for_query_list_courses', $filter, $hook_params );
+		// Out-of-range values are rejected by the route schema with a 400; clamp for direct calls.
+		$page                       = max( 1, (int) $request->get_param( 'paged' ) );
+		$limit                      = min( 100, max( 1, (int) $request->get_param( 'limit' ) ) );
+		$params['paged']            = $page;
+		$params['limit']            = $limit;
+		$params['c_author']         = absint( $request->get_param( 'c_author' ) );
+		$params['order_by']         = sanitize_key( (string) $request->get_param( 'order_by' ) );
+		$params['order']            = 'asc' === strtolower( (string) $request->get_param( 'order' ) ) ? 'ASC' : 'DESC';
+		$params['lang']             = sanitize_key( (string) $request->get_param( 'lang' ) );
+		$params['pll-current-lang'] = $params['lang']; // Read by Polylang.
+
+		$filter = new CourseJsonFilter();
+		CourseService::handle_params_for_query_list_courses( $filter, $params );
 
 		// The read-only contract is not negotiable: force publish after all hooks.
 		$filter->post_status = array( 'publish' );
@@ -182,7 +170,7 @@ class CoursesController extends AbstractRestController {
 			}
 		}
 
-		return $this->response_list( $items, 'courses', $total_rows, $page, $per_page );
+		return $this->response_list( $items, 'courses', $total_rows, $page, $limit );
 	}
 
 	/**
@@ -193,7 +181,7 @@ class CoursesController extends AbstractRestController {
 	 *
 	 * @return WP_REST_Response
 	 */
-	public function get_course_detail( $request ) {
+	public function get_course_detail( WP_REST_Request $request ): WP_REST_Response {
 		$id     = absint( $request->get_param( 'id' ) );
 		$course = $id ? CourseModel::find( $id, true ) : false;
 
@@ -217,32 +205,6 @@ class CoursesController extends AbstractRestController {
 		return $this->response_success(
 			array( 'course' => CourseMapper::detail( $course, $user ) )
 		);
-	}
-
-	/**
-	 * Map v2 orderby/order to the filter ordering understood by CourseService.
-	 *
-	 * @param CourseJsonFilter $filter
-	 * @param string $orderby
-	 * @param string $order asc|desc
-	 */
-	private function map_ordering( CourseJsonFilter $filter, string $orderby, string $order ) {
-		switch ( $orderby ) {
-			case 'title':
-				$filter->order_by = 'asc' === $order ? 'post_title' : 'post_title_desc';
-				break;
-			case 'price':
-				$filter->order_by = 'asc' === $order ? 'price_low' : 'price';
-				break;
-			case 'popular':
-				$filter->order_by = 'popular';
-				break;
-			case 'date':
-			default:
-				$filter->order_by = 'post_date_gmt';
-				$filter->order    = strtoupper( $order );
-				break;
-		}
 	}
 
 	/**

@@ -65,6 +65,8 @@ class CoursesControllerTest extends BrainMonkeyTestCase {
 	protected function setUp(): void {
 		parent::setUp();
 
+		Functions\when( 'lp_course_level' )->justReturn( array( 'all' => 'All levels', 'beginner' => 'Beginner' ) );
+
 		Functions\when( 'sanitize_text_field' )->alias(
 			static function ( $value ) {
 				return trim( (string) $value );
@@ -83,6 +85,12 @@ class CoursesControllerTest extends BrainMonkeyTestCase {
 		Functions\when( 'do_action' )->justReturn( null );
 		Functions\when( 'get_avatar_url' )->justReturn( '' );
 		Functions\when( 'get_post_meta' )->justReturn( '' );
+
+		Functions\when( 'learn_press_format_price' )->alias(
+			static function ( $price ) {
+				return '&#36;' . number_format( (float) $price, 2 );
+			}
+		);
 	}
 
 	private function make_request( array $params = array() ): \WP_REST_Request {
@@ -108,6 +116,11 @@ class CoursesControllerTest extends BrainMonkeyTestCase {
 					public static $rows = [];
 					public static $total = 0;
 					public static $captured_filter = null;
+					public static $captured_params = null;
+					public static function handle_params_for_query_list_courses( &$filter, array $param = [] ) {
+						self::$captured_params = $param;
+						do_action( "hook", $filter, $param );
+					}
 					public static function get_list_courses( $filter, &$total_rows = 0 ): array {
 						self::$captured_filter = $filter;
 						$total_rows            = self::$total;
@@ -157,6 +170,7 @@ class CoursesControllerTest extends BrainMonkeyTestCase {
 		$course_mock->shouldReceive( 'get_price' )->andReturn( 0.0 );
 		$course_mock->shouldReceive( 'get_regular_price' )->andReturn( 0.0 );
 		$course_mock->shouldReceive( 'get_sale_price' )->andReturn( 0.0 );
+		$course_mock->shouldReceive( 'has_sale_price' )->andReturn( false );
 		$course_mock->shouldReceive( 'is_free' )->andReturn( true );
 		$course_mock->shouldReceive( 'get_duration' )->andReturn( '' );
 		$course_mock->shouldReceive( 'count_students' )->andReturn( 0 );
@@ -175,8 +189,8 @@ class CoursesControllerTest extends BrainMonkeyTestCase {
 		$response   = $controller->get_courses(
 			$this->make_request(
 				array(
-					'page'     => 1,
-					'per_page' => 10,
+					'paged'    => 1,
+					'limit' => 10,
 				)
 			)
 		);
@@ -192,6 +206,7 @@ class CoursesControllerTest extends BrainMonkeyTestCase {
 		$this->assertSame( 1, $data->data['total_pages'] );
 		$this->assertSame( 11, $data->data['courses'][0]['id'] );
 		$this->assertSame( 'Course 11', $data->data['courses'][0]['title'] );
+		$this->assertNull( $data->data['courses'][0]['sale_price'] );
 	}
 
 	public function test_post_status_always_publish(): void {
@@ -201,8 +216,8 @@ class CoursesControllerTest extends BrainMonkeyTestCase {
 		$controller->get_courses(
 			$this->make_request(
 				array(
-					'page'     => 1,
-					'per_page' => 10,
+					'paged'    => 1,
+					'limit' => 10,
 					'status'   => 'draft', // must be ignored
 				)
 			)
@@ -225,8 +240,8 @@ class CoursesControllerTest extends BrainMonkeyTestCase {
 		$controller->get_courses(
 			$this->make_request(
 				array(
-					'page'     => 1,
-					'per_page' => 10,
+					'paged'    => 1,
+					'limit' => 10,
 				)
 			)
 		);
@@ -234,200 +249,113 @@ class CoursesControllerTest extends BrainMonkeyTestCase {
 		$this->assertSame( array( 'publish' ), \LearnPress\Services\CourseService::$captured_filter->post_status );
 	}
 
-	public function test_search_maps_to_post_title(): void {
+	public function test_params_are_forwarded_with_service_names(): void {
 		$this->mock_course_service( array(), 0 );
 
-		$controller = new CoursesController();
-		$controller->get_courses(
+		( new CoursesController() )->get_courses(
 			$this->make_request(
 				array(
-					'per_page' => 10,
-					'search'   => 'php',
-				)
-			)
-		);
-
-		$this->assertSame( 'php', \LearnPress\Services\CourseService::$captured_filter->post_title );
-	}
-
-	public function test_category_and_tag_map_to_term_lists(): void {
-		$this->mock_course_service( array(), 0 );
-
-		$controller = new CoursesController();
-		$controller->get_courses(
-			$this->make_request(
-				array(
-					'per_page' => 10,
-					'category' => '5,7,5,0',
-					'tag'      => '9,11',
-				)
-			)
-		);
-
-		$this->assertSame( array( 5, 7 ), \LearnPress\Services\CourseService::$captured_filter->term_ids );
-		$this->assertSame( array( 9, 11 ), \LearnPress\Services\CourseService::$captured_filter->tag_ids );
-	}
-
-	public function test_instructor_maps_to_post_author(): void {
-		$this->mock_course_service( array(), 0 );
-
-		$controller = new CoursesController();
-		$controller->get_courses(
-			$this->make_request(
-				array(
-					'per_page'   => 10,
-					'instructor' => 33,
-				)
-			)
-		);
-
-		$this->assertSame( 33, \LearnPress\Services\CourseService::$captured_filter->post_author );
-	}
-
-	public function test_page_and_per_page_map_to_filter(): void {
-		$this->mock_course_service( array(), 0 );
-
-		$controller = new CoursesController();
-		$controller->get_courses(
-			$this->make_request(
-				array(
-					'page'     => 3,
-					'per_page' => 20,
-				)
-			)
-		);
-
-		$this->assertSame( 3, \LearnPress\Services\CourseService::$captured_filter->page );
-		$this->assertSame( 20, \LearnPress\Services\CourseService::$captured_filter->limit );
-	}
-
-	public function test_orderby_title_asc_maps_to_post_title(): void {
-		$this->mock_course_service( array(), 0 );
-
-		$controller = new CoursesController();
-		$controller->get_courses(
-			$this->make_request(
-				array(
-					'per_page' => 10,
-					'orderby'  => 'title',
+					'paged'    => 3,
+					'limit'    => 20,
+					'c_search' => 'php',
+					'term_id'  => '5,7,5,0',
+					'tag_id'   => '9,11',
+					'c_author' => 33,
+					'order_by' => 'price_low',
 					'order'    => 'asc',
 				)
 			)
 		);
 
-		$this->assertSame( 'post_title', \LearnPress\Services\CourseService::$captured_filter->order_by );
+		$params = \LearnPress\Services\CourseService::$captured_params;
+		$this->assertSame( 3, $params['paged'] );
+		$this->assertSame( 20, $params['limit'] );
+		$this->assertSame( 'php', $params['c_search'] );
+		$this->assertSame( '5,7', $params['term_id'] );
+		$this->assertSame( '9,11', $params['tag_id'] );
+		$this->assertSame( 33, $params['c_author'] );
+		$this->assertSame( 'price_low', $params['order_by'] );
+		$this->assertSame( 'ASC', $params['order'] );
 	}
 
-	public function test_orderby_title_desc_maps_to_post_title_desc(): void {
-		$this->mock_course_service( array(), 0 );
+	/**
+	 * Real CourseService, only the DB is mocked: catches a renamed param key.
+	 */
+	public function test_param_names_reach_filter_through_real_service(): void {
+		require_once dirname( __DIR__, 4 ) . '/inc/class-lp-helper.php';
+		Functions\when( 'wp_unslash' )->returnArg();
+		Functions\when( 'apply_filters' )->returnArg( 2 );
 
-		$controller = new CoursesController();
-		$controller->get_courses(
+		$captured = null;
+		$db       = Mockery::mock( 'overload:LearnPress\Databases\Course\CourseJsonDB' );
+		$db->shouldReceive( 'getInstance' )->andReturn( $db );
+		$db->shouldReceive( 'get_courses' )->andReturnUsing(
+			static function ( $filter ) use ( &$captured ) {
+				$captured = $filter;
+
+				return array();
+			}
+		);
+
+		( new CoursesController() )->get_courses(
 			$this->make_request(
 				array(
-					'per_page' => 10,
-					'orderby'  => 'title',
-					'order'    => 'desc',
+					'paged'     => 3,
+					'limit'     => 20,
+					'c_search'  => 'php',
+					'term_id'   => '5,7',
+					'tag_id'    => '9',
+					'c_author'  => 33,
+					'c_authors' => '4,6',
 				)
 			)
 		);
 
-		$this->assertSame( 'post_title_desc', \LearnPress\Services\CourseService::$captured_filter->order_by );
-	}
-
-	public function test_orderby_price_maps_by_order(): void {
-		$this->mock_course_service( array(), 0 );
-
-		$controller = new CoursesController();
-
-		$controller->get_courses(
-			$this->make_request(
-				array(
-					'per_page' => 10,
-					'orderby'  => 'price',
-					'order'    => 'asc',
-				)
-			)
-		);
-		$this->assertSame( 'price_low', \LearnPress\Services\CourseService::$captured_filter->order_by );
-
-		$controller->get_courses(
-			$this->make_request(
-				array(
-					'per_page' => 10,
-					'orderby'  => 'price',
-					'order'    => 'desc',
-				)
-			)
-		);
-		$this->assertSame( 'price', \LearnPress\Services\CourseService::$captured_filter->order_by );
-	}
-
-	public function test_orderby_popular_and_default_date(): void {
-		$this->mock_course_service( array(), 0 );
-
-		$controller = new CoursesController();
-
-		$controller->get_courses(
-			$this->make_request(
-				array(
-					'per_page' => 10,
-					'orderby'  => 'popular',
-				)
-			)
-		);
-		$this->assertSame( 'popular', \LearnPress\Services\CourseService::$captured_filter->order_by );
-
-		$controller->get_courses(
-			$this->make_request(
-				array(
-					'per_page' => 10,
-					'orderby'  => 'date',
-					'order'    => 'asc',
-				)
-			)
-		);
-		$this->assertSame( 'post_date_gmt', \LearnPress\Services\CourseService::$captured_filter->order_by );
-		$this->assertSame( 'ASC', \LearnPress\Services\CourseService::$captured_filter->order );
+		$this->assertSame( 3, $captured->page );
+		$this->assertSame( 20, $captured->limit );
+		$this->assertSame( 'php', $captured->post_title );
+		$this->assertEquals( array( 5, 7 ), $captured->term_ids );
+		$this->assertEquals( array( 9 ), $captured->tag_ids );
+		$this->assertSame( 33, $captured->post_author );
+		$this->assertEquals( array( 4, 6 ), $captured->post_authors );
 	}
 
 	public function test_per_page_schema_limits_1_to_100(): void {
 		// WP core validates these before the callback runs: out-of-range → 400 rest_invalid_param.
 		$args = ( new CoursesController() )->get_items_args();
 
-		$this->assertSame( 1, $args['per_page']['minimum'] );
-		$this->assertSame( 100, $args['per_page']['maximum'] );
+		$this->assertSame( 1, $args['limit']['minimum'] );
+		$this->assertSame( 100, $args['limit']['maximum'] );
 	}
 
 	public function test_per_page_out_of_range_is_clamped_on_direct_call(): void {
 		$this->mock_course_service( array(), 0 );
 
 		$controller = new CoursesController();
-		$controller->get_courses( $this->make_request( array( 'per_page' => 101 ) ) );
-		$this->assertSame( 100, \LearnPress\Services\CourseService::$captured_filter->limit );
+		$controller->get_courses( $this->make_request( array( 'limit' => 101 ) ) );
+		$this->assertSame( 100, \LearnPress\Services\CourseService::$captured_params['limit'] );
 
-		$controller->get_courses( $this->make_request( array( 'per_page' => 0 ) ) );
-		$this->assertSame( 1, \LearnPress\Services\CourseService::$captured_filter->limit );
+		$controller->get_courses( $this->make_request( array( 'limit' => 0 ) ) );
+		$this->assertSame( 1, \LearnPress\Services\CourseService::$captured_params['limit'] );
 	}
 
-	public function test_unknown_params_are_not_forwarded_to_filter(): void {
+	public function test_unknown_params_are_not_forwarded_to_service(): void {
 		$this->mock_course_service( array(), 0 );
 
-		$controller = new CoursesController();
-		$controller->get_courses(
+		( new CoursesController() )->get_courses(
 			$this->make_request(
 				array(
-					'per_page'      => 10,
 					'c_fields'      => 'ID',
 					'c_only_fields' => 'ID',
-					'status'        => 'any',
+					'c_status'      => 'draft',
 				)
 			)
 		);
 
-		// only_fields must never be set from outside input.
-		$this->assertFalse( property_exists( \LearnPress\Services\CourseService::$captured_filter, 'only_fields' ) && ! empty( \LearnPress\Services\CourseService::$captured_filter->only_fields ) );
-		$this->assertSame( array( 'publish' ), \LearnPress\Services\CourseService::$captured_filter->post_status );
+		$params = \LearnPress\Services\CourseService::$captured_params;
+		$this->assertArrayNotHasKey( 'c_fields', $params );
+		$this->assertArrayNotHasKey( 'c_only_fields', $params );
+		$this->assertArrayNotHasKey( 'c_status', $params );
 	}
 
 	public function test_hook_params_include_lang_and_pll_current_lang(): void {
@@ -444,7 +372,7 @@ class CoursesControllerTest extends BrainMonkeyTestCase {
 		$controller->get_courses(
 			$this->make_request(
 				array(
-					'per_page' => 10,
+					'limit' => 10,
 					'lang'     => 'vi',
 				)
 			)
@@ -473,6 +401,7 @@ class CoursesControllerTest extends BrainMonkeyTestCase {
 		$course_mock->shouldReceive( 'get_price' )->andReturn( 0.0 );
 		$course_mock->shouldReceive( 'get_regular_price' )->andReturn( 0.0 );
 		$course_mock->shouldReceive( 'get_sale_price' )->andReturn( 0.0 );
+		$course_mock->shouldReceive( 'has_sale_price' )->andReturn( false );
 		$course_mock->shouldReceive( 'is_free' )->andReturn( true );
 		$course_mock->shouldReceive( 'get_duration' )->andReturn( '' );
 		$course_mock->shouldReceive( 'count_students' )->andReturn( 0 );

@@ -141,23 +141,18 @@ abstract class AbstractRestController extends WP_REST_Controller {
 	 */
 	public function get_collection_params(): array {
 		return array(
-			'page'     => array(
+			'paged'     => array(
 				'description' => esc_html__( 'Current page.', 'learnpress' ),
 				'type'        => 'integer',
 				'default'     => 1,
 				'minimum'     => 1,
 			),
-			'per_page' => array(
+			'limit' => array(
 				'description' => esc_html__( 'Items per page (max 100).', 'learnpress' ),
 				'type'        => 'integer',
 				'default'     => 10,
 				'minimum'     => 1,
 				'maximum'     => 100,
-			),
-			'search'   => array(
-				'description' => esc_html__( 'Search in course title.', 'learnpress' ),
-				'type'        => 'string',
-				'default'     => '',
 			),
 			'order'    => array(
 				'description' => esc_html__( 'Sort order.', 'learnpress' ),
@@ -165,7 +160,7 @@ abstract class AbstractRestController extends WP_REST_Controller {
 				'default'     => 'desc',
 				'enum'        => array( 'asc', 'desc' ),
 			),
-			'orderby'  => array(
+			'order_by'  => array(
 				'description' => esc_html__( 'Sort by field.', 'learnpress' ),
 				'type'        => 'string',
 				'default'     => 'date',

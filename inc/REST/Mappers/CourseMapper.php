@@ -11,10 +11,12 @@
 
 namespace LearnPress\REST\Mappers;
 
+use LearnPress\Helpers\LPDateTime;
 use LearnPress\Models\CourseModel;
 use LearnPress\Models\CoursePostModel;
 use LearnPress\Models\UserItems\UserCourseModel;
 use LearnPress\Models\UserModel;
+use Throwable;
 
 defined( 'ABSPATH' ) || exit();
 
@@ -30,28 +32,41 @@ class CourseMapper {
 		$author    = $course->get_author_model();
 		$author_id = $author instanceof UserModel ? $author->get_id() : 0;
 
+		$level = $course->get_meta_value_by_key( CoursePostModel::META_KEY_LEVEL, '' );
+		if ( empty( $level ) ) {
+			$level = 'all';
+		}
+
+		$levels = lp_course_level();
+		$level  = $levels[ $level ] ?? $levels['all'];
+
 		return array(
-			'id'             => $course->get_id(),
-			'title'          => (string) $course->get_title(),
-			'slug'           => (string) ( $course->post_name ?? '' ),
-			'permalink'      => (string) $course->get_permalink(),
-			'image'          => (string) $course->get_image_url(),
-			'excerpt'        => (string) $course->get_short_description(),
-			'price'          => (float) $course->get_price(),
-			'regular_price'  => (float) $course->get_regular_price(),
-			'sale_price'     => (float) $course->get_sale_price(),
-			'is_free'        => $course->is_free(),
-			'duration'       => (string) $course->get_duration(),
-			'level'          => (string) $course->get_meta_value_by_key( CoursePostModel::META_KEY_LEVEL, '' ),
-			'count_students' => (int) $course->count_students(),
-			'count_items'    => (int) $course->count_items(),
-			'instructor'     => array(
+			'id'              => $course->get_id(),
+			'title'           => (string) $course->get_title(),
+			'slug'            => (string) ( $course->post_name ?? '' ),
+			'permalink'       => (string) $course->get_permalink(),
+			'image'           => (string) $course->get_image_url(),
+			'excerpt'         => (string) $course->get_short_description(),
+			// Prices are formatted text (currency symbol, position, separators), not HTML.
+			'price'           => self::format_price( $course->get_price() ),
+			'regular_price'   => self::format_price( $course->get_regular_price() ),
+			// null when no sale is running (not set, expired or not started).
+			'sale_price'      => $course->has_sale_price() ? self::format_price( $course->get_sale_price() ) : null,
+			'is_free'         => $course->is_free(),
+			'duration'        => self::format_duration(
+				(string) $course->get_meta_value_by_key( CoursePostModel::META_KEY_DURATION, '' ),
+				__( 'Lifetime', 'learnpress' )
+			),
+			'level'           => $level,
+			'count_students'  => (int) $course->count_students(),
+			'count_items'     => (int) $course->count_items(),
+			'instructor'      => array(
 				'id'           => $author_id,
 				'display_name' => $author instanceof UserModel ? (string) $author->get_display_name() : '',
 				'avatar'       => $author_id ? (string) get_avatar_url( $author_id ) : '',
 			),
-			'categories'     => self::map_terms( $course->get_categories() ),
-			'tags'           => self::map_terms( $course->get_tags() ),
+			'categories'      => self::map_terms( $course->get_categories() ),
+			'tags'            => self::map_terms( $course->get_tags() ),
 		);
 	}
 
@@ -115,7 +130,7 @@ class CourseMapper {
 				'completed_items' => isset( $results['completed_items'] ) ? (int) $results['completed_items'] : 0,
 				'count_items'     => isset( $results['count_items'] ) ? (int) $results['count_items'] : 0,
 			);
-		} catch ( \Throwable $e ) {
+		} catch ( Throwable $e ) {
 			$progress = null;
 		}
 
@@ -128,6 +143,32 @@ class CourseMapper {
 			'can_purchase' => $can_purchase,
 			'progress'     => $progress,
 		);
+	}
+
+	/**
+	 * Price formatted by LearnPress settings, HTML entities decoded for JSON clients.
+	 *
+	 * @param float|string $price
+	 *
+	 * @return string
+	 */
+	private static function format_price( $price ): string {
+		return html_entity_decode( learn_press_format_price( $price ) );
+	}
+
+	/**
+	 * Raw duration meta ("10 week") to translated label, same as SingleCourseTemplate.
+	 *
+	 * @param string $duration
+	 * @param string $empty_label returned when duration is empty or zero
+	 *
+	 * @return string
+	 */
+	private static function format_duration( string $duration, string $empty_label = '' ): string {
+		$parts  = explode( ' ', $duration );
+		$number = (int) $parts[0];
+
+		return $number > 0 ? LPDateTime::get_string_plural_duration( $number, $parts[1] ?? '' ) : $empty_label;
 	}
 
 	/**
@@ -175,7 +216,7 @@ class CourseMapper {
 					'type'     => $type,
 					'title'    => (string) ( $item->title ?? '' ),
 					'preview'  => ! empty( $item->preview ),
-					'duration' => $item_id ? (string) get_post_meta( $item_id, '_lp_duration', true ) : '',
+					'duration' => $item_id ? self::format_duration( (string) get_post_meta( $item_id, '_lp_duration', true ) ) : '',
 				);
 
 				if ( $user ) {

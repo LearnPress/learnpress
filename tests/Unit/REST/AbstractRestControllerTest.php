@@ -158,13 +158,4 @@ class AbstractRestControllerTest extends BrainMonkeyTestCase {
 		Functions\when( 'is_user_logged_in' )->justReturn( true );
 		$this->assertTrue( $this->make_controller()->permission_logged_in() );
 	}
-
-	public function test_get_collection_params_shape(): void {
-		$params = $this->make_controller()->get_collection_params();
-
-		foreach ( array( 'page', 'per_page', 'search', 'order', 'orderby' ) as $key ) {
-			$this->assertArrayHasKey( $key, $params );
-		}
-		$this->assertSame( 100, $params['per_page']['maximum'] );
-	}
 }

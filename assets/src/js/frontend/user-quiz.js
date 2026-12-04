@@ -619,7 +619,7 @@ export class UserQuiz {
 		if ( window.wp?.hooks ) {
 			// Hook old of React app, used by add-ons.
 			window.wp.hooks.doAction( 'lp-js-quiz-answer', this.getAnswered(), this.elWrap.dataset.status );
-			window.wp.hooks.doAction( 'lp-user-quiz/screen-rendered', this.elWrap, this.elWrap.dataset.status );
+			window.wp.hooks.doAction( 'lp-user-quiz-screen-rendered', this.elWrap, this.elWrap.dataset.status );
 		}
 	}
 
