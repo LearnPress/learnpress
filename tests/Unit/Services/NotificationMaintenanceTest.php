@@ -169,16 +169,32 @@ class NotificationMaintenanceTest extends BrainMonkeyTestCase {
 		$this->assertNull( $this->message_db->orphan_among_arg );
 	}
 
-	public function test_deleted_user_stops_at_max_batches(): void {
-		// 6 full batches available but max_batches is 5.
-		$batch = array( $this->row( 1, 10 ) );
-		$this->user_db->row_batches = array_fill( 0, 6, array() );
-		// Simulate full batches by making limit tiny is not possible; instead the
-		// loop stops when count($rows) < limit (500) — so only max_batches caps multi-batch.
-		$this->user_db->row_batches = array( $batch ); // 1 row < 500 → stops after 1 batch
+	public function test_deleted_user_partial_batch_stops_without_follow_up(): void {
+		Functions\expect( 'wp_schedule_single_event' )->never();
+		$this->user_db->row_batches = array( array( $this->row( 1, 10 ) ) ); // 1 row < 500
 
 		$this->service->on_deleted_user( 7 );
 		$this->assertCount( 1, $this->user_db->deleted_row_ids );
+	}
+
+	public function test_deleted_user_schedules_follow_up_when_max_batches_reached(): void {
+		// Batch size 1, so every batch is full; 6 batches available, max is 5.
+		Functions\when( 'apply_filters' )->alias(
+			static fn( $tag, $value ) => 'learn-press/notification/cleanup/batch-size' === $tag ? 1 : $value
+		);
+		$this->user_db->row_batches = array_map( fn( $i ) => array( $this->row( $i, 10 + $i ) ), range( 1, 6 ) );
+		$scheduled                  = array();
+		Functions\when( 'wp_schedule_single_event' )->alias(
+			static function ( $time, $hook, $args ) use ( &$scheduled ) {
+				$scheduled[] = array( $hook, $args );
+			}
+		);
+
+		$this->service->on_deleted_user( 7 );
+
+		$this->assertCount( 5, $this->user_db->deleted_row_ids );
+		$this->assertSame( array( array( NotificationService::DELETED_USER_HOOK, array( 7 ) ) ), $scheduled );
+		$this->assertSame( array( 11, 12, 13, 14, 15 ), $this->message_db->orphan_among_arg, 'orphan check still runs for affected IDs' );
 	}
 
 	public function test_deleted_user_failure_is_logged_not_thrown(): void {

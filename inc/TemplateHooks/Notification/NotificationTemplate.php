@@ -128,9 +128,10 @@ class NotificationTemplate {
 				esc_attr( self::list_callback_name() )
 			),
 			'states'  => sprintf(
-				'<div class="lp-notifications__loading" hidden>%1$s</div><p class="lp-notifications__empty" hidden>%2$s</p><div class="lp-notifications__error" hidden></div>',
+				'<div class="lp-notifications__loading" hidden>%1$s</div><p class="lp-notifications__empty" hidden>%2$s</p><div class="lp-notifications__error" hidden>%3$s</div>',
 				esc_html__( 'Loading…', 'learnpress' ),
-				esc_html__( 'You have no notifications yet.', 'learnpress' )
+				esc_html__( 'You have no notifications yet.', 'learnpress' ),
+				esc_html__( 'Could not load notifications. Please try again.', 'learnpress' )
 			),
 			'footer'  => '' !== $profile_url
 				? sprintf(
@@ -179,7 +180,9 @@ class NotificationTemplate {
 			$response->has_more    = (bool) $data['has_more'];
 			$response->next_cursor = $data['next_cursor'];
 		} catch ( Throwable $e ) {
+			// LoadContentViaAjax shows `message` (not `content`) when status is error.
 			$response->status  = 'error';
+			$response->message = $e->getMessage();
 			$response->content = Template::print_message( $e->getMessage(), 'error', false );
 		}
 

@@ -28,6 +28,7 @@ class NotificationService {
 	use Singleton;
 
 	const CRON_HOOK               = 'learn-press/notification/cron-cleanup';
+	const DELETED_USER_HOOK       = 'learn-press/notification/deleted-user-cleanup';
 	const CLEANUP_BATCH_LIMIT     = 500;
 	const CLEANUP_MAX_BATCHES     = 5;
 	const ARCHIVED_RETENTION_DAYS = 30;
@@ -52,6 +53,7 @@ class NotificationService {
 
 		// Maintenance: deleted-user cleanup and a bounded daily cron job.
 		add_action( 'deleted_user', array( $this, 'on_deleted_user' ) );
+		add_action( self::DELETED_USER_HOOK, array( $this, 'on_deleted_user' ) );
 		add_action( 'learn-press/deactivate', array( $this, 'clear_cron_schedule' ) );
 
 		if ( function_exists( 'wp_next_scheduled' ) && ! wp_next_scheduled( self::CRON_HOOK ) ) {
@@ -63,7 +65,8 @@ class NotificationService {
 	/**
 	 * Remove all recipient rows of a deleted user in bounded batches, then
 	 * delete only the affected messages that became orphaned (never scans the
-	 * whole messages table).
+	 * whole messages table). Rows left after max batches are handled by a
+	 * follow-up single cron event, so nothing stays behind.
 	 *
 	 * @param mixed $user_id Deleted user ID.
 	 *
@@ -80,9 +83,11 @@ class NotificationService {
 			$limit       = $this->cleanup_batch_limit();
 			$max_batches = $this->cleanup_max_batches();
 			$affected    = array();
+			$has_more    = false;
 
 			for ( $i = 0; $i < $max_batches; $i++ ) {
-				$rows = $user_db->get_user_rows_batch( $user_id, $limit );
+				$rows     = $user_db->get_user_rows_batch( $user_id, $limit );
+				$has_more = count( $rows ) >= $limit;
 				if ( empty( $rows ) ) {
 					break;
 				}
@@ -95,9 +100,13 @@ class NotificationService {
 
 				$user_db->delete_by_ids( $row_ids );
 
-				if ( count( $rows ) < $limit ) {
+				if ( ! $has_more ) {
 					break;
 				}
+			}
+
+			if ( $has_more ) {
+				wp_schedule_single_event( time() + MINUTE_IN_SECONDS, self::DELETED_USER_HOOK, array( $user_id ) );
 			}
 
 			if ( empty( $affected ) ) {
@@ -444,7 +453,7 @@ class NotificationService {
 		// user-course earlier and caches `false` for first-time enrollments, so
 		// a cached lookup here would miss the row just inserted and silently
 		// skip the notification.
-		$user_course = UserCourseModel::find( $user_id, $course_id, true );
+		$user_course = UserCourseModel::find( $user_id, $course_id );
 
 		return $user_course instanceof UserCourseModel ? $user_course->get_user_item_id() : 0;
 	}

@@ -77,12 +77,13 @@ if ( ! function_exists( 'LP_Install' ) ) {
 			$question_answer_config_table = $tables[ $this->lp_db->tb_lp_question_answer_config ];
 			$this->lp_db->wpdb->query( $question_answer_config_table );
 
-			// Create notification tables if not exist.
-			if ( ! empty( $tables[ $this->lp_db->tb_lp_notification_messages ] ) ) {
-				$this->lp_db->wpdb->query( $tables[ $this->lp_db->tb_lp_notification_messages ] );
-			}
-			if ( ! empty( $tables[ $this->lp_db->tb_lp_notification_users ] ) ) {
-				$this->lp_db->wpdb->query( $tables[ $this->lp_db->tb_lp_notification_users ] );
+			// Since v4.5.2 - Create notification tables once; the autoloaded flag avoids 2 DDL queries per request.
+			if ( 'yes' !== get_option( 'learn_press_tb_notifications_created' ) ) {
+				$created_messages = $this->lp_db->wpdb->query( $tables[ $this->lp_db->tb_lp_notification_messages ] );
+				$created_users    = $this->lp_db->wpdb->query( $tables[ $this->lp_db->tb_lp_notification_users ] );
+				if ( false !== $created_messages && false !== $created_users ) {
+					update_option( 'learn_press_tb_notifications_created', 'yes', true );
+				}
 			}
 
 			// Since v4.5.0 - Check and add missing columns to user_item_results table.

@@ -7,9 +7,9 @@
 
 ## Resume here
 <!-- Rewritten at the end of every session. Read this first. -->
-- **Next action:** Review fixes landed 2026-12-04 (critical items 1–5). Remaining: decide `course_enrolled` recipient (code notifies instructor, spec says student) + fix title grammar; revert/justify out-of-plan edits (`UserCourseModel::find` static cache commented out, `QuizPostModel`, bell in `SingleCourseModernLayout`); minor: list error state shows empty message, `rollback()` error message lost, `on_deleted_user` capped at 2,500 rows, `LP_Install` runs 2 CREATE TABLE per request. Then real-WordPress/browser acceptance.
+- **Next action:** Decide `course_enrolled` recipient (code notifies instructor, spec says student) + fix title grammar `have just enroll`; revert/justify out-of-plan edits (`UserCourseModel::find` static cache commented out — no longer needed by notifications since `find_user_item_id` no longer reads cache; `QuizPostModel`; bell in `SingleCourseModernLayout`). Then real-WordPress/browser acceptance.
 - **Half-done work:** Nothing half-done.
-- **Uncommitted / unverified:** pre-mutation poll fix in `notifications.js` + test, `array_unique` removal in `NotificationService.php` (uncommitted). Earlier fixes in `34679af53`, `2e985d445`. Not browser-tested.
+- **Uncommitted / unverified:** minor-bug fixes of 2026-12-04 (uncommitted). `LP_Install` option flag not checked on real MySQL. Not browser-tested.
 
 ## Decisions
 - The spec's decisions are authoritative and all open questions were resolved with user confirmation on 2026-12-02.
@@ -25,6 +25,7 @@
 
 ## Log
 <!-- Newest first. One entry per session or step: what was done + how it was verified. Keep each entry ≤ 5 lines. -->
+- 2026-12-04 — Minor fixes: JS trusts boolean `has_more` (full last page no longer pages again); `rollback()` resolves error element before restoring DOM; list callback sets `message` on error + dropdown default error text; `find_user_item_id` no longer reads cache (matches comment); `on_deleted_user` schedules `learn-press/notification/deleted-user-cleanup` when max batches hit; `LP_Install` creates notification tables once via autoloaded `learn_press_tb_notifications_created`. Verified: 12 PHPUnit files OK, `node --test` 24/24 (2 new fail on old code), eslint, build, PHPCS clean. Not verified: MySQL/browser.
 - 2026-12-04 — Review fixes: a poll sent before mark-read/archive/mark-all returned the old higher count, reverting the badge and reloading lists; `mutationSeq` now makes such polls skip their result but still reschedule. Dropped redundant `array_unique` (get_users() already dedupes). Verified: `node --test` 22/22 (new test fails on old code), eslint clean, build OK, NotificationEventsTest OK, PHPCS clean.
 - 2026-12-04 — Review fix: a new arrival during an in-flight page fetch was lost (success reset `stale`). Now only `ensureList` clears `stale`; `completed` reloads visible lists still stale. Test harness accepts a queued Promise to hold a response. Verified: `node --test` 21/21 (new test fails on old code), eslint clean, `npm run build` OK.
 - 2026-12-04 — Fixed review critical items: (5) local `vendor` classmap was authoritative without new classes → `composer dump-autoload`; (1) stale dropdown refetch rendered empty → reset `loaded`; (2) Profile list adopted after loadAJAX (`lp-ajax-completed` + preloaded check), paginates and refreshes on new arrivals; (3) sentinel moved inside scroll list, re-observed per page, no longer tagged as an instance; (4) `order_completed` per recipient with `get_view_order_url( $user_id )`. Verified: 12 notification PHPUnit files OK (EventsTest 9/43), `node --test` 20/20 (4 new tests fail on old code), eslint clean, `npm run build` OK, PHPCS clean on changed lines. Not verified: browser.

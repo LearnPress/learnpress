@@ -645,3 +645,42 @@ test( 'poll sent before a mark-read does not undo it or reload the list', async 
 	assert.equal( calls.filter( ( c ) => c.action === 'load_content_via_ajax' ).length, 1, 'no list reload' );
 	assert.equal( dom.window.document.querySelectorAll( '.lp-notification-item' ).length, 3 );
 } );
+
+test( 'has_more false on a full page stops paging (no sentinel)', async ( t ) => {
+	const { dom, lpNotifications, observed } = setup( t, {
+		html: BELL_HTML( 'a' ),
+		responses: [
+			{ status: 'success', data: { count: 0 } },
+			{ status: 'success', data: { content: ITEMS( range( 100, 20 ) ), has_more: false } },
+		],
+	} );
+
+	lpNotifications.init();
+	await flush();
+	click( dom.window.document.querySelector( '.lp-notifications__bell' ) );
+	await flush();
+
+	assert.equal( observed[ 0 ]?.el, undefined, 'exactly 20 items with has_more false is the end' );
+} );
+
+test( 'failed mutation shows the server message after rollback', async ( t ) => {
+	const { dom, lpNotifications } = setup( t, {
+		html: BELL_HTML( 'a' ),
+		responses: [
+			{ status: 'success', data: { count: 1 } },
+			{ status: 'success', data: { content: ITEMS( [ 3 ] ), has_more: false } },
+			{ status: 'error', message: 'Could not archive the notification.' },
+		],
+	} );
+
+	lpNotifications.init();
+	await flush();
+	click( dom.window.document.querySelector( '.lp-notifications__bell' ) );
+	await flush();
+	click( dom.window.document.querySelector( '.lp-notification-item__archive' ) );
+	await flush();
+
+	const error = dom.window.document.querySelector( '.lp-notifications__error' );
+	assert.equal( error.hidden, false );
+	assert.equal( error.textContent, 'Could not archive the notification.' );
+} );

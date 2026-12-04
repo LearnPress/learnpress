@@ -228,7 +228,8 @@ const fetchListPage = ( el ) => {
 
 				setState( el, {
 					loaded: true,
-					hasMore: false !== data.has_more ? !! data.has_more : added >= LIST_LIMIT,
+					// Trust the server's has_more; guess from page size only when it is missing.
+					hasMore: 'boolean' === typeof data.has_more ? data.has_more : added >= LIST_LIMIT,
 					nextCursor: data.next_cursor ?? null,
 				} );
 
@@ -538,16 +539,17 @@ const markAllRead = () => {
  * @param message
  */
 const rollback = ( snapshot, prevCount, message = '' ) => {
+	// Resolve before restoring: outerHTML detaches the snapshot element.
+	const errorEl = snapshot[ 0 ]?.el
+		?.closest( SELECTOR_INSTANCE )
+		?.querySelector( `.${ CLASS_ERROR }` );
+
 	snapshot.forEach( ( { el, html } ) => {
 		if ( el.isConnected ) {
 			el.outerHTML = html;
 		}
 	} );
 	setUnread( prevCount ?? 0 );
-
-	const errorEl = snapshot[ 0 ]?.el
-		?.closest( SELECTOR_INSTANCE )
-		?.querySelector( `.${ CLASS_ERROR }` );
 	if ( errorEl && message ) {
 		errorEl.textContent = message;
 		errorEl.hidden = false;

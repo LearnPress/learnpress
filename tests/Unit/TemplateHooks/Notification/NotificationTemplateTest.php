@@ -194,6 +194,7 @@ class NotificationTemplateTest extends BrainMonkeyTestCase {
 
 		$response = NotificationTemplate::html_list_notifications( array() );
 		$this->assertSame( 'error', $response->status );
+		$this->assertSame( 'DB down', $response->message );
 		$this->assertStringContainsString( 'learn-press-message error', $response->content );
 	}
 
