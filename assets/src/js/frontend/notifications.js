@@ -160,19 +160,24 @@ const applyListPage = ( el, listEl, content ) => {
 	return newItems.length;
 };
 
+/**
+ * Sentinel lives at the end of the scrollable list (so overflow clipping hides
+ * it until scrolled into view) and is re-observed after each page: observe()
+ * on an already-observed target never fires again while it stays visible.
+ * @param el
+ */
 const ensureSentinel = ( el ) => {
-	const state = instances.get( el );
-	const listEl = state.listEl;
-	let sentinel = listEl.parentElement.querySelector( `:scope > .${ CLASS_SENTINEL }` );
+	const listEl = instances.get( el ).listEl;
+	let sentinel = listEl.querySelector( `:scope > .${ CLASS_SENTINEL }` );
 
 	if ( ! sentinel ) {
 		sentinel = document.createElement( 'div' );
 		sentinel.className = CLASS_SENTINEL;
-		sentinel.dataset.notificationInstance = el.dataset.notificationInstance;
-		listEl.after( sentinel );
 	}
+	listEl.append( sentinel ); // keep it last, after newly appended pages
 
 	if ( sentinelObserver ) {
+		sentinelObserver.unobserve( sentinel );
 		sentinelObserver.observe( sentinel );
 	}
 };
@@ -278,7 +283,8 @@ const ensureList = ( el ) => {
 		if ( state.stale ) {
 			target.innerHTML = '';
 		}
-		setState( el, { hasMore: true } );
+		// Cleared list = first page again; applyListPage only fills when !loaded.
+		setState( el, { hasMore: true, loaded: false } );
 		fetchListPage( el );
 	}
 };
@@ -324,6 +330,41 @@ const registerInstance = ( el ) => {
 	} );
 
 	syncBadges(); // A late-registered bell must show the current count.
+
+	// Profile items already rendered (loadAJAX finished before this script ran).
+	if ( isProfile && el.querySelector( `.${ CLASS_ITEM }` ) ) {
+		adoptPreloadedList( el );
+	}
+};
+
+/**
+ * Profile list is loaded by loadAJAX (.lp-load-ajax-element), not by this store:
+ * adopt it as loaded so pagination and stale refresh work. loadAJAX returns no
+ * has_more, so a full first page assumes more (an empty next page ends it).
+ * @param el
+ */
+const adoptPreloadedList = ( el ) => {
+	const state = instances.get( el );
+	if ( ! state || ! state.isProfile || state.loaded || state.loading ) {
+		return;
+	}
+
+	const count = state.listEl ? state.listEl.querySelectorAll( `.${ CLASS_ITEM }` ).length : 0;
+	setState( el, { loaded: true, hasMore: count >= LIST_LIMIT } );
+	if ( count >= LIST_LIMIT ) {
+		ensureSentinel( el );
+	}
+};
+
+/**
+ * `lp-ajax-completed` (loadAJAX) fires after a .lp-load-ajax-element is filled.
+ * @param element
+ */
+const onAjaxCompleted = ( element ) => {
+	const el = element?.closest?.( SELECTOR_INSTANCE );
+	if ( el && instances.has( el ) ) {
+		adoptPreloadedList( el );
+	}
 };
 
 const unregisterInstance = ( el ) => {
@@ -530,7 +571,8 @@ const refreshCount = () => {
 					instances.forEach( ( state, el ) => {
 						if ( state.loaded ) {
 							setState( el, { stale: true, hasMore: true } );
-							if ( isOpen( el ) ) {
+							// Profile list is always visible; dropdowns only refetch when open.
+							if ( state.isProfile || isOpen( el ) ) {
 								ensureList( el );
 							}
 						}
@@ -679,9 +721,9 @@ export const initNotifications = () => {
 		return; // Singleton — already initialized.
 	}
 
+	initSentinelObserver(); // before registering: preloaded profile lists observe their sentinel
 	document.querySelectorAll( SELECTOR_INSTANCE ).forEach( registerInstance );
 	syncBadges();
-	initSentinelObserver();
 	initDomObserver();
 
 	document.addEventListener( 'click', onDocumentClick );
@@ -692,6 +734,11 @@ export const initNotifications = () => {
 		}
 	} );
 	window.addEventListener( 'focus', refreshCount );
+	window.wp?.hooks?.addAction(
+		'lp-ajax-completed',
+		'learnpress/notifications',
+		onAjaxCompleted
+	);
 
 	refreshCount();
 };

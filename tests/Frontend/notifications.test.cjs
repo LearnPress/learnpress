@@ -83,6 +83,11 @@ function setup( t, { html = '', responses = [] } ) {
 			observe( el ) {
 				this.el = el;
 			}
+			unobserve( el ) {
+				if ( this.el === el ) {
+					this.el = undefined;
+				}
+			}
 			trigger() {
 				this.cb( [ { isIntersecting: true, target: this.el } ] );
 			}
@@ -95,6 +100,15 @@ function setup( t, { html = '', responses = [] } ) {
 
 	return { dom, calls, lpNotifications: context.lpNotifications, observed };
 }
+
+const PROFILE_HTML = ( content ) => `
+	<div class="lp-notifications lp-profile-notifications" data-notification-instance="p">
+		<div class="lp-notifications__list lp-profile-notifications__list">
+			<div class="lp-load-ajax-element loaded"><div class="lp-target" data-send='{"callback":{"class":"LearnPress\\\\TemplateHooks\\\\Notification\\\\NotificationTemplate","method":"html_list_notifications"}}'>${ content }</div></div>
+		</div>
+	</div>`;
+
+const range = ( from, n ) => Array.from( { length: n }, ( _, i ) => from - i );
 
 const flush = () => new Promise( ( r ) => setTimeout( r, 0 ) );
 const click = ( el ) =>
@@ -455,4 +469,109 @@ test( 'dynamically added bell registers and shares count state', async ( t ) => 
 	const badge = dom.window.document
 		.querySelector( '[data-notification-instance="late"] .lp-notifications__badge' );
 	assert.equal( badge.textContent, '4' );
+} );
+
+test( 'stale refetch renders the new first page (not an empty list)', async ( t ) => {
+	const { dom, lpNotifications } = setup( t, {
+		html: BELL_HTML( 'a' ),
+		responses: [
+			{ status: 'success', data: { count: 1 } },
+			{ status: 'success', data: { content: ITEMS( [ 9 ] ), has_more: false } },
+			{ status: 'success', data: { count: 3 } },
+			{ status: 'success', data: { content: ITEMS( [ 12, 11, 9 ] ), has_more: false } },
+		],
+	} );
+
+	lpNotifications.init();
+	await flush();
+	click( dom.window.document.querySelector( '.lp-notifications__bell' ) );
+	await flush();
+	lpNotifications.refreshCount();
+	await flush();
+
+	const ids = [ ...dom.window.document.querySelectorAll( '.lp-notification-item' ) ].map(
+		( li ) => li.dataset.recipientId
+	);
+	assert.deepEqual( ids, [ '12', '11', '9' ] );
+} );
+
+test( 'sentinel sits inside the scroll list and keeps paging past page 2', async ( t ) => {
+	const { dom, calls, lpNotifications, observed } = setup( t, {
+		html: BELL_HTML( 'a' ),
+		responses: [
+			{ status: 'success', data: { count: 0 } },
+			{ status: 'success', data: { content: ITEMS( range( 100, 20 ) ), has_more: true } },
+			{ status: 'success', data: { content: ITEMS( range( 80, 20 ) ), has_more: true } },
+			{ status: 'success', data: { content: ITEMS( [ 60 ] ), has_more: false } },
+		],
+	} );
+
+	lpNotifications.init();
+	await flush();
+	click( dom.window.document.querySelector( '.lp-notifications__bell' ) );
+	await flush();
+
+	const list = dom.window.document.querySelector( '.lp-notifications__list' );
+	assert.equal( list.lastElementChild.className, 'lp-notifications__sentinel' );
+
+	observed[ 0 ].trigger();
+	await flush();
+	assert.equal( list.lastElementChild.className, 'lp-notifications__sentinel', 'sentinel stays last' );
+	assert.ok( observed[ 0 ].el, 'sentinel re-observed after page 2' );
+
+	observed[ 0 ].trigger();
+	await flush();
+
+	const listCalls = calls.filter( ( c ) => c.action === 'load_content_via_ajax' );
+	assert.deepEqual( listCalls.map( ( c ) => c.args.before_id ), [ undefined, 81, 61 ] );
+	assert.equal( list.querySelectorAll( '.lp-notification-item' ).length, 41 );
+	assert.equal(
+		dom.window.document.querySelectorAll( '[data-notification-instance]' ).length,
+		1,
+		'sentinel is not mistaken for an instance'
+	);
+} );
+
+test( 'profile list preloaded by loadAJAX paginates with before_id', async ( t ) => {
+	const { dom, calls, lpNotifications, observed } = setup( t, {
+		html: PROFILE_HTML( ITEMS( range( 50, 20 ) ) ),
+		responses: [
+			{ status: 'success', data: { count: 0 } },
+			{ status: 'success', data: { content: ITEMS( [ 30 ] ), has_more: false } },
+		],
+	} );
+
+	lpNotifications.init();
+	await flush();
+	assert.ok( observed[ 0 ]?.el, 'profile sentinel observed' );
+
+	observed[ 0 ].trigger();
+	await flush();
+
+	const listCalls = calls.filter( ( c ) => c.action === 'load_content_via_ajax' );
+	assert.equal( listCalls.length, 1 );
+	assert.equal( listCalls[ 0 ].args.before_id, 31 );
+	assert.equal( listCalls[ 0 ].callback.method, 'html_list_notifications' );
+	assert.equal( dom.window.document.querySelectorAll( '.lp-notification-item' ).length, 21 );
+} );
+
+test( 'profile list refreshes when new notifications arrive', async ( t ) => {
+	const { dom, lpNotifications } = setup( t, {
+		html: PROFILE_HTML( ITEMS( [ 5 ] ) ),
+		responses: [
+			{ status: 'success', data: { count: 1 } },
+			{ status: 'success', data: { count: 2 } },
+			{ status: 'success', data: { content: ITEMS( [ 6, 5 ] ), has_more: false } },
+		],
+	} );
+
+	lpNotifications.init();
+	await flush();
+	lpNotifications.refreshCount();
+	await flush();
+
+	const ids = [ ...dom.window.document.querySelectorAll( '.lp-notification-item' ) ].map(
+		( li ) => li.dataset.recipientId
+	);
+	assert.deepEqual( ids, [ '6', '5' ] );
 } );

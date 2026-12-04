@@ -359,7 +359,9 @@ class NotificationService {
 	}
 
 	/**
-	 * Create an `order_completed` notification for every valid user of a paid order.
+	 * Create an `order_completed` notification for every valid user of a paid order,
+	 * one message per user (event_key `order_completed:{order_id}:{user_id}`) so each
+	 * "View order" link targets the recipient's profile, not the user completing the order.
 	 * Free orders (total <= 0) never create order notifications.
 	 *
 	 * @param mixed $order_id Order ID.
@@ -390,25 +392,28 @@ class NotificationService {
 				return;
 			}
 
-			$this->create(
-				'order_completed',
-				array(
-					'title'       => sprintf(
-						// translators: %s: order number.
-						__( 'Your order %s has been completed.', 'learnpress' ),
-						$order->get_order_number()
+			// One message per recipient: the order link points to that user's own profile.
+			foreach ( array_unique( $user_ids ) as $user_id ) {
+				$this->create(
+					'order_completed',
+					array(
+						'title'       => sprintf(
+							// translators: %s: order number.
+							__( 'Your order %s has been completed.', 'learnpress' ),
+							$order->get_order_number()
+						),
+						'description' => '',
+						'image'       => null,
+						'action'      => array(
+							'label' => __( 'View order', 'learnpress' ),
+							'url'   => $order->get_view_order_url( $user_id ),
+						),
+						'data'        => array( 'order_id' => $order_id ),
 					),
-					'description' => '',
-					'image'       => null,
-					'action'      => array(
-						'label' => __( 'View order', 'learnpress' ),
-						'url'   => $order->get_view_order_url(),
-					),
-					'data'        => array( 'order_id' => $order_id ),
-				),
-				array_values( $user_ids ),
-				array( 'event_key' => 'order_completed:' . $order_id )
-			);
+					array( $user_id ),
+					array( 'event_key' => 'order_completed:' . $order_id . ':' . $user_id )
+				);
+			}
 		} catch ( Exception $e ) {
 			LP_Debug::error_log( $e );
 		}

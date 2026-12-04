@@ -76,7 +76,7 @@ CREATE TABLE IF NOT EXISTS {prefix}learnpress_notification_users (
 ### Core events (each can be turned off with a filter)
 - [ ] `learnpress/user/course-enrolled` → `course_enrolled` to the student; scope `event_key` to `user_item_id` (e.g. `course_enrolled:{user_item_id}`) so retaking and re-enrolling creates a new notification
 - [ ] `learn-press/user-course-finished` → `course_finished` to the student; scope `event_key` to `user_item_id` (e.g. `course_finished:{user_item_id}`) and safely resolve `user_item_id` across both core call sites (`UserCourseModel` passes `int $user_item_id`, `LP_Abstract_User` passes `$return`)
-- [ ] `learn-press/order/status-completed` → `order_completed` (`event_key`: `order_completed:{order_id}`) to all valid recipients from `$order->get_users()` (skip guest/invalid `user_id <= 0`), **only for paid orders (`(float) $order->get_total() > 0`)** — enrolling in a free course (`total == 0`) must **not** create any order notification, only `course_enrolled`
+- [ ] `learn-press/order/status-completed` → `order_completed` (`event_key`: `order_completed:{order_id}:{user_id}`, one message per recipient so "View order" links to that user's profile) to all valid recipients from `$order->get_users()` (skip guest/invalid `user_id <= 0`), **only for paid orders (`(float) $order->get_total() > 0`)** — enrolling in a free course (`total == 0`) must **not** create any order notification, only `course_enrolled`
 
 ### Template — `inc/TemplateHooks/Notification/NotificationTemplate.php`
 - [ ] `html_icon_notification()` — bell using LP icon font `lp-icon-bell-o` (exists in `_lp-icon-font.scss`, so no new SVG) + unread badge (`99+` cap); avoid duplicate fixed `id_url` values so multiple bells can coexist on the same page
@@ -159,6 +159,8 @@ CREATE TABLE IF NOT EXISTS {prefix}learnpress_notification_users (
 
 ## Changes
 - 2026-12-02 — Refined plan & spec: depend on `learnpress-widgets` for `lp-icon-bell-o` font on non-LP pages, include full `apiVersion: 3` Gutenberg block file set (`block.json`, `index.js`, `edit.js`, `save.js`) under `assets/src/apps/js/blocks/notifications`, and drop redundant Elementor `loadAjax` callback in favor of shared `NotificationTemplate:html_list_notifications`.
+
+- 2026-12-04 — `order_completed` creates one message per recipient (`event_key` `order_completed:{order_id}:{user_id}`); `LP_Order::get_view_order_url( int $user_id = 0 )` builds the link for the recipient instead of the user who completed the order.
 
 ## References
 - Pattern references: `NoteDB`, `NoteFilter`, `NoteModel`, `NoteService`, `NoteAjax`, `ProfileNotesTemplate` (student-notes spec)

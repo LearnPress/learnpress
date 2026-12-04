@@ -960,12 +960,15 @@ if ( ! class_exists( 'LP_Order' ) ) {
 		/**
 		 * Get view order detail url.
 		 *
+		 * @param int $user_id Profile owner of the link; 0 = current user.
+		 *
 		 * @return string
+		 * @version 1.0.1
 		 */
-		public function get_view_order_url() {
+		public function get_view_order_url( int $user_id = 0 ) {
 			global $wp_query;
 
-			$userModel           = UserModel::find( get_current_user_id(), true );
+			$userModel           = UserModel::find( $user_id > 0 ? $user_id : get_current_user_id(), true );
 			$view_order_endpoint = LP_Settings::instance()->get( 'profile_endpoints.order-details' );
 
 			if ( ! $view_order_endpoint ) {

@@ -107,7 +107,9 @@ class NotificationEventsTest extends BrainMonkeyTestCase {
 		$order->shouldReceive( 'get_total' )->andReturn( $total );
 		$order->shouldReceive( 'get_users' )->andReturn( $users );
 		$order->shouldReceive( 'get_order_number' )->andReturn( '#0050' );
-		$order->shouldReceive( 'get_view_order_url' )->andReturn( 'https://example.com/profile/u/order-details/50/' );
+		$order->shouldReceive( 'get_view_order_url' )->andReturnUsing(
+			static fn( $user_id = 0 ) => "https://example.com/profile/u{$user_id}/order-details/50/"
+		);
 
 		return $order;
 	}
@@ -235,13 +237,17 @@ class NotificationEventsTest extends BrainMonkeyTestCase {
 		$GLOBALS['test_order'] = $this->make_order( 19.99, array( 7, 0, -2, '8' ) );
 		$service->on_order_completed( 50 );
 
-		$this->assertCount( 1, $service->created );
-		$call = $service->created[0];
-		$this->assertSame( 'order_completed', $call['type'] );
-		$this->assertSame( array( 7, 8 ), $call['user_ids'] );
-		$this->assertSame( 'order_completed:50', $call['args']['event_key'] );
-		$this->assertStringContainsString( '#0050', $call['payload']['title'] );
-		$this->assertSame( 50, $call['payload']['data']['order_id'] );
+		// One message per recipient, each linking to the recipient's own profile.
+		$this->assertCount( 2, $service->created );
+		foreach ( array( 7, 8 ) as $i => $user_id ) {
+			$call = $service->created[ $i ];
+			$this->assertSame( 'order_completed', $call['type'] );
+			$this->assertSame( array( $user_id ), $call['user_ids'] );
+			$this->assertSame( "order_completed:50:{$user_id}", $call['args']['event_key'] );
+			$this->assertSame( "https://example.com/profile/u{$user_id}/order-details/50/", $call['payload']['action']['url'] );
+			$this->assertStringContainsString( '#0050', $call['payload']['title'] );
+			$this->assertSame( 50, $call['payload']['data']['order_id'] );
+		}
 	}
 
 	public function test_order_completed_skips_free_guest_and_invalid_orders(): void {
