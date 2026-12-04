@@ -393,7 +393,7 @@ class NotificationService {
 			}
 
 			// One message per recipient: the order link points to that user's own profile.
-			foreach ( array_unique( $user_ids ) as $user_id ) {
+			foreach ( $user_ids as $user_id ) {
 				$this->create(
 					'order_completed',
 					array(

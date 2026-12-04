@@ -47,6 +47,8 @@ let unreadCount = null;
 let pollTimer = null;
 let pollDelay = POLL_INTERVAL;
 let pollSeq = 0;
+// Bumped by every mutation: a poll sent before it carries a pre-mutation count.
+let mutationSeq = 0;
 let sentinelObserver = null;
 let domObserver = null;
 
@@ -431,6 +433,7 @@ const markRead = ( item ) => {
 	const copies = itemsFor( notificationId );
 	const snapshot = copies.map( ( el ) => ( { el, html: el.outerHTML } ) );
 	const prevCount = unreadCount;
+	mutationSeq++;
 
 	copies.forEach( ( el ) => {
 		el.dataset.pending = '1';
@@ -471,6 +474,7 @@ const archive = ( item ) => {
 	const copies = itemsFor( notificationId );
 	const snapshot = copies.map( ( el ) => ( { el, html: el.outerHTML } ) );
 	const prevCount = unreadCount;
+	mutationSeq++;
 	const wasUnread = isUnread( item );
 
 	copies.forEach( ( el ) => {
@@ -507,6 +511,7 @@ const markAllRead = () => {
 	const unread = [ ...document.querySelectorAll( `.${ CLASS_ITEM }--unread` ) ];
 	const snapshot = unread.map( ( el ) => ( { el, html: el.outerHTML } ) );
 	const prevCount = unreadCount;
+	mutationSeq++;
 
 	unread.forEach( applyRead );
 	setUnread( 0 );
@@ -551,6 +556,7 @@ const rollback = ( snapshot, prevCount, message = '' ) => {
 
 const refreshCount = () => {
 	const requestId = ++pollSeq;
+	const mutationAtStart = mutationSeq;
 
 	fetchAJAX(
 		{ action: ACTION_COUNT, args: {} },
@@ -563,6 +569,13 @@ const refreshCount = () => {
 				const { status, data } = response;
 				if ( 'success' !== status || ! data || 'undefined' === typeof data.count ) {
 					schedulePoll( true );
+					return;
+				}
+
+				// A mutation ran meanwhile: its response holds the fresher count, and this
+				// older one would look like a new arrival and reload the lists.
+				if ( mutationAtStart !== mutationSeq ) {
+					schedulePoll( false );
 					return;
 				}
 

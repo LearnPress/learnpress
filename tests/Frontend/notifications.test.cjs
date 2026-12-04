@@ -613,3 +613,35 @@ test( 'new arrival during a page fetch reloads the list once that fetch ends', a
 	);
 	assert.deepEqual( ids, [ '101', '100' ] );
 } );
+
+test( 'poll sent before a mark-read does not undo it or reload the list', async ( t ) => {
+	let releasePoll;
+	const poll = new Promise( ( r ) => {
+		releasePoll = () => r( { status: 'success', data: { count: 3 } } ); // pre-mutation count
+	} );
+	const { dom, calls, lpNotifications } = setup( t, {
+		html: BELL_HTML( 'a' ),
+		responses: [
+			{ status: 'success', data: { count: 3 } },
+			{ status: 'success', data: { content: ITEMS( [ 3, 2, 1 ] ), has_more: false } },
+			poll,
+			{ status: 'success', data: { notification_id: 1003, count: 2 } },
+		],
+	} );
+
+	lpNotifications.init();
+	await flush();
+	click( dom.window.document.querySelector( '.lp-notifications__bell' ) );
+	await flush();
+
+	lpNotifications.refreshCount(); // poll in flight
+	click( dom.window.document.querySelector( '[data-recipient-id="3"] .lp-notification-item__mark-read' ) );
+	await flush();
+	releasePoll();
+	await flush();
+
+	const badge = dom.window.document.querySelector( '.lp-notifications__badge' );
+	assert.equal( badge.textContent, '2', 'stale poll does not restore the old count' );
+	assert.equal( calls.filter( ( c ) => c.action === 'load_content_via_ajax' ).length, 1, 'no list reload' );
+	assert.equal( dom.window.document.querySelectorAll( '.lp-notification-item' ).length, 3 );
+} );
