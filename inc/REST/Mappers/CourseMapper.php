@@ -5,7 +5,7 @@
  * Maps CourseModel/UserCourseModel to plain response arrays for REST API v2.
  * No WP_Error leaking: can_enroll/can_purchase use strict true === comparison.
  *
- * @since 4.4.0
+ * @since 4.5.2
  * @version 1.0.0
  */
 
@@ -34,7 +34,6 @@ class CourseMapper {
 			'id'             => $course->get_id(),
 			'title'          => (string) $course->get_title(),
 			'slug'           => (string) ( $course->post_name ?? '' ),
-			'status'         => (string) $course->get_status(),
 			'permalink'      => (string) $course->get_permalink(),
 			'image'          => (string) $course->get_image_url(),
 			'excerpt'        => (string) $course->get_short_description(),

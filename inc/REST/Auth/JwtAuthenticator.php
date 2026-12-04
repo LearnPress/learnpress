@@ -6,12 +6,13 @@
  * Hooks into determine_current_user (priority 25) and surfaces token
  * errors via rest_authentication_errors, only for lp/v2 routes.
  *
- * @since 4.4.0
+ * @since 4.5.2
  * @version 1.0.0
  */
 
 namespace LearnPress\REST\Auth;
 
+use LP_Request;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit();
@@ -35,7 +36,7 @@ class JwtAuthenticator {
 	/**
 	 * @param JwtManager|null $jwt_manager
 	 */
-	public function __construct( JwtManager $jwt_manager = null ) {
+	public function __construct( ?JwtManager $jwt_manager = null ) {
 		$this->jwt_manager = $jwt_manager ?? new JwtManager();
 	}
 
@@ -157,9 +158,8 @@ class JwtAuthenticator {
 	 */
 	private function get_rest_route(): string {
 		// Plain permalinks.
-		if ( ! empty( $_GET['rest_route'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			$route = (string) wp_unslash( $_GET['rest_route'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-
+		$route = (string) LP_Request::get_param( 'rest_route' );
+		if ( '' !== $route ) {
 			return '/' . ltrim( $route, '/' );
 		}
 

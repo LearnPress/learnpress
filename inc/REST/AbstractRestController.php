@@ -6,7 +6,7 @@
  * LearnPress\Helpers\Response envelope { status, message, data }
  * with the correct HTTP status code.
  *
- * @since 4.4.0
+ * @since 4.5.2
  * @version 1.0.0
  */
 

@@ -3,13 +3,13 @@
 **Status:** 🟢 Done — all 10 steps complete
 **Branch:** `rest`
 **Started:** 2026-12-03
-**Last updated:** 2026-12-03
+**Last updated:** 2026-12-04
 
 ## Resume here
 <!-- Rewritten at the end of every session. Read this first. -->
-- **Next action:** none — spec complete. Live-verified on lp.local (see last log entry)
+- **Next action:** commit the 2026-12-04 review fixes; open items from the review: JWT scope (all REST routes vs only `lp/v2`, decide + note in spec), Polylang/WPML check (g), possible N+1 queries in list/curriculum
 - **Half-done work:** none
-- **Uncommitted / unverified:** `tests/Unit/Databases/CourseJsonDBTest.php` (verified), `composer.json`+`composer.lock`+`learnpress.php` (Step 2, verified); `inc/Filters/QuestionPostFilter.php` is the user's own unrelated change — do not touch
+- **Uncommitted / unverified:** 2026-12-04 review fixes in `inc/REST/` + `tests/Unit/REST/` (unit-tested, not re-checked live); `tests/Unit/Databases/CourseJsonDBTest.php` (verified), `composer.json`+`composer.lock`+`learnpress.php` (Step 2, verified); `inc/Filters/QuestionPostFilter.php` is the user's own unrelated change — do not touch
 
 ## Decisions
 - Read-only API: always `publish`, no `status` param, no editor branch (see spec Changes 2026-12-03)
@@ -26,6 +26,7 @@
 
 ## Log
 <!-- Newest first. One entry per session or step: what was done + how it was verified. Keep each entry ≤ 5 lines. -->
+- 2026-12-04 — Review fixes: `JwtAuthenticator` reads `rest_route` via `LP_Request::get_param()` (no raw `$_GET`); `@since 4.5.2` on all `inc/REST/` files; new `JwtManager::issue()` returns token + `expires_at` so `AuthController::create_token` no longer re-decodes; `CoursesController::get_items` drops the duplicate `per_page` check (schema min/max does it) and clamps for direct calls; `status` removed from course summary. 81/81 REST tests pass, phpcs clean. Not re-verified live
 - 2026-12-03 — Step 10 done: end-to-end on lp.local (Local by Flywheel, symlinked plugin). One real bug found+fixed: `get_items`/`get_item` type-hinted params narrowed the `WP_REST_Controller` signature → PHP warning polluted JSON; hints removed (docblocks keep types). Verified live: guest list/detail 200 envelope; 404 draft/missing; `per_page` 400 + unknown params ignored + `status=draft` never leaks drafts; plain+pretty permalinks; token issue with `<`/`%`/space password 200, uniform 401 wrong pass; Bearer on detail fills `user_course`; validate ok; expired → 401 `lp_jwt_expired`; expired Bearer + `/auth/token` → 200; v1-issued token works on v2; Application Password `curl -u` fills `user_course`; cookie+X-WP-Nonce fills `user_course` (cookie alone downgraded to guest = WP core behavior, correct); v1 regression `/lp/v1/courses` 200 + v1 token endpoint unchanged (v1 sanitizes passwords — pre-existing); archive page + category page 200. Polylang/WPML (g) not installed on lp.local — untested. 77/77 REST unit tests pass, phpcs clean. Gotcha: wp-cli against Local needs `-d memory_limit=1G -d mysqli.default_socket=~/Library/Application\ Support/Local/run/<id>/mysql/mysqld.sock`; pre-existing memory fatal in `CourseBuilderAjax.php:1670` under wp-cli (unrelated)
 - 2026-12-03 — Steps 8+9 done: `CoursesController` list + detail. List: params mapped explicitly to CourseJsonFilter, publish forced before AND after the multilingual hook, per_page>100 → 400 envelope, unknown params never forwarded. Detail: non-publish → 404 for everyone. 19/19 tests pass, phpcs clean. Mocking notes: by-ref `$total_rows` out-param impossible via Mockery overload (func_get_args strips refs) → eval'd fake CourseService class instead; overload + instance mock of same class cannot coexist → single overload mock with id tracked by reference. Full-suite failures (285 errors in AI/Ajax/Gateways) are pre-existing — verified identical with changes stashed
 - 2026-12-03 — Step 7 done: `CourseMapper` (summary/detail/user_course, strict `true ===` for can_enroll/can_purchase, progress from `calculate_course_results`). 6/6 tests pass (Mockery overload for static `UserCourseModel::find`), phpcs clean

@@ -26,7 +26,7 @@ Web (same-site JS) and external apps (mobile/SPA/integrations) can call one clea
   - **Read-only, `publish` only**: `post_status` is always forced to `['publish']`. There is no `status` param and no editor branch
   - Query through `LearnPress\Services\CourseService::get_list_courses( CourseJsonFilter, &$total_rows )`. Request params are mapped explicitly to the filter (`term_ids`, `tag_ids`, `post_author`, `post_title`, `page`, `limit`). **Never** pass `c_fields` / `c_only_fields` / raw params through `CourseService::handle_params_for_query_list_courses()`
   - `orderby`/`order` → `$filter->order_by`/`$filter->order` mapping (`get_list_courses()` overrides `order` for price/title, so the controller must map to its keywords): `date` → `post_date_gmt` + `order`; `title` → `post_title` (asc) / `post_title_desc` (desc); `price` → `price_low` (asc) / `price` (desc); `popular` → `popular` (`order` ignored). Default: `date` `desc`
-  - Each item comes from `CourseMapper::summary( CourseModel )`: id, title, slug, status, permalink, image, excerpt, price / regular_price / sale_price / is_free, duration, level, count_students, count_items, instructor {id, display_name, avatar}, categories, tags
+  - Each item comes from `CourseMapper::summary( CourseModel )`: id, title, slug, permalink, image, excerpt, price / regular_price / sale_price / is_free, duration, level, count_students, count_items, instructor {id, display_name, avatar}, categories, tags
 - [ ] Fix `CourseJsonDB::get_courses()` (`inc/Databases/Course/CourseJsonDB.php`). It is a prerequisite for the `category`/`tag` filters
   - Category: filter on `tx_p.term_id IN (...)` instead of `r_term_p.term_taxonomy_id IN (...)` (they differ on sites where `term_id != term_taxonomy_id`), keeping `tx_p.taxonomy = $filter->taxonomy`
   - Tag: handle `$filter->tag_ids` (declared in `CourseJsonFilter` but currently ignored). Use a separate join with its own aliases (`r_tag_p`, `tx_tag_p`), `tx_tag_p.term_id IN (...)` and `tx_tag_p.taxonomy = LP_COURSE_TAXONOMY_TAG`, so category + tag can be combined (AND between them, OR inside each list)
@@ -110,6 +110,7 @@ Web (same-site JS) and external apps (mobile/SPA/integrations) can call one clea
 
 ## Changes
 <!-- Added by /spec-plan when requirements change after the spec was approved: YYYY-MM-DD — what changed and why -->
+- 2026-12-04 — Review follow-up: removed `status` from `CourseMapper::summary()` (always `publish` in this read-only API, so it carried no information)
 - 2026-12-03 — Review fixes:
   - **Read-only scope:** the API only returns published courses. Removed the `status` param, the edit-permission helper and `get_section_items_for_edit`
   - **CourseJsonDB:** fix the category filter (`term_id`) and add `tag_ids` support, because the current code ignores `tag_ids` and matches on `term_taxonomy_id`

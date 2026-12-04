@@ -8,7 +8,7 @@
  *
  * Only published courses are exposed — for everyone, including admins.
  *
- * @since 4.4.0
+ * @since 4.5.2
  * @version 1.0.0
  */
 
@@ -108,16 +108,9 @@ class CoursesController extends AbstractRestController {
 	 * @return WP_REST_Response
 	 */
 	public function get_items( $request ) {
-		$page     = max( 1, (int) $request->get_param( 'page' ) );
-		$per_page = (int) $request->get_param( 'per_page' );
-
-		if ( $per_page < 1 || $per_page > 100 ) {
-			return $this->response_error(
-				'rest_invalid_param',
-				esc_html__( 'per_page must be between 1 and 100.', 'learnpress' ),
-				400
-			);
-		}
+		$page = max( 1, (int) $request->get_param( 'page' ) );
+		// Out-of-range values are rejected by the route schema (minimum/maximum) with a 400; clamp for direct calls.
+		$per_page = min( 100, max( 1, (int) $request->get_param( 'per_page' ) ) );
 
 		$search     = sanitize_text_field( (string) $request->get_param( 'search' ) );
 		$order      = 'asc' === strtolower( (string) $request->get_param( 'order' ) ) ? 'asc' : 'desc';

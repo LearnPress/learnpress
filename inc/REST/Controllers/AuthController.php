@@ -6,7 +6,7 @@
  * - POST /lp/v2/auth/token          issue a token from username/password
  * - POST /lp/v2/auth/token/validate validate a Bearer token
  *
- * @since 4.4.0
+ * @since 4.5.2
  * @version 1.0.0
  */
 
@@ -34,7 +34,7 @@ class AuthController extends AbstractRestController {
 	/**
 	 * @param JwtManager|null $jwt_manager
 	 */
-	public function __construct( JwtManager $jwt_manager = null ) {
+	public function __construct( ?JwtManager $jwt_manager = null ) {
 		$this->jwt_manager = $jwt_manager ?? new JwtManager();
 	}
 
@@ -107,25 +107,19 @@ class AuthController extends AbstractRestController {
 			return $invalid();
 		}
 
-		$token = $this->jwt_manager->encode( (int) $user->ID );
-		if ( is_wp_error( $token ) ) {
+		$issued = $this->jwt_manager->generate_token( (int) $user->ID );
+		if ( is_wp_error( $issued ) ) {
 			return $this->response_error(
-				$token->get_error_code(),
-				$token->get_error_message(),
+				$issued->get_error_code(),
+				$issued->get_error_message(),
 				500
 			);
 		}
 
-		$payload    = $this->jwt_manager->decode( $token );
-		$expires_in = 0;
-		if ( ! is_wp_error( $payload ) && isset( $payload->exp ) ) {
-			$expires_in = max( 0, (int) $payload->exp - time() );
-		}
-
 		return $this->response_success(
 			array(
-				'token'      => $token,
-				'expires_in' => $expires_in,
+				'token'      => $issued['token'],
+				'expires_in' => max( 0, $issued['expires_at'] - time() ),
 				'user'       => array(
 					'id'           => (int) $user->ID,
 					'login'        => (string) $user->user_login,

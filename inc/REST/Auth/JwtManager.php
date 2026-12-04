@@ -5,7 +5,7 @@
  * Encode/decode JWT tokens for REST API v2.
  * Claims are compatible with v1: iss, iat, nbf, exp, data.user.id
  *
- * @since 4.4.0
+ * @since 4.5.2
  * @version 1.0.0
  */
 
@@ -49,21 +49,31 @@ class JwtManager {
 	}
 
 	/**
-	 * Encode a token for a user.
+	 * Generate a signed token for a user and return it with its expiry timestamp,
+	 * so callers do not need to decode the token they just created.
 	 *
 	 * @param int $user_id
 	 *
-	 * @return string|WP_Error token string or error when JWT is not configured
+	 * @return array{token: string, expires_at: int}|WP_Error error when JWT is not configured
 	 */
-	public function encode( int $user_id ) {
+	public function generate_token( int $user_id ) {
 		$secret = $this->get_secret_key();
 		if ( is_wp_error( $secret ) ) {
 			return $secret;
 		}
 
 		$issued_at  = time();
-		$not_before = apply_filters( 'learn-press/rest-v2/jwt/not_before', $issued_at, $user_id );
-		$expire     = apply_filters( 'learn-press/rest-v2/jwt/expire', $issued_at + WEEK_IN_SECONDS, $issued_at, $user_id );
+		$not_before = apply_filters(
+			'learn-press/rest-v2/jwt/not_before',
+			$issued_at,
+			$user_id
+		);
+		$expire     = apply_filters(
+			'learn-press/rest-v2/jwt/expire',
+			$issued_at + WEEK_IN_SECONDS,
+			$issued_at,
+			$user_id
+		);
 
 		$payload = array(
 			'iss'  => get_bloginfo( 'url' ),
@@ -85,7 +95,10 @@ class JwtManager {
 		 */
 		$payload = apply_filters( 'learn-press/rest-v2/jwt/token_before_sign', $payload, $user_id );
 
-		return JWT::encode( $payload, $secret, self::ALG );
+		return array(
+			'token'      => JWT::encode( $payload, $secret, self::ALG ),
+			'expires_at' => isset( $payload['exp'] ) ? (int) $payload['exp'] : 0,
+		);
 	}
 
 	/**

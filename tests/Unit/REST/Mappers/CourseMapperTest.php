@@ -108,7 +108,7 @@ class CourseMapperTest extends BrainMonkeyTestCase {
 		$this->assertSame( 101, $summary['id'] );
 		$this->assertSame( 'PHP Basics', $summary['title'] );
 		$this->assertSame( 'php-basics', $summary['slug'] );
-		$this->assertSame( 'publish', $summary['status'] );
+		$this->assertArrayNotHasKey( 'status', $summary ); // always publish in v2, so not returned
 		$this->assertSame( 'http://example.test/courses/php-basics', $summary['permalink'] );
 		$this->assertSame( 'http://example.test/image.png', $summary['image'] );
 		$this->assertSame( 'Short excerpt', $summary['excerpt'] );

@@ -33,8 +33,21 @@ class JwtAuthenticatorTest extends BrainMonkeyTestCase {
 			define( 'LP_SECURE_AUTH_KEY', self::SECRET );
 		}
 
-		$_GET    = array();
+		$_GET     = array();
+		$_REQUEST = array();
 		$_SERVER = array();
+
+		// Minimal LP_Request stub: reads $_GET like the real class (sanitize 'text' ≈ trim).
+		if ( ! class_exists( 'LP_Request' ) ) {
+			eval(
+				'class LP_Request {
+					public static function get_param( $key, $default_value = "", $sanitize_type = "text", $method = "" ) {
+						$values = "get" === $method ? $_GET : $_REQUEST;
+						return isset( $values[ $key ] ) ? trim( (string) $values[ $key ] ) : $default_value;
+					}
+				}'
+			);
+		}
 
 		Functions\when( 'get_bloginfo' )->alias(
 			static function ( $show = '' ) {
@@ -65,7 +78,8 @@ class JwtAuthenticatorTest extends BrainMonkeyTestCase {
 	}
 
 	protected function tearDown(): void {
-		$_GET    = array();
+		$_GET     = array();
+		$_REQUEST = array();
 		$_SERVER = array();
 		parent::tearDown();
 	}
@@ -75,7 +89,7 @@ class JwtAuthenticatorTest extends BrainMonkeyTestCase {
 	}
 
 	private function valid_token( int $user_id = 42 ): string {
-		return ( new JwtManager() )->encode( $user_id );
+		return ( new JwtManager() )->generate_token( $user_id )['token'];
 	}
 
 	private function expired_token( int $user_id = 42 ): string {
@@ -211,7 +225,8 @@ class JwtAuthenticatorTest extends BrainMonkeyTestCase {
 
 	public function test_plain_permalink_route_detection(): void {
 		$this->stub_existing_user( 42 );
-		$_GET['rest_route']              = '/lp/v2/courses';
+		// Authenticator reads rest_route without a method, so LP_Request falls back to $_REQUEST.
+		$_REQUEST['rest_route']          = '/lp/v2/courses';
 		$_SERVER['HTTP_AUTHORIZATION']   = 'Bearer ' . $this->valid_token( 42 );
 
 		$auth = $this->make_authenticator();

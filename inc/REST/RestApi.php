@@ -6,7 +6,7 @@
  * on rest_api_init and normalizes WP core error responses on lp/v2
  * routes into the LearnPress\Helpers\Response envelope.
  *
- * @since 4.4.0
+ * @since 4.5.2
  * @version 1.0.0
  */
 

@@ -58,10 +58,10 @@ class JwtManagerTest extends BrainMonkeyTestCase {
 		);
 	}
 
-	public function test_encode_decode_round_trip(): void {
+	public function test_generate_token_decode_round_trip(): void {
 		$this->define_secret();
 		$manager = new JwtManager();
-		$token   = $manager->encode( 42 );
+		$token   = $manager->generate_token( 42 )['token'];
 
 		$this->assertIsString( $token );
 
@@ -98,7 +98,7 @@ class JwtManagerTest extends BrainMonkeyTestCase {
 	public function test_decode_tampered_token_returns_401(): void {
 		$this->define_secret();
 		$manager = new JwtManager();
-		$token   = $manager->encode( 42 );
+		$token   = $manager->generate_token( 42 )['token'];
 
 		// Tamper with the payload section but keep structure valid.
 		$parts    = explode( '.', $token );
@@ -165,7 +165,7 @@ class JwtManagerTest extends BrainMonkeyTestCase {
 		$this->assertSame( 7, (int) $payload->data->user->id );
 	}
 
-	public function test_encode_filter_can_change_expire(): void {
+	public function test_generate_token_filter_can_change_expire(): void {
 		$this->define_secret();
 		Functions\when( 'apply_filters' )->alias(
 			static function ( $hook, $value ) {
@@ -178,18 +178,53 @@ class JwtManagerTest extends BrainMonkeyTestCase {
 		);
 
 		$manager = new JwtManager();
-		$payload = $manager->decode( $manager->encode( 42 ) );
+		$payload = $manager->decode( $manager->generate_token( 42 )['token'] );
 
 		$this->assertNotInstanceOf( \WP_Error::class, $payload );
 		$this->assertLessThanOrEqual( time() + 60, $payload->exp );
 	}
+
+	public function test_generate_token_returns_token_and_expires_at_matching_exp_claim(): void {
+		$this->define_secret();
+		$manager = new JwtManager();
+		$issued  = $manager->generate_token( 42 );
+
+		$this->assertIsArray( $issued );
+		$payload = $manager->decode( $issued['token'] );
+		$this->assertNotInstanceOf( \WP_Error::class, $payload );
+		$this->assertSame( (int) $payload->exp, $issued['expires_at'] );
+		$this->assertSame( 42, (int) $payload->data->user->id );
+	}
+
+	public function test_generate_token_expires_at_follows_expire_filter(): void {
+		$this->define_secret();
+		$expire = time() + 120;
+		Functions\when( 'apply_filters' )->alias(
+			static function ( $hook, $value ) use ( $expire ) {
+				return 'learn-press/rest-v2/jwt/expire' === $hook ? $expire : $value;
+			}
+		);
+
+		$issued = ( new JwtManager() )->generate_token( 42 );
+
+		$this->assertSame( $expire, $issued['expires_at'] );
+	}
+
+	public function test_generate_token_missing_secret_returns_not_configured_error(): void {
+		// No LP_SECURE_AUTH_KEY / SECURE_AUTH_KEY defined in this process.
+		$issued = ( new JwtManager() )->generate_token( 42 );
+
+		$this->assertInstanceOf( \WP_Error::class, $issued );
+		$this->assertSame( 'lp_jwt_not_configured', $issued->get_error_code() );
+	}
+
 	public function test_missing_secret_returns_not_configured_error(): void {
 		// No LP_SECURE_AUTH_KEY / SECURE_AUTH_KEY defined in this process.
 		$manager = new JwtManager();
 
-		$encoded = $manager->encode( 42 );
-		$this->assertInstanceOf( \WP_Error::class, $encoded );
-		$this->assertSame( 'lp_jwt_not_configured', $encoded->get_error_code() );
+		$issued = $manager->generate_token( 42 );
+		$this->assertInstanceOf( \WP_Error::class, $issued );
+		$this->assertSame( 'lp_jwt_not_configured', $issued->get_error_code() );
 
 		$decoded = $manager->decode( 'any.token.here' );
 		$this->assertInstanceOf( \WP_Error::class, $decoded );

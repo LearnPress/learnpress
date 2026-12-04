@@ -391,19 +391,23 @@ class CoursesControllerTest extends BrainMonkeyTestCase {
 		$this->assertSame( 'ASC', \LearnPress\Services\CourseService::$captured_filter->order );
 	}
 
-	public function test_per_page_over_100_rejected(): void {
-		$controller = new CoursesController();
-		$response   = $controller->get_items(
-			$this->make_request(
-				array(
-					'per_page' => 101,
-				)
-			)
-		);
+	public function test_per_page_schema_limits_1_to_100(): void {
+		// WP core validates these before the callback runs: out-of-range → 400 rest_invalid_param.
+		$args = ( new CoursesController() )->get_items_args();
 
-		$this->assertSame( 400, $response->get_status() );
-		$this->assertSame( 'error', $response->get_data()->status );
-		$this->assertSame( 'rest_invalid_param', $response->get_data()->data['code'] );
+		$this->assertSame( 1, $args['per_page']['minimum'] );
+		$this->assertSame( 100, $args['per_page']['maximum'] );
+	}
+
+	public function test_per_page_out_of_range_is_clamped_on_direct_call(): void {
+		$this->mock_course_service( array(), 0 );
+
+		$controller = new CoursesController();
+		$controller->get_items( $this->make_request( array( 'per_page' => 101 ) ) );
+		$this->assertSame( 100, \LearnPress\Services\CourseService::$captured_filter->limit );
+
+		$controller->get_items( $this->make_request( array( 'per_page' => 0 ) ) );
+		$this->assertSame( 1, \LearnPress\Services\CourseService::$captured_filter->limit );
 	}
 
 	public function test_unknown_params_are_not_forwarded_to_filter(): void {

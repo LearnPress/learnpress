@@ -3,6 +3,7 @@ namespace LearnPress\Background;
 
 use LearnPress\Ajax\AbstractAjax;
 use LP_Settings;
+use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -25,6 +26,9 @@ class LPBackgroundAjax {
 	 * If the class declares $action_nonce, a nonce is created here (server-side)
 	 * and sent in 'data', so the action is only callable via background,
 	 * not forged by a request from outside.
+	 *
+	 * @return array|WP_Error Response of wp_remote_post (empty body for non-blocking),
+	 * or WP_Error when the request could not be sent at all.
 	 */
 	public static function handle( array $data_send = [], array $args = [], string $ajax_class = '' ) {
 		$url = LP_Settings::url_handle_lp_ajax();
@@ -50,14 +54,26 @@ class LPBackgroundAjax {
 				'timeout'   => 0.01,
 				'blocking'  => false,
 				'body'      => $data_send,
-				'cookies'   => $_COOKIE,
-				'sslverify' => is_ssl(),
+				'cookies'   => $_COOKIE ?? [],
+				'sslverify' => apply_filters( 'https_local_ssl_verify', false ),
 				'headers'   => [
 					'Referer' => $url,
 				],
 			],
 			$args
 		);
-		wp_remote_post( $url, $args );
+
+		$response = wp_remote_post( $url, $args );
+		if ( is_wp_error( $response ) ) {
+			error_log(
+				sprintf(
+					'LPBackgroundAjax: wp_remote_post to %s failed: %s',
+					$url,
+					$response->get_error_message()
+				)
+			);
+		}
+
+		return $response;
 	}
 }
