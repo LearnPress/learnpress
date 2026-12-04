@@ -142,11 +142,6 @@ class NotificationMessageDB extends DataBase {
 			$event_key = trim( (string) $data[ NotificationFilter::COL_EVENT_KEY ] );
 		}
 
-		$expires_at = null;
-		if ( isset( $data[ NotificationFilter::COL_EXPIRES_AT ] ) && '' !== trim( (string) $data[ NotificationFilter::COL_EXPIRES_AT ] ) ) {
-			$expires_at = trim( (string) $data[ NotificationFilter::COL_EXPIRES_AT ] );
-		}
-
 		if ( null !== $event_key ) {
 			$existing = $this->get_by_event_key( $event_key );
 			if ( $existing && ! empty( $existing->notification_id ) ) {
@@ -167,12 +162,6 @@ class NotificationMessageDB extends DataBase {
 			$columns[]      = NotificationFilter::COL_EVENT_KEY;
 			$placeholders[] = '%s';
 			$values[]       = $event_key;
-		}
-
-		if ( null !== $expires_at ) {
-			$columns[]      = NotificationFilter::COL_EXPIRES_AT;
-			$placeholders[] = '%s';
-			$values[]       = $expires_at;
 		}
 
 		$insert_keyword = null !== $event_key ? 'INSERT IGNORE INTO' : 'INSERT INTO';
@@ -199,35 +188,6 @@ class NotificationMessageDB extends DataBase {
 		}
 
 		throw new Exception( 'Could not insert notification message.' );
-	}
-
-	/**
-	 * Get expired notification IDs up to a bounded batch size.
-	 *
-	 * @param string $now_gmt Reference UTC datetime (`Y-m-d H:i:s`).
-	 * @param int    $limit   Maximum rows to return (clamped to 1..500).
-	 *
-	 * @return int[]
-	 * @throws Exception
-	 */
-	public function get_expired_ids( string $now_gmt = '', int $limit = self::MAX_BATCH_LIMIT ): array {
-		$now_gmt = '' !== trim( $now_gmt ) ? trim( $now_gmt ) : gmdate( 'Y-m-d H:i:s' );
-		$limit   = $this->clamp_batch_limit( $limit );
-
-		$query = $this->wpdb->prepare(
-			"SELECT notification_id
-			FROM {$this->tb_lp_notification_messages}
-			WHERE expires_at IS NOT NULL AND expires_at <= %s
-			ORDER BY notification_id ASC
-			LIMIT %d",
-			$now_gmt,
-			$limit
-		);
-
-		$rows = $this->wpdb->get_results( $query );
-		$this->check_execute_has_error();
-
-		return is_array( $rows ) ? array_map( 'intval', self::get_values_by_key( $rows, 'notification_id' ) ) : array();
 	}
 
 	/**
@@ -357,14 +317,6 @@ class NotificationMessageDB extends DataBase {
 
 		if ( isset( $filter->event_key ) && '' !== $filter->event_key ) {
 			$filter->where[] = $this->wpdb->prepare( "AND {$alias}.event_key = %s", (string) $filter->event_key );
-		}
-
-		if ( $filter->exclude_expired ) {
-			$now_gmt         = '' !== trim( $filter->now_gmt ) ? trim( $filter->now_gmt ) : gmdate( 'Y-m-d H:i:s' );
-			$filter->where[] = $this->wpdb->prepare(
-				"AND ({$alias}.expires_at IS NULL OR {$alias}.expires_at > %s)",
-				$now_gmt
-			);
 		}
 	}
 

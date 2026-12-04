@@ -125,7 +125,6 @@ class NotificationUserModel {
 					'content_html'    => $raw['content_html'] ?? '',
 					'event_key'       => $raw['event_key'] ?? null,
 					'created_at'      => $raw['message_created_at'] ?? ( $raw['created_at'] ?? '' ),
-					'expires_at'      => $raw['expires_at'] ?? null,
 				)
 			);
 		}
@@ -308,7 +307,6 @@ class NotificationUserModel {
 			$result['type']         = $this->message->type;
 			$result['payload']      = $this->message->payload;
 			$result['content_html'] = $this->message->content_html;
-			$result['expires_at']   = $this->message->expires_at;
 		}
 
 		return $result;

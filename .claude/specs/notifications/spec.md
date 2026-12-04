@@ -20,7 +20,6 @@ CREATE TABLE IF NOT EXISTS {prefix}learnpress_notification_messages (
   content_html    longtext     NOT NULL COMMENT 'Sanitized HTML rendered from payload, for web.',
   event_key       varchar(191) NULL DEFAULT NULL,         -- dedupe key, unique when set
   created_at      datetime     NOT NULL,                  -- UTC
-  expires_at      datetime     NULL DEFAULT NULL,         -- UTC
   PRIMARY KEY (notification_id),
   UNIQUE KEY event_key (event_key),
   KEY type (type),
@@ -41,7 +40,8 @@ CREATE TABLE IF NOT EXISTS {prefix}learnpress_notification_users (
   UNIQUE KEY user_notification (user_id, notification_id),
   KEY user_inbox_list (user_id, archived_at, id),         -- inbox feed & cursor pagination without filesort
   KEY user_unread_count (user_id, archived_at, read_at),  -- covering index for unread badge count
-  KEY notification_id (notification_id)
+  KEY notification_id (notification_id),
+  KEY archived_at (archived_at)                           -- daily retention cleanup without full scan
 ) $collate;
 ```
 
@@ -107,7 +107,7 @@ CREATE TABLE IF NOT EXISTS {prefix}learnpress_notification_users (
 
 ### Maintenance
 - [ ] On `deleted_user`: delete that user's rows in `learnpress_notification_users` and delete only the affected `notification_id` rows that have no remaining recipients (never run a full-table `LEFT JOIN ... IS NULL` scan inside `deleted_user`)
-- [ ] Scheduled WP-Cron cleanup (in bounded batches, e.g. `LIMIT 500`) of expired messages (`expires_at`), archived rows older than a filterable retention period, and any orphaned messages
+- [ ] Scheduled WP-Cron cleanup (in bounded batches, e.g. `LIMIT 500`) of archived rows older than a filterable retention period and any orphaned messages
 
 ## Acceptance Criteria
 - [ ] Both tables exist after fresh activation and after upgrading an existing site
@@ -155,12 +155,13 @@ CREATE TABLE IF NOT EXISTS {prefix}learnpress_notification_users (
 - 2026-12-02 — Phase 1 UI: bell + dropdown, private Profile tab, mark read / mark all read, archive
 - 2026-12-02 — Sources: Service API + core events (`course_enrolled` and `course_finished` keyed by `user_item_id` for retake support; `order_completed` sent to `$order->get_users()` only for paid orders `total > 0`, skipping free courses/orders)
 - 2026-12-02 — Icon: reuse `lp-icon-bell-o`; no new SVG needed
-- 2026-12-02 — Hook, expiry & retention defaults: `learn-press/notification/created` fires after recipient attachment with `( int $notification_id, int[] $inserted_user_ids, array $payload, string $type )` (only newly inserted user IDs); expired messages (`expires_at <= UTC_TIMESTAMP()`) are immediately excluded from inbox/unread queries; daily WP-Cron cleans expired messages, archived rows older than 30 days, and orphans in bounded batches of 500 rows (filterable)
+- 2026-12-02 — Hook, expiry & retention defaults: `learn-press/notification/created` fires after recipient attachment with `( int $notification_id, int[] $inserted_user_ids, array $payload, string $type )` (only newly inserted user IDs); daily WP-Cron cleans archived rows older than 30 days and orphans in bounded batches of 500 rows (filterable)
 
 ## Changes
 - 2026-12-02 — Refined plan & spec: depend on `learnpress-widgets` for `lp-icon-bell-o` font on non-LP pages, include full `apiVersion: 3` Gutenberg block file set (`block.json`, `index.js`, `edit.js`, `save.js`) under `assets/src/apps/js/blocks/notifications`, and drop redundant Elementor `loadAjax` callback in favor of shared `NotificationTemplate:html_list_notifications`.
 
 - 2026-12-04 — `order_completed` creates one message per recipient (`event_key` `order_completed:{order_id}:{user_id}`); `LP_Order::get_view_order_url( int $user_id = 0 )` builds the link for the recipient instead of the user who completed the order.
+- 2026-12-04 — Removed `expires_at` (no caller set it; it forced the unread count to join the messages table). Unread count is now index-only on `user_unread_count`. Added `KEY archived_at` and dropped `ORDER BY` from the archived cleanup `DELETE` (MySQL 8.4: 500 rows read instead of a full scan). An add-on needing expiry archives or deletes its own messages.
 
 ## References
 - Pattern references: `NoteDB`, `NoteFilter`, `NoteModel`, `NoteService`, `NoteAjax`, `ProfileNotesTemplate` (student-notes spec)

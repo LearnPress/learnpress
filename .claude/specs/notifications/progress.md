@@ -9,7 +9,7 @@
 <!-- Rewritten at the end of every session. Read this first. -->
 - **Next action:** Decide `course_enrolled` recipient (code notifies instructor, spec says student) + fix title grammar `have just enroll`; revert/justify out-of-plan edits (`UserCourseModel::find` static cache commented out — no longer needed by notifications since `find_user_item_id` no longer reads cache; `QuizPostModel`; bell in `SingleCourseModernLayout`). Then real-WordPress/browser acceptance.
 - **Half-done work:** Nothing half-done.
-- **Uncommitted / unverified:** minor-bug fixes of 2026-12-04 (uncommitted). `LP_Install` option flag not checked on real MySQL. Not browser-tested.
+- **Uncommitted / unverified:** `expires_at` removal + `KEY archived_at` (uncommitted). Dev DBs that already have the tables: drop both tables and delete option `learn_press_tb_notifications_created` (CREATE IF NOT EXISTS won't alter them). Not browser-tested.
 
 ## Decisions
 - The spec's decisions are authoritative and all open questions were resolved with user confirmation on 2026-12-02.
@@ -25,6 +25,7 @@
 
 ## Log
 <!-- Newest first. One entry per session or step: what was done + how it was verified. Keep each entry ≤ 5 lines. -->
+- 2026-12-04 — Removed `expires_at` (schema, Filter, Models, DBs, Service `create()` arg, cron phase, `get_expired_ids`, now-unused `delete_by_notification_ids`); `count_unread` no longer joins messages. Added `KEY archived_at`, dropped `ORDER BY id` from `delete_old_archived_batch`. Verified: 12 notification PHPUnit files OK, PHPCS clean; MySQL 8.4 with 200k rows: count `Using index`, archived DELETE range on `archived_at` reading 500 rows (was 199,660).
 - 2026-12-04 — Minor fixes: JS trusts boolean `has_more` (full last page no longer pages again); `rollback()` resolves error element before restoring DOM; list callback sets `message` on error + dropdown default error text; `find_user_item_id` no longer reads cache (matches comment); `on_deleted_user` schedules `learn-press/notification/deleted-user-cleanup` when max batches hit; `LP_Install` creates notification tables once via autoloaded `learn_press_tb_notifications_created`. Verified: 12 PHPUnit files OK, `node --test` 24/24 (2 new fail on old code), eslint, build, PHPCS clean. Not verified: MySQL/browser.
 - 2026-12-04 — Review fixes: a poll sent before mark-read/archive/mark-all returned the old higher count, reverting the badge and reloading lists; `mutationSeq` now makes such polls skip their result but still reschedule. Dropped redundant `array_unique` (get_users() already dedupes). Verified: `node --test` 22/22 (new test fails on old code), eslint clean, build OK, NotificationEventsTest OK, PHPCS clean.
 - 2026-12-04 — Review fix: a new arrival during an in-flight page fetch was lost (success reset `stale`). Now only `ensureList` clears `stale`; `completed` reloads visible lists still stale. Test harness accepts a queued Promise to hold a response. Verified: `node --test` 21/21 (new test fails on old code), eslint clean, `npm run build` OK.

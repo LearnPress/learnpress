@@ -101,7 +101,6 @@ class NotificationMessageDBTest extends BrainMonkeyTestCase {
 				'content_html' => '<div class="lp-notification-body">Hello</div>',
 				'event_key'    => null,
 				'created_at'   => '2026-12-02 10:00:00',
-				'expires_at'   => null,
 			)
 		);
 
@@ -109,7 +108,6 @@ class NotificationMessageDBTest extends BrainMonkeyTestCase {
 		$sql = $this->last_query();
 		$this->assertStringStartsWith( 'INSERT INTO wp_learnpress_notification_messages (type, payload, content_html, created_at) VALUES (', $sql );
 		$this->assertStringNotContainsString( 'event_key', $sql );
-		$this->assertStringNotContainsString( 'expires_at', $sql );
 	}
 
 	public function test_insert_message_reuses_existing_event_key_without_inserting(): void {
@@ -148,16 +146,14 @@ class NotificationMessageDBTest extends BrainMonkeyTestCase {
 				'content_html' => '<div>Enrolled</div>',
 				'event_key'    => 'course_enrolled:321',
 				'created_at'   => '2026-12-02 10:00:00',
-				'expires_at'   => '2026-12-31 23:59:59',
 			)
 		);
 
 		$this->assertSame( 88, $id );
 		$this->assertCount( 3, $this->wpdb->queries );
 		$insert_sql = $this->normalize_sql( $this->wpdb->queries[1] );
-		$this->assertStringStartsWith( 'INSERT IGNORE INTO wp_learnpress_notification_messages (type, payload, content_html, created_at, event_key, expires_at)', $insert_sql );
+		$this->assertStringStartsWith( 'INSERT IGNORE INTO wp_learnpress_notification_messages (type, payload, content_html, created_at, event_key)', $insert_sql );
 		$this->assertStringContainsString( "'course_enrolled:321'", $insert_sql );
-		$this->assertStringContainsString( "'2026-12-31 23:59:59'", $insert_sql );
 	}
 
 	public function test_insert_message_validates_required_fields_and_surfaces_db_errors(): void {
@@ -186,20 +182,12 @@ class NotificationMessageDBTest extends BrainMonkeyTestCase {
 		);
 	}
 
-	public function test_expired_orphan_and_delete_queries_are_bounded_and_scoped(): void {
+	public function test_orphan_and_delete_queries_are_bounded_and_scoped(): void {
 		$db = NotificationMessageDB::getInstance();
 
 		$this->assertSame( array(), $db->get_orphan_ids_among( array( 0, -5, 'invalid' ) ) );
 		$this->assertSame( 0, $db->delete_by_ids( array() ) );
 		$this->assertSame( array(), $this->wpdb->queries );
-
-		$this->wpdb->results = array(
-			(object) array( 'notification_id' => '9' ),
-			(object) array( 'notification_id' => '12' ),
-		);
-		$expired             = $db->get_expired_ids( '2026-12-02 12:00:00', 9999 );
-		$this->assertSame( array( 9, 12 ), $expired );
-		$this->assertStringContainsString( "WHERE expires_at IS NOT NULL AND expires_at <= '2026-12-02 12:00:00' ORDER BY notification_id ASC LIMIT 500", $this->last_query() );
 
 		$this->wpdb->results = array( (object) array( 'notification_id' => '12' ) );
 		$orphans_among       = $db->get_orphan_ids_among( array( 9, '12', 12, 0 ) );
@@ -215,19 +203,16 @@ class NotificationMessageDBTest extends BrainMonkeyTestCase {
 		$this->assertStringContainsString( 'DELETE FROM wp_learnpress_notification_messages WHERE 1=1 AND notification_id IN (9,12)', $this->last_query() );
 	}
 
-	public function test_get_messages_applies_filter_conditions_including_exclude_expired(): void {
+	public function test_get_messages_applies_filter_conditions(): void {
 		$filter                   = NotificationFilter::for_messages();
 		$filter->notification_ids = array( 1, 2 );
 		$filter->type             = 'course_finished';
-		$filter->exclude_expired  = true;
-		$filter->now_gmt          = '2026-12-02 08:00:00';
 
 		NotificationMessageDB::getInstance()->get_messages( $filter );
 		$sql = $this->last_query();
 
 		$this->assertStringContainsString( 'AND m.notification_id IN (1,2)', $sql );
 		$this->assertStringContainsString( "AND m.type = 'course_finished'", $sql );
-		$this->assertStringContainsString( "AND (m.expires_at IS NULL OR m.expires_at > '2026-12-02 08:00:00')", $sql );
 	}
 }
 

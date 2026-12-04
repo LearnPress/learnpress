@@ -58,12 +58,6 @@ class NotificationMessageModel {
 	 */
 	public string $created_at = '';
 
-	/**
-	 * Optional UTC expiration datetime (`Y-m-d H:i:s`).
-	 *
-	 * @var string|null
-	 */
-	public ?string $expires_at = null;
 
 	/**
 	 * Initialize model from a DB row or associative array.
@@ -97,7 +91,6 @@ class NotificationMessageModel {
 					$this->payload = self::decode_payload( $value );
 					break;
 				case 'event_key':
-				case 'expires_at':
 					$this->{$key} = self::normalize_nullable_string( $value );
 					break;
 				case 'type':
@@ -154,23 +147,6 @@ class NotificationMessageModel {
 	}
 
 	/**
-	 * Check whether the message has expired at the given UTC datetime.
-	 *
-	 * @param string $now_gmt Reference UTC datetime (`Y-m-d H:i:s`).
-	 *
-	 * @return bool
-	 */
-	public function is_expired( string $now_gmt = '' ): bool {
-		if ( null === $this->expires_at || '' === $this->expires_at ) {
-			return false;
-		}
-
-		$now_gmt = '' !== trim( $now_gmt ) ? trim( $now_gmt ) : gmdate( 'Y-m-d H:i:s' );
-
-		return $this->expires_at <= $now_gmt;
-	}
-
-	/**
 	 * Find message model by ID.
 	 *
 	 * @param int $notification_id Notification ID.
@@ -214,9 +190,8 @@ class NotificationMessageModel {
 	 * @throws Exception
 	 */
 	public function save(): self {
-		$this->type       = trim( $this->type );
-		$this->event_key  = self::normalize_nullable_string( $this->event_key );
-		$this->expires_at = self::normalize_nullable_string( $this->expires_at );
+		$this->type      = trim( $this->type );
+		$this->event_key = self::normalize_nullable_string( $this->event_key );
 
 		if ( '' === $this->type || empty( $this->payload ) ) {
 			throw new Exception( 'Notification type and non-empty payload are required.' );
@@ -235,7 +210,6 @@ class NotificationMessageModel {
 				'content_html' => $this->content_html,
 				'event_key'    => $this->event_key,
 				'created_at'   => $this->created_at,
-				'expires_at'   => $this->expires_at,
 			)
 		);
 
@@ -261,7 +235,6 @@ class NotificationMessageModel {
 			'content_html'    => $this->content_html,
 			'event_key'       => $this->event_key,
 			'created_at'      => $this->created_at,
-			'expires_at'      => $this->expires_at,
 		);
 	}
 

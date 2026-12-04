@@ -17,7 +17,6 @@ class NotificationFilter extends FilterBase {
 	const COL_CONTENT_HTML    = 'content_html';
 	const COL_EVENT_KEY       = 'event_key';
 	const COL_CREATED_AT      = 'created_at';
-	const COL_EXPIRES_AT      = 'expires_at';
 
 	const COL_ID          = 'id';
 	const COL_USER_ID     = 'user_id';
@@ -31,7 +30,6 @@ class NotificationFilter extends FilterBase {
 		self::COL_CONTENT_HTML,
 		self::COL_EVENT_KEY,
 		self::COL_CREATED_AT,
-		self::COL_EXPIRES_AT,
 	);
 
 	const USER_FIELDS = array(
@@ -126,20 +124,6 @@ class NotificationFilter extends FilterBase {
 	 * @var bool
 	 */
 	public bool $exclude_archived = false;
-
-	/**
-	 * Exclude expired messages (`expires_at IS NULL OR expires_at > now_gmt`).
-	 *
-	 * @var bool
-	 */
-	public bool $exclude_expired = false;
-
-	/**
-	 * Reference UTC datetime (`Y-m-d H:i:s`) for expiration comparisons.
-	 *
-	 * @var string
-	 */
-	public string $now_gmt = '';
 
 	/**
 	 * Join message table onto recipient queries.

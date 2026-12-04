@@ -25,7 +25,6 @@ if ( ! class_exists( 'LP_Debug', false ) ) {
 class FakeUserDB extends NotificationUserDB {
 	public $row_batches        = array();
 	public $deleted_row_ids    = array();
-	public $deleted_notif_ids  = array();
 	public $archived_deletes   = array();
 
 	public function __construct() {
@@ -41,12 +40,6 @@ class FakeUserDB extends NotificationUserDB {
 		return count( $ids );
 	}
 
-	public function delete_by_notification_ids( array $notification_ids ): int {
-		$this->deleted_notif_ids[] = $notification_ids;
-
-		return count( $notification_ids );
-	}
-
 	public function delete_old_archived_batch( string $cutoff_gmt, int $limit = 500 ): int {
 		$batch = array_shift( $this->archived_deletes );
 
@@ -58,17 +51,12 @@ class FakeUserDB extends NotificationUserDB {
  * Fake message DB recording every call.
  */
 class FakeMessageDB extends NotificationMessageDB {
-	public $expired_batches  = array();
 	public $orphan_batches   = array();
 	public $orphans_among    = array();
 	public $orphan_among_arg = null;
 	public $deleted_msg_ids  = array();
 
 	public function __construct() {
-	}
-
-	public function get_expired_ids( string $now_gmt = '', int $limit = 500 ): array {
-		return array_shift( $this->expired_batches ) ?? array();
 	}
 
 	public function get_orphan_ids_among( array $notification_ids ): array {
@@ -206,30 +194,30 @@ class NotificationMaintenanceTest extends BrainMonkeyTestCase {
 		$this->assertNotEmpty( \LP_Debug::$logged );
 	}
 
-	public function test_cron_removes_expired_then_archived_then_orphans(): void {
-		$this->message_db->expired_batches = array( array( 5, 6 ) );
-		$this->user_db->archived_deletes   = array( 3 );
-		$this->message_db->orphan_batches  = array( array( 8 ) );
+	public function test_cron_removes_archived_then_orphans(): void {
+		$this->user_db->archived_deletes  = array( 3 );
+		$this->message_db->orphan_batches = array( array( 8 ) );
 
 		$this->service->run_cleanup();
 
-		$this->assertSame( array( array( 5, 6 ) ), $this->user_db->deleted_notif_ids );
-		$this->assertSame( array( array( 5, 6 ), array( 8 ) ), $this->message_db->deleted_msg_ids );
+		$this->assertSame( array(), $this->user_db->archived_deletes, 'archived phase ran' );
+		$this->assertSame( array( array( 8 ) ), $this->message_db->deleted_msg_ids );
 	}
 
 	public function test_cron_repeats_archived_phase_until_partial_batch(): void {
 		$this->user_db->archived_deletes = array( 500, 500, 12 ); // full, full, partial → 3 calls
 
 		$this->service->run_cleanup();
-		$this->assertEmpty( $this->message_db->deleted_msg_ids ); // no expired/orphans queued
+		$this->assertSame( array(), $this->user_db->archived_deletes, 'all 3 archived batches consumed' );
+		$this->assertEmpty( $this->message_db->deleted_msg_ids ); // no orphans queued
 	}
 
 	public function test_cron_respects_max_batches_cap(): void {
 		// Full-size batches keep looping; only CLEANUP_MAX_BATCHES stops them.
-		$this->message_db->expired_batches = array_fill( 0, 9, array_fill( 0, 500, 1 ) );
+		$this->message_db->orphan_batches = array_fill( 0, 9, array_fill( 0, 500, 1 ) );
 
 		$this->service->run_cleanup();
-		$this->assertCount( 5, $this->user_db->deleted_notif_ids, 'expired phase stops at CLEANUP_MAX_BATCHES' );
+		$this->assertCount( 5, $this->message_db->deleted_msg_ids, 'orphan phase stops at CLEANUP_MAX_BATCHES' );
 	}
 
 	public function test_cron_failure_is_logged_not_thrown(): void {

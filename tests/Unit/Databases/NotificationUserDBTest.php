@@ -110,49 +110,45 @@ class NotificationUserDBTest extends BrainMonkeyTestCase {
 		$this->assertCount( 2, $this->wpdb->queries );
 	}
 
-	public function test_get_inbox_rows_joins_messages_excludes_archived_expired_and_applies_cursor(): void {
+	public function test_get_inbox_rows_joins_messages_excludes_archived_and_applies_cursor(): void {
 		$db = NotificationUserDB::getInstance();
 
 		$this->assertSame( array(), $db->get_inbox_rows( 0 ) );
 		$this->assertSame( array(), $this->wpdb->queries );
 
 		// First page (before_id = 0) with clamped limit.
-		$db->get_inbox_rows( 7, 500, 0, '2026-12-02 10:00:00' );
+		$db->get_inbox_rows( 7, 500, 0 );
 		$first_sql = $this->last_query();
 
 		$this->assertStringContainsString( 'FROM wp_learnpress_notification_users AS u', $first_sql );
 		$this->assertStringContainsString( 'INNER JOIN wp_learnpress_notification_messages AS m ON m.notification_id = u.notification_id', $first_sql );
 		$this->assertStringContainsString( 'AND u.user_id = 7', $first_sql );
 		$this->assertStringContainsString( 'AND u.archived_at IS NULL', $first_sql );
-		$this->assertStringContainsString( "AND (m.expires_at IS NULL OR m.expires_at > '2026-12-02 10:00:00')", $first_sql );
+		$this->assertStringNotContainsString( 'expires_at', $first_sql );
 		$this->assertStringNotContainsString( 'u.id <', $first_sql );
 		$this->assertStringContainsString( 'ORDER BY u.id DESC', $first_sql );
 		$this->assertStringContainsString( 'LIMIT 0, 100', $first_sql );
 
 		// Next cursor page (before_id = 250).
-		$db->get_inbox_rows( 7, 21, 250, '2026-12-02 10:00:00' );
+		$db->get_inbox_rows( 7, 21, 250 );
 		$cursor_sql = $this->last_query();
 		$this->assertStringContainsString( 'AND u.id < 250', $cursor_sql );
 		$this->assertStringContainsString( 'LIMIT 0, 21', $cursor_sql );
 	}
 
-	public function test_count_unread_joins_messages_and_excludes_archived_read_and_expired(): void {
+	public function test_count_unread_is_index_only_without_join(): void {
 		$db = NotificationUserDB::getInstance();
 
 		$this->assertSame( 0, $db->count_unread( 0 ) );
 		$this->assertSame( array(), $this->wpdb->queries );
 
 		$this->wpdb->var_result = '5';
-		$count                  = $db->count_unread( 9, '2026-12-02 11:30:00' );
+		$count                  = $db->count_unread( 9 );
 
 		$this->assertSame( 5, $count );
 		$sql = $this->last_query();
-		$this->assertStringContainsString( 'SELECT COUNT(u.id) FROM wp_learnpress_notification_users AS u', $sql );
-		$this->assertStringContainsString( 'INNER JOIN wp_learnpress_notification_messages AS m ON m.notification_id = u.notification_id', $sql );
-		$this->assertStringContainsString( 'WHERE u.user_id = 9', $sql );
-		$this->assertStringContainsString( 'AND u.archived_at IS NULL', $sql );
-		$this->assertStringContainsString( 'AND u.read_at IS NULL', $sql );
-		$this->assertStringContainsString( "AND (m.expires_at IS NULL OR m.expires_at > '2026-12-02 11:30:00')", $sql );
+		$this->assertStringContainsString( 'SELECT COUNT(*) FROM wp_learnpress_notification_users WHERE user_id = 9 AND archived_at IS NULL AND read_at IS NULL', $sql );
+		$this->assertStringNotContainsString( 'JOIN', $sql );
 	}
 
 	public function test_mark_read_mark_all_read_and_archive_enforce_user_isolation(): void {
@@ -191,7 +187,6 @@ class NotificationUserDBTest extends BrainMonkeyTestCase {
 
 		$this->assertSame( array(), $db->get_user_rows_batch( 0 ) );
 		$this->assertSame( 0, $db->delete_by_ids( array() ) );
-		$this->assertSame( 0, $db->delete_by_notification_ids( array() ) );
 		$this->assertSame( 0, $db->delete_old_archived_batch( '   ' ) );
 		$this->assertSame( array(), $this->wpdb->queries );
 
@@ -202,11 +197,8 @@ class NotificationUserDBTest extends BrainMonkeyTestCase {
 		$this->assertSame( 2, $db->delete_by_ids( array( 1, 2 ) ) );
 		$this->assertStringContainsString( 'DELETE FROM wp_learnpress_notification_users WHERE 1=1 AND id IN (1,2)', $this->last_query() );
 
-		$this->assertSame( 2, $db->delete_by_notification_ids( array( 8, 9 ) ) );
-		$this->assertStringContainsString( 'DELETE FROM wp_learnpress_notification_users WHERE 1=1 AND notification_id IN (8,9)', $this->last_query() );
-
 		$this->assertSame( 2, $db->delete_old_archived_batch( '2026-11-01 00:00:00', 500 ) );
-		$this->assertStringContainsString( "DELETE FROM wp_learnpress_notification_users WHERE archived_at IS NOT NULL AND archived_at <= '2026-11-01 00:00:00' ORDER BY id ASC LIMIT 500", $this->last_query() );
+		$this->assertStringContainsString( "DELETE FROM wp_learnpress_notification_users WHERE archived_at IS NOT NULL AND archived_at <= '2026-11-01 00:00:00' LIMIT 500", $this->last_query() );
 
 		$this->wpdb->last_error = 'Table crashed';
 		$this->expectException( Exception::class );

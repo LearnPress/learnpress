@@ -112,7 +112,7 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 						return 'course_enrolled' === $data['type']
 							&& 'course_enrolled:55' === $data['event_key']
 							&& '2026-12-02 10:00:00' === $data['created_at']
-							&& null === $data['expires_at']
+							&& ! array_key_exists( 'expires_at', $data )
 							&& 1 === $decoded['version']
 							&& 'Enrolled in PHP & MySQL' === $decoded['title']
 							&& false === strpos( $data['content_html'], '<script>' )

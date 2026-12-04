@@ -277,7 +277,6 @@ return array(
 			content_html longtext NOT NULL COMMENT 'Sanitized HTML rendered from payload, for web.',
 			event_key varchar(191) NULL DEFAULT NULL,
 			created_at datetime NOT NULL,
-			expires_at datetime NULL DEFAULT NULL,
 			PRIMARY KEY (notification_id),
 			UNIQUE KEY event_key (event_key),
 			KEY type (type),
@@ -296,7 +295,8 @@ return array(
 			UNIQUE KEY user_notification (user_id, notification_id),
 			KEY user_inbox_list (user_id, archived_at, id),
 			KEY user_unread_count (user_id, archived_at, read_at),
-			KEY notification_id (notification_id)
+			KEY notification_id (notification_id),
+			KEY archived_at (archived_at)
 		) $collate;
 	",
 	$lp_db->tb_thim_cache             => "

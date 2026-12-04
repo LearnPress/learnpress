@@ -229,24 +229,22 @@ class NotificationUserDB extends DataBase {
 	}
 
 	/**
-	 * Fetch inbox rows for a user (non-archived, non-expired), ordered newest-first by recipient ID
+	 * Fetch inbox rows for a user (non-archived), ordered newest-first by recipient ID
 	 * with cursor pagination (`u.id < before_id`).
 	 *
-	 * @param int    $user_id   User ID.
-	 * @param int    $limit     Maximum rows to fetch (clamped to 1..100).
-	 * @param int    $before_id Cursor recipient ID (`0` = first page).
-	 * @param string $now_gmt   Reference UTC datetime (`Y-m-d H:i:s`).
+	 * @param int $user_id   User ID.
+	 * @param int $limit     Maximum rows to fetch (clamped to 1..100).
+	 * @param int $before_id Cursor recipient ID (`0` = first page).
 	 *
 	 * @return object[]
 	 * @throws Exception
 	 */
-	public function get_inbox_rows( int $user_id, int $limit = 20, int $before_id = 0, string $now_gmt = '' ): array {
+	public function get_inbox_rows( int $user_id, int $limit = 20, int $before_id = 0 ): array {
 		if ( $user_id <= 0 ) {
 			return array();
 		}
 
-		$limit   = $this->clamp_inbox_limit( $limit );
-		$now_gmt = '' !== trim( $now_gmt ) ? trim( $now_gmt ) : gmdate( 'Y-m-d H:i:s' );
+		$limit = $this->clamp_inbox_limit( $limit );
 
 		$filter                   = NotificationFilter::for_users();
 		$filter->collection       = $this->tb_lp_notification_users;
@@ -254,8 +252,6 @@ class NotificationUserDB extends DataBase {
 		$filter->join_message     = true;
 		$filter->user_id          = $user_id;
 		$filter->exclude_archived = true;
-		$filter->exclude_expired  = true;
-		$filter->now_gmt          = $now_gmt;
 		$filter->only_fields      = array(
 			'u.id',
 			'u.notification_id',
@@ -268,7 +264,6 @@ class NotificationUserDB extends DataBase {
 			'm.content_html',
 			'm.event_key',
 			'm.created_at AS message_created_at',
-			'm.expires_at',
 		);
 
 		if ( $before_id > 0 ) {
@@ -287,31 +282,26 @@ class NotificationUserDB extends DataBase {
 	}
 
 	/**
-	 * Count unread, non-archived, non-expired notifications for a user.
+	 * Count unread, non-archived notifications for a user.
+	 * Index-only on `user_unread_count`: no join to the messages table.
 	 *
-	 * @param int    $user_id User ID.
-	 * @param string $now_gmt Reference UTC datetime (`Y-m-d H:i:s`).
+	 * @param int $user_id User ID.
 	 *
 	 * @return int
 	 * @throws Exception
 	 */
-	public function count_unread( int $user_id, string $now_gmt = '' ): int {
+	public function count_unread( int $user_id ): int {
 		if ( $user_id <= 0 ) {
 			return 0;
 		}
 
-		$now_gmt = '' !== trim( $now_gmt ) ? trim( $now_gmt ) : gmdate( 'Y-m-d H:i:s' );
-
 		$query = $this->wpdb->prepare(
-			"SELECT COUNT(u.id)
-			FROM {$this->tb_lp_notification_users} AS u
-			INNER JOIN {$this->tb_lp_notification_messages} AS m ON m.notification_id = u.notification_id
-			WHERE u.user_id = %d
-				AND u.archived_at IS NULL
-				AND u.read_at IS NULL
-				AND (m.expires_at IS NULL OR m.expires_at > %s)",
-			$user_id,
-			$now_gmt
+			"SELECT COUNT(*)
+			FROM {$this->tb_lp_notification_users}
+			WHERE user_id = %d
+				AND archived_at IS NULL
+				AND read_at IS NULL",
+			$user_id
 		);
 
 		$count = $this->wpdb->get_var( $query );
@@ -470,37 +460,9 @@ class NotificationUserDB extends DataBase {
 	}
 
 	/**
-	 * Delete recipient rows belonging to given notification IDs in bounded chunks.
-	 *
-	 * @param int[] $notification_ids Notification IDs.
-	 *
-	 * @return int Total deleted rows.
-	 * @throws Exception
-	 */
-	public function delete_by_notification_ids( array $notification_ids ): int {
-		$ids = $this->sanitize_ids( $notification_ids );
-		if ( empty( $ids ) ) {
-			return 0;
-		}
-
-		$total_deleted = 0;
-		foreach ( array_chunk( $ids, self::MAX_BATCH_LIMIT ) as $chunk ) {
-			$filter             = NotificationFilter::for_users();
-			$filter->collection = $this->tb_lp_notification_users;
-			$ids_format         = LP_Helper::db_format_array( $chunk, '%d' );
-			// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Dynamic %d placeholders generated from sanitized integer IDs.
-			$filter->where[] = $this->wpdb->prepare( "AND notification_id IN ({$ids_format})", $chunk );
-			$deleted         = $this->delete_execute( $filter );
-			if ( $deleted > 0 ) {
-				$total_deleted += (int) $deleted;
-			}
-		}
-
-		return $total_deleted;
-	}
-
-	/**
 	 * Delete archived recipient rows older than $cutoff_gmt in a single bounded batch.
+	 * Uses KEY archived_at; no ORDER BY, since any matching rows may go first and
+	 * sorting would read every match just to pick $limit.
 	 *
 	 * @param string $cutoff_gmt UTC datetime (`Y-m-d H:i:s`); rows with archived_at <= cutoff are removed.
 	 * @param int    $limit      Batch limit (clamped to 1..500).
@@ -519,7 +481,6 @@ class NotificationUserDB extends DataBase {
 		$query = $this->wpdb->prepare(
 			"DELETE FROM {$this->tb_lp_notification_users}
 			WHERE archived_at IS NOT NULL AND archived_at <= %s
-			ORDER BY id ASC
 			LIMIT %d",
 			$cutoff_gmt,
 			$limit
@@ -541,7 +502,7 @@ class NotificationUserDB extends DataBase {
 	protected function add_where_conditions( NotificationFilter $filter ): void {
 		$alias = $filter->collection_alias;
 
-		if ( $filter->join_message || $filter->exclude_expired ) {
+		if ( $filter->join_message ) {
 			$filter->join[] = "INNER JOIN {$this->tb_lp_notification_messages} AS m ON m.notification_id = {$alias}.notification_id";
 		}
 
@@ -594,14 +555,6 @@ class NotificationUserDB extends DataBase {
 
 		if ( $filter->only_unread ) {
 			$filter->where[] = "AND {$alias}.read_at IS NULL";
-		}
-
-		if ( $filter->exclude_expired ) {
-			$now_gmt         = '' !== trim( $filter->now_gmt ) ? trim( $filter->now_gmt ) : gmdate( 'Y-m-d H:i:s' );
-			$filter->where[] = $this->wpdb->prepare(
-				'AND (m.expires_at IS NULL OR m.expires_at > %s)',
-				$now_gmt
-			);
 		}
 	}
 

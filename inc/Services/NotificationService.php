@@ -123,8 +123,7 @@ class NotificationService {
 	}
 
 	/**
-	 * Daily bounded cleanup: expired messages (with their recipients),
-	 * archived recipients past retention, and orphaned messages.
+	 * Daily bounded cleanup: archived recipients past retention, then orphaned messages.
 	 * Each phase does at most `max_batches * batch_limit` rows per run.
 	 *
 	 * @return void
@@ -136,22 +135,7 @@ class NotificationService {
 			$limit       = $this->cleanup_batch_limit();
 			$max_batches = $this->cleanup_max_batches();
 
-			// 1) Expired messages: remove recipients first, then the messages.
-			for ( $i = 0; $i < $max_batches; $i++ ) {
-				$expired = $message_db->get_expired_ids( '', $limit );
-				if ( empty( $expired ) ) {
-					break;
-				}
-
-				$user_db->delete_by_notification_ids( $expired );
-				$message_db->delete_by_ids( $expired );
-
-				if ( count( $expired ) < $limit ) {
-					break;
-				}
-			}
-
-			// 2) Archived recipients older than the retention period.
+			// 1) Archived recipients older than the retention period.
 			$retention_days = (int) apply_filters(
 				'learn-press/notification/cleanup/archived-retention-days',
 				self::ARCHIVED_RETENTION_DAYS
@@ -163,7 +147,7 @@ class NotificationService {
 				}
 			}
 
-			// 3) Orphaned messages (no remaining recipients).
+			// 2) Orphaned messages (no remaining recipients).
 			for ( $i = 0; $i < $max_batches; $i++ ) {
 				$orphans = $message_db->get_orphan_ids_batch( $limit );
 				if ( empty( $orphans ) ) {
@@ -478,7 +462,7 @@ class NotificationService {
 	 * @param string               $type     Notification type slug (e.g. course_enrolled).
 	 * @param array<string, mixed> $payload  Version-1 payload data.
 	 * @param array<int, mixed>    $user_ids Recipient user IDs.
-	 * @param array<string, mixed> $args     Optional: event_key, expires_at, created_at.
+	 * @param array<string, mixed> $args     Optional: event_key, created_at.
 	 *
 	 * @return int Notification ID, or 0 when no valid recipients remain.
 	 * @throws Exception When type, payload, URLs, or optional args are invalid or DB fails.
@@ -487,7 +471,6 @@ class NotificationService {
 		$normalized_type    = $this->validate_type( $type );
 		$normalized_payload = $this->normalize_payload( $payload );
 		$event_key          = $this->validate_event_key( $args['event_key'] ?? null );
-		$expires_at         = $this->validate_optional_utc_datetime( $args['expires_at'] ?? null, 'expires_at' );
 		$created_at         = $this->validate_optional_utc_datetime( $args['created_at'] ?? null, 'created_at' )
 			?? gmdate( 'Y-m-d H:i:s' );
 
@@ -506,7 +489,6 @@ class NotificationService {
 				'content_html' => $content_html,
 				'event_key'    => $event_key,
 				'created_at'   => $created_at,
-				'expires_at'   => $expires_at,
 			)
 		);
 
@@ -585,7 +567,7 @@ class NotificationService {
 	}
 
 	/**
-	 * Count unread, non-archived, non-expired notifications for a user.
+	 * Count unread, non-archived notifications for a user.
 	 *
 	 * @param int $user_id User ID.
 	 *
