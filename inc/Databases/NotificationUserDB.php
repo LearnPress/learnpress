@@ -461,8 +461,9 @@ class NotificationUserDB extends DataBase {
 
 	/**
 	 * Delete archived recipient rows older than $cutoff_gmt in a single bounded batch.
-	 * Uses KEY archived_at; no ORDER BY, since any matching rows may go first and
-	 * sorting would read every match just to pick $limit.
+	 * ORDER BY archived_at, id follows KEY archived_at (InnoDB appends the PK), so
+	 * MySQL reads only $limit rows, and the order is deterministic for
+	 * statement-based replication (LIMIT without ORDER BY is "unsafe").
 	 *
 	 * @param string $cutoff_gmt UTC datetime (`Y-m-d H:i:s`); rows with archived_at <= cutoff are removed.
 	 * @param int    $limit      Batch limit (clamped to 1..500).
@@ -481,6 +482,7 @@ class NotificationUserDB extends DataBase {
 		$query = $this->wpdb->prepare(
 			"DELETE FROM {$this->tb_lp_notification_users}
 			WHERE archived_at IS NOT NULL AND archived_at <= %s
+			ORDER BY archived_at, id
 			LIMIT %d",
 			$cutoff_gmt,
 			$limit

@@ -198,7 +198,7 @@ class NotificationUserDBTest extends BrainMonkeyTestCase {
 		$this->assertStringContainsString( 'DELETE FROM wp_learnpress_notification_users WHERE 1=1 AND id IN (1,2)', $this->last_query() );
 
 		$this->assertSame( 2, $db->delete_old_archived_batch( '2026-11-01 00:00:00', 500 ) );
-		$this->assertStringContainsString( "DELETE FROM wp_learnpress_notification_users WHERE archived_at IS NOT NULL AND archived_at <= '2026-11-01 00:00:00' LIMIT 500", $this->last_query() );
+		$this->assertStringContainsString( "DELETE FROM wp_learnpress_notification_users WHERE archived_at IS NOT NULL AND archived_at <= '2026-11-01 00:00:00' ORDER BY archived_at, id LIMIT 500", $this->last_query() );
 
 		$this->wpdb->last_error = 'Table crashed';
 		$this->expectException( Exception::class );
