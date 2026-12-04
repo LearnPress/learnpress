@@ -232,14 +232,15 @@ class NotificationUserDB extends DataBase {
 	 * Fetch inbox rows for a user (non-archived), ordered newest-first by recipient ID
 	 * with cursor pagination (`u.id < before_id`).
 	 *
-	 * @param int $user_id   User ID.
-	 * @param int $limit     Maximum rows to fetch (clamped to 1..100).
-	 * @param int $before_id Cursor recipient ID (`0` = first page).
+	 * @param int  $user_id     User ID.
+	 * @param int  $limit       Maximum rows to fetch (clamped to 1..100).
+	 * @param int  $before_id   Cursor recipient ID (`0` = first page).
+	 * @param bool $only_unread Only unread rows (the "Unread" tab).
 	 *
 	 * @return object[]
 	 * @throws Exception
 	 */
-	public function get_inbox_rows( int $user_id, int $limit = 20, int $before_id = 0 ): array {
+	public function get_inbox_rows( int $user_id, int $limit = 20, int $before_id = 0, bool $only_unread = false ): array {
 		if ( $user_id <= 0 ) {
 			return array();
 		}
@@ -252,6 +253,7 @@ class NotificationUserDB extends DataBase {
 		$filter->join_message     = true;
 		$filter->user_id          = $user_id;
 		$filter->exclude_archived = true;
+		$filter->only_unread      = $only_unread;
 		$filter->only_fields      = array(
 			'u.id',
 			'u.notification_id',
@@ -261,7 +263,6 @@ class NotificationUserDB extends DataBase {
 			'u.created_at',
 			'm.type',
 			'm.payload',
-			'm.content_html',
 			'm.event_key',
 			'm.created_at AS message_created_at',
 		);
@@ -279,6 +280,40 @@ class NotificationUserDB extends DataBase {
 		$rows = $this->get_user_notifications( $filter );
 
 		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
+	 * Count non-archived notifications of a user: all and unread, in one index-only
+	 * query on `user_unread_count` (user_id, archived_at, read_at).
+	 *
+	 * @param int $user_id User ID.
+	 *
+	 * @return array{total:int, unread:int}
+	 * @throws Exception
+	 */
+	public function count_inbox( int $user_id ): array {
+		if ( $user_id <= 0 ) {
+			return array(
+				'total'  => 0,
+				'unread' => 0,
+			);
+		}
+
+		$query = $this->wpdb->prepare(
+			"SELECT COUNT(*) AS total, COALESCE(SUM(read_at IS NULL), 0) AS unread
+			FROM {$this->tb_lp_notification_users}
+			WHERE user_id = %d
+				AND archived_at IS NULL",
+			$user_id
+		);
+
+		$row = $this->wpdb->get_row( $query );
+		$this->check_execute_has_error();
+
+		return array(
+			'total'  => max( 0, (int) ( $row->total ?? 0 ) ),
+			'unread' => max( 0, (int) ( $row->unread ?? 0 ) ),
+		);
 	}
 
 	/**
@@ -334,6 +369,33 @@ class NotificationUserDB extends DataBase {
 		$filter->where[]    = $this->wpdb->prepare( 'AND notification_id = %d', $notification_id );
 		$filter->where[]    = 'AND archived_at IS NULL';
 		$filter->where[]    = 'AND read_at IS NULL';
+
+		$updated = $this->update_execute( $filter );
+
+		return $updated > 0 ? (int) $updated : 0;
+	}
+
+	/**
+	 * Mark one read, non-archived notification as unread again for $user_id.
+	 *
+	 * @param int $user_id         User ID.
+	 * @param int $notification_id Notification ID.
+	 *
+	 * @return int Number of updated rows.
+	 * @throws Exception
+	 */
+	public function mark_unread( int $user_id, int $notification_id ): int {
+		if ( $user_id <= 0 || $notification_id <= 0 ) {
+			return 0;
+		}
+
+		$filter             = NotificationFilter::for_users();
+		$filter->collection = $this->tb_lp_notification_users;
+		$filter->set[]      = 'read_at = NULL';
+		$filter->where[]    = $this->wpdb->prepare( 'AND user_id = %d', $user_id );
+		$filter->where[]    = $this->wpdb->prepare( 'AND notification_id = %d', $notification_id );
+		$filter->where[]    = 'AND archived_at IS NULL';
+		$filter->where[]    = 'AND read_at IS NOT NULL';
 
 		$updated = $this->update_execute( $filter );
 

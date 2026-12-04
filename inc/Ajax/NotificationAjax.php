@@ -36,6 +36,7 @@ class NotificationAjax extends AbstractAjax {
 	protected static $actions = array(
 		'notification_count',
 		'notification_mark_read',
+		'notification_mark_unread',
 		'notification_mark_all_read',
 		'notification_archive',
 	);
@@ -49,9 +50,12 @@ class NotificationAjax extends AbstractAjax {
 		try {
 			$this->check_logged_in();
 
-			$count            = NotificationService::instance()->count_unread( get_current_user_id() );
+			$counts           = NotificationService::instance()->count_inbox( get_current_user_id() );
 			$response->status = 'success';
-			$response->data   = array( 'count' => $count );
+			$response->data   = array(
+				'count' => $counts['unread'],
+				'total' => $counts['total'],
+			);
 		} catch ( Throwable $e ) {
 			$response->message = $e->getMessage();
 		}
@@ -65,21 +69,48 @@ class NotificationAjax extends AbstractAjax {
 	 * data: { notification_id }
 	 */
 	public function notification_mark_read() {
+		$this->send_read_state( true );
+	}
+
+	/**
+	 * Mark one notification as unread.
+	 *
+	 * data: { notification_id }
+	 */
+	public function notification_mark_unread() {
+		$this->send_read_state( false );
+	}
+
+	/**
+	 * Set the read state of one notification and send the new unread count.
+	 *
+	 * @param bool $read True: mark read, false: mark unread.
+	 */
+	protected function send_read_state( bool $read ) {
 		$response = new LP_REST_Response();
 
 		try {
 			$params          = $this->get_params();
 			$notification_id = $this->notification_id_from( $params );
+			$service         = NotificationService::instance();
+			$done            = $read
+				? $service->mark_read( get_current_user_id(), $notification_id )
+				: $service->mark_unread( get_current_user_id(), $notification_id );
 
-			if ( ! NotificationService::instance()->mark_read( get_current_user_id(), $notification_id ) ) {
-				throw new Exception( __( 'Could not mark the notification as read.', 'learnpress' ) );
+			if ( ! $done ) {
+				throw new Exception(
+					$read
+						? __( 'Could not mark the notification as read.', 'learnpress' )
+						: __( 'Could not mark the notification as unread.', 'learnpress' )
+				);
 			}
 
-			$count            = NotificationService::instance()->count_unread( get_current_user_id() );
+			$counts           = NotificationService::instance()->count_inbox( get_current_user_id() );
 			$response->status = 'success';
 			$response->data   = array(
 				'notification_id' => $notification_id,
-				'count'           => $count,
+				'count'           => $counts['unread'],
+				'total'           => $counts['total'],
 			);
 		} catch ( Throwable $e ) {
 			$response->message = $e->getMessage();
@@ -126,11 +157,12 @@ class NotificationAjax extends AbstractAjax {
 				throw new Exception( __( 'Could not archive the notification.', 'learnpress' ) );
 			}
 
-			$count            = NotificationService::instance()->count_unread( get_current_user_id() );
+			$counts           = NotificationService::instance()->count_inbox( get_current_user_id() );
 			$response->status = 'success';
 			$response->data   = array(
 				'notification_id' => $notification_id,
-				'count'           => $count,
+				'count'           => $counts['unread'],
+				'total'           => $counts['total'],
 			);
 		} catch ( Throwable $e ) {
 			$response->message = $e->getMessage();

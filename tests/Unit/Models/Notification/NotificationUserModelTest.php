@@ -60,7 +60,6 @@ class NotificationUserModelTest extends BrainMonkeyTestCase {
 				'created_at'         => '2026-12-02 10:05:00',
 				'type'               => 'course_enrolled',
 				'payload'            => '{"version":1,"title":"Course"}',
-				'content_html'       => '<div>Course</div>',
 				'event_key'          => 'course_enrolled:88',
 				'message_created_at' => '2026-12-02 10:00:00',
 			)

@@ -123,7 +123,9 @@ class SingleCourseModernLayout {
 			$this->singleCourseTemplate->html_instructor( $course )
 		);
 
-		$html_notify = NotificationTemplate::instance()->html_icon_notification();
+		$html_notify = NotificationTemplate::instance()->html_icon_notification(
+			[ 'position' => 'bottom-right' ]
+		);
 
 		$header_sections = apply_filters(
 			'learn-press/single-course/modern/header/sections',

@@ -98,7 +98,6 @@ class NotificationMessageDBTest extends BrainMonkeyTestCase {
 			array(
 				'type'         => 'user_logged_in',
 				'payload'      => '{"version":1,"title":"Hello"}',
-				'content_html' => '<div class="lp-notification-body">Hello</div>',
 				'event_key'    => null,
 				'created_at'   => '2026-12-02 10:00:00',
 			)
@@ -106,7 +105,7 @@ class NotificationMessageDBTest extends BrainMonkeyTestCase {
 
 		$this->assertSame( 42, $id );
 		$sql = $this->last_query();
-		$this->assertStringStartsWith( 'INSERT INTO wp_learnpress_notification_messages (type, payload, content_html, created_at) VALUES (', $sql );
+		$this->assertStringStartsWith( 'INSERT INTO wp_learnpress_notification_messages (type, payload, created_at) VALUES (', $sql );
 		$this->assertStringNotContainsString( 'event_key', $sql );
 	}
 
@@ -119,7 +118,6 @@ class NotificationMessageDBTest extends BrainMonkeyTestCase {
 			array(
 				'type'         => 'order_completed',
 				'payload'      => '{"version":1,"title":"Order"}',
-				'content_html' => '<div>Order</div>',
 				'event_key'    => 'order_completed:500',
 				'created_at'   => '2026-12-02 10:00:00',
 			)
@@ -143,7 +141,6 @@ class NotificationMessageDBTest extends BrainMonkeyTestCase {
 			array(
 				'type'         => 'course_enrolled',
 				'payload'      => '{"version":1,"title":"Enrolled"}',
-				'content_html' => '<div>Enrolled</div>',
 				'event_key'    => 'course_enrolled:321',
 				'created_at'   => '2026-12-02 10:00:00',
 			)
@@ -152,7 +149,7 @@ class NotificationMessageDBTest extends BrainMonkeyTestCase {
 		$this->assertSame( 88, $id );
 		$this->assertCount( 3, $this->wpdb->queries );
 		$insert_sql = $this->normalize_sql( $this->wpdb->queries[1] );
-		$this->assertStringStartsWith( 'INSERT IGNORE INTO wp_learnpress_notification_messages (type, payload, content_html, created_at, event_key)', $insert_sql );
+		$this->assertStringStartsWith( 'INSERT IGNORE INTO wp_learnpress_notification_messages (type, payload, created_at, event_key)', $insert_sql );
 		$this->assertStringContainsString( "'course_enrolled:321'", $insert_sql );
 	}
 
@@ -177,7 +174,6 @@ class NotificationMessageDBTest extends BrainMonkeyTestCase {
 			array(
 				'type'         => 'custom',
 				'payload'      => '{"version":1,"title":"Hi"}',
-				'content_html' => '<div>Hi</div>',
 			)
 		);
 	}

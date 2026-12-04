@@ -125,7 +125,8 @@ class ProfileNotificationsTemplateTest extends BrainMonkeyTestCase {
 		$html = ProfileNotificationsTemplate::tab_content();
 
 		$this->assertStringContainsString( 'lp-profile-notifications', $html );
-		$this->assertStringContainsString( 'lp-notifications__mark-all', $html );
+		$this->assertStringContainsString( 'lp-notifications__mark-all lp-button lp-tooltip', $html );
+		$this->assertStringContainsString( 'lp-notifications__refresh lp-button lp-tooltip', $html );
 		// Immediate load via the shared loader (not lazy first-open like the dropdown).
 		$this->assertStringContainsString( 'lp-load-ajax-element', $html );
 		$this->assertStringContainsString( 'lp-target', $html );

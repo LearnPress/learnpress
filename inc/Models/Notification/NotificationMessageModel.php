@@ -37,12 +37,6 @@ class NotificationMessageModel {
 	 */
 	public array $payload = array();
 
-	/**
-	 * Pre-rendered sanitized HTML snapshot for web consumers.
-	 *
-	 * @var string
-	 */
-	public string $content_html = '';
 
 	/**
 	 * Optional unique dedupe key.
@@ -94,7 +88,6 @@ class NotificationMessageModel {
 					$this->{$key} = self::normalize_nullable_string( $value );
 					break;
 				case 'type':
-				case 'content_html':
 				case 'created_at':
 					$this->{$key} = is_scalar( $value ) ? (string) $value : '';
 					break;
@@ -207,7 +200,6 @@ class NotificationMessageModel {
 			array(
 				'type'         => $this->type,
 				'payload'      => $payload_json,
-				'content_html' => $this->content_html,
 				'event_key'    => $this->event_key,
 				'created_at'   => $this->created_at,
 			)
@@ -232,7 +224,6 @@ class NotificationMessageModel {
 			'notification_id' => $this->notification_id,
 			'type'            => $this->type,
 			'payload'         => $this->payload,
-			'content_html'    => $this->content_html,
 			'event_key'       => $this->event_key,
 			'created_at'      => $this->created_at,
 		);

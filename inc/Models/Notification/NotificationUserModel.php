@@ -116,13 +116,12 @@ class NotificationUserModel {
 		}
 
 		// Populate embedded NotificationMessageModel when joined message columns exist.
-		if ( null === $this->message && ( array_key_exists( 'type', $raw ) || array_key_exists( 'payload', $raw ) || array_key_exists( 'content_html', $raw ) ) ) {
+		if ( null === $this->message && ( array_key_exists( 'type', $raw ) || array_key_exists( 'payload', $raw ) ) ) {
 			$this->message = new NotificationMessageModel(
 				array(
 					'notification_id' => $this->notification_id,
 					'type'            => $raw['type'] ?? '',
 					'payload'         => $raw['payload'] ?? array(),
-					'content_html'    => $raw['content_html'] ?? '',
 					'event_key'       => $raw['event_key'] ?? null,
 					'created_at'      => $raw['message_created_at'] ?? ( $raw['created_at'] ?? '' ),
 				)
@@ -304,9 +303,8 @@ class NotificationUserModel {
 		);
 
 		if ( null !== $this->message ) {
-			$result['type']         = $this->message->type;
-			$result['payload']      = $this->message->payload;
-			$result['content_html'] = $this->message->content_html;
+			$result['type']    = $this->message->type;
+			$result['payload'] = $this->message->payload;
 		}
 
 		return $result;

@@ -18,6 +18,7 @@ defined( 'ABSPATH' )          || define( 'ABSPATH', '/fake/wp/' );
 defined( 'WPINC' )            || define( 'WPINC', 'wp-includes' );
 defined( 'WP_DEBUG' )         || define( 'WP_DEBUG', false );
 defined( 'MINUTE_IN_SECONDS' ) || define( 'MINUTE_IN_SECONDS', 60 );
+defined( 'LP_PLUGIN_URL' ) || define( 'LP_PLUGIN_URL', 'https://example.com/wp-content/plugins/learnpress/' );
 defined( 'HOUR_IN_SECONDS' )  || define( 'HOUR_IN_SECONDS', 3600 );
 defined( 'DAY_IN_SECONDS' )   || define( 'DAY_IN_SECONDS', 86400 );
 

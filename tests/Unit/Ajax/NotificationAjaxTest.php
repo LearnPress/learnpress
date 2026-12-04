@@ -110,6 +110,8 @@ class NotificationAjaxTest extends BrainMonkeyTestCase {
 	public function test_allow_list_contains_exactly_the_four_actions(): void {
 		$this->assertTrue( NotificationAjax::is_action_allowed( 'notification_count' ) );
 		$this->assertTrue( NotificationAjax::is_action_allowed( 'notification_mark_read' ) );
+		$this->assertTrue( NotificationAjax::is_action_allowed( 'notification_mark_unread' ) );
+		$this->assertFalse( NotificationAjax::is_action_allowed( 'send_read_state' ) );
 		$this->assertTrue( NotificationAjax::is_action_allowed( 'notification_mark_all_read' ) );
 		$this->assertTrue( NotificationAjax::is_action_allowed( 'notification_archive' ) );
 
@@ -122,10 +124,10 @@ class NotificationAjaxTest extends BrainMonkeyTestCase {
 	public function test_guests_get_error_for_every_action(): void {
 		Functions\when( 'is_user_logged_in' )->justReturn( false );
 		Functions\when( 'get_current_user_id' )->justReturn( 0 );
-		$this->service->shouldNotReceive( 'count_unread', 'mark_read', 'mark_all_read', 'archive' );
+		$this->service->shouldNotReceive( 'count_inbox', 'mark_read', 'mark_unread', 'mark_all_read', 'archive' );
 
 		$ajax = new NotificationAjax();
-		foreach ( array( 'notification_count', 'notification_mark_read', 'notification_mark_all_read', 'notification_archive' ) as $action ) {
+		foreach ( array( 'notification_count', 'notification_mark_read', 'notification_mark_unread', 'notification_mark_all_read', 'notification_archive' ) as $action ) {
 			$this->set_data( array( 'notification_id' => 100 ) );
 			$ajax->{$action}();
 			$this->assertSame( 'error', $this->sent->status, $action );
@@ -134,7 +136,7 @@ class NotificationAjaxTest extends BrainMonkeyTestCase {
 	}
 
 	public function test_notification_count_returns_session_user_count(): void {
-		$this->service->shouldReceive( 'count_unread' )->once()->with( 7 )->andReturn( 5 );
+		$this->service->shouldReceive( 'count_inbox' )->once()->with( 7 )->andReturn( array( 'total' => 10, 'unread' => 5 ) );
 
 		// Forged user_id in the request must be ignored.
 		$this->set_data( array( 'user_id' => 999 ) );
@@ -142,11 +144,12 @@ class NotificationAjaxTest extends BrainMonkeyTestCase {
 
 		$this->assertSame( 'success', $this->sent->status );
 		$this->assertSame( 5, $this->sent->data['count'] );
+		$this->assertSame( 10, $this->sent->data['total'], 'All tab count' );
 	}
 
 	public function test_notification_mark_read_success_and_forged_id(): void {
 		$this->service->shouldReceive( 'mark_read' )->once()->with( 7, 100 )->andReturn( true );
-		$this->service->shouldReceive( 'count_unread' )->once()->with( 7 )->andReturn( 2 );
+		$this->service->shouldReceive( 'count_inbox' )->once()->with( 7 )->andReturn( array( 'total' => 10, 'unread' => 2 ) );
 
 		$this->set_data(
 			array(
@@ -170,6 +173,23 @@ class NotificationAjaxTest extends BrainMonkeyTestCase {
 
 		$this->assertSame( 'error', $this->sent->status );
 		$this->assertNotEmpty( $this->sent->message );
+	}
+
+	public function test_notification_mark_unread_success_and_failure(): void {
+		$this->service->shouldReceive( 'mark_unread' )->once()->with( 7, 100 )->andReturn( true );
+		$this->service->shouldReceive( 'count_inbox' )->once()->with( 7 )->andReturn( array( 'total' => 10, 'unread' => 3 ) );
+		$this->service->shouldNotReceive( 'mark_read' );
+
+		$this->set_data( array( 'notification_id' => 100 ) );
+		( new NotificationAjax() )->notification_mark_unread();
+		$this->assertSame( 'success', $this->sent->status );
+		$this->assertSame( 3, $this->sent->data['count'] );
+
+		$this->service->shouldReceive( 'mark_unread' )->once()->with( 7, 999 )->andReturn( false );
+		$this->set_data( array( 'notification_id' => 999 ) );
+		( new NotificationAjax() )->notification_mark_unread();
+		$this->assertSame( 'error', $this->sent->status );
+		$this->assertSame( 'Could not mark the notification as unread.', $this->sent->message );
 	}
 
 	public function test_notification_mark_read_rejects_missing_or_invalid_id(): void {
@@ -200,7 +220,7 @@ class NotificationAjaxTest extends BrainMonkeyTestCase {
 
 	public function test_notification_archive_success_and_failure(): void {
 		$this->service->shouldReceive( 'archive' )->once()->with( 7, 100 )->andReturn( true );
-		$this->service->shouldReceive( 'count_unread' )->once()->with( 7 )->andReturn( 1 );
+		$this->service->shouldReceive( 'count_inbox' )->once()->with( 7 )->andReturn( array( 'total' => 10, 'unread' => 1 ) );
 
 		$this->set_data( array( 'notification_id' => 100 ) );
 		( new NotificationAjax() )->notification_archive();
@@ -220,7 +240,7 @@ class NotificationAjaxTest extends BrainMonkeyTestCase {
 	}
 
 	public function test_service_exceptions_return_error_not_throw(): void {
-		$this->service->shouldReceive( 'count_unread' )->once()->andThrow( new \Exception( 'DB down' ) );
+		$this->service->shouldReceive( 'count_inbox' )->once()->andThrow( new \Exception( 'DB down' ) );
 
 		( new NotificationAjax() )->notification_count();
 
@@ -229,7 +249,7 @@ class NotificationAjaxTest extends BrainMonkeyTestCase {
 	}
 
 	public function test_catch_lp_ajax_dispatches_allowed_action(): void {
-		$this->service->shouldReceive( 'count_unread' )->once()->with( 7 )->andReturn( 3 );
+		$this->service->shouldReceive( 'count_inbox' )->once()->with( 7 )->andReturn( array( 'total' => 10, 'unread' => 3 ) );
 
 		$this->request( 'notification_count', array( 'notification_id' => 5 ) );
 		NotificationAjax::catch_lp_ajax();
@@ -239,7 +259,7 @@ class NotificationAjaxTest extends BrainMonkeyTestCase {
 	}
 
 	public function test_catch_lp_ajax_ignores_action_not_in_allow_list(): void {
-		$this->service->shouldNotReceive( 'count_unread' );
+		$this->service->shouldNotReceive( 'count_inbox' );
 
 		$this->request( 'get_params' );
 		NotificationAjax::catch_lp_ajax();

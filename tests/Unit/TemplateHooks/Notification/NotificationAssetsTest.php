@@ -18,7 +18,8 @@ if ( ! class_exists( 'LP_Profile', false ) ) {
 			public static $instance;
 			public $user;
 			public $user_current;
-			public static function instance() { return self::$instance; }
+			public static $instance_args = array();
+			public static function instance( $user_id = 0 ) { self::$instance_args[] = $user_id; return self::$instance; }
 			public function get_user() { return $this->user; }
 			public function get_user_current() { return $this->user_current; }
 			public function get_tab_link( $tab = false, $with_section = false ) {
@@ -97,6 +98,18 @@ class NotificationAssetsTest extends BrainMonkeyTestCase {
 
 		$this->assertContains( 'lp-notifications', $this->enqueued_styles );
 		$this->assertContains( 'lp-notifications', $this->enqueued_scripts );
+	}
+
+	public function test_view_all_links_to_the_current_users_tab_by_key(): void {
+		Functions\when( 'is_user_logged_in' )->justReturn( true );
+		Functions\when( 'get_current_user_id' )->justReturn( 7 );
+		Functions\when( 'esc_url' )->returnArg( 1 );
+		\LP_Profile::$instance_args = array();
+
+		$html = $this->template()->html_icon_notification();
+
+		$this->assertStringContainsString( 'href="https://example.com/profile/u/notifications/"', $html );
+		$this->assertSame( array( 7 ), \LP_Profile::$instance_args, 'profile of the logged-in user, not the viewed one' );
 	}
 
 	public function test_guest_bell_enqueues_nothing(): void {

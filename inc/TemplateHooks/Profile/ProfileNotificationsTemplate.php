@@ -72,10 +72,7 @@ class ProfileNotificationsTemplate {
 					'<div class="lp-notifications lp-profile-notifications" data-notification-instance="%s">',
 					esc_attr( $instance_id )
 				),
-				'header'   => sprintf(
-					'<div class="lp-notifications__header"><button type="button" class="lp-notifications__mark-all">%s</button></div>',
-					esc_html__( 'Mark all as read', 'learnpress' )
-				),
+				'header'   => '<div class="lp-notifications__header">' . NotificationTemplate::html_tabs() . NotificationTemplate::html_header_actions() . '</div>',
 				'list'     => '<div class="lp-notifications__list lp-profile-notifications__list">'
 					. TemplateAJAX::load_content_via_ajax(
 						array(

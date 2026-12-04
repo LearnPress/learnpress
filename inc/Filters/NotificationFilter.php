@@ -14,7 +14,6 @@ class NotificationFilter extends FilterBase {
 	const COL_NOTIFICATION_ID = 'notification_id';
 	const COL_TYPE            = 'type';
 	const COL_PAYLOAD         = 'payload';
-	const COL_CONTENT_HTML    = 'content_html';
 	const COL_EVENT_KEY       = 'event_key';
 	const COL_CREATED_AT      = 'created_at';
 
@@ -27,7 +26,6 @@ class NotificationFilter extends FilterBase {
 		self::COL_NOTIFICATION_ID,
 		self::COL_TYPE,
 		self::COL_PAYLOAD,
-		self::COL_CONTENT_HTML,
 		self::COL_EVENT_KEY,
 		self::COL_CREATED_AT,
 	);

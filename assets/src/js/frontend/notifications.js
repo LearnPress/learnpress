@@ -4,11 +4,13 @@
  * One count poller drives every bell badge on the page. Dropdown lists load
  * lazily on first open; the private Profile list is loaded by loadAJAX itself
  * (.lp-load-ajax-element). Pagination uses the recipient `before_id` cursor via
- * IntersectionObserver; mutations land in Step 10.
+ * IntersectionObserver. Item/header actions show lp-button `loading` until the server answers.
  *
  * Uses window.lpAJAXG.fetchAJAX (provided by the 'lp-load-ajax' dependency) so the
  * X-LP-Nonce-Invalid refresh/retry flow applies to cached pages automatically.
  */
+
+import { lpClassName, lpSetLoadingEl } from '../utils.js';
 
 const CLASS_INSTANCE = 'lp-notifications';
 const SELECTOR_INSTANCE = '[data-notification-instance]';
@@ -23,14 +25,20 @@ const CLASS_EMPTY = 'lp-notifications__empty';
 const CLASS_ERROR = 'lp-notifications__error';
 const CLASS_SENTINEL = 'lp-notifications__sentinel';
 const CLASS_MARK_ALL = 'lp-notifications__mark-all';
+const CLASS_REFRESH = 'lp-notifications__refresh';
+const CLASS_TAB = 'lp-notifications__tab';
+const CLASS_TAB_COUNT = 'lp-notifications__tab-count';
 
 const BADGE_CAP = 99;
 const LIST_LIMIT = 20;
 const POLL_INTERVAL = 60000;
 const POLL_MAX_BACKOFF = POLL_INTERVAL * 5;
+const REFRESH_MIN_GAP = 2000; // focus + visibilitychange fire together on tab return
+const LINK_READ_TIMEOUT = 1500; // max wait for mark-read before following an item link
 const ACTION_COUNT = 'notification_count';
 const ACTION_LIST = 'load_content_via_ajax';
 const ACTION_MARK_READ = 'notification_mark_read';
+const ACTION_MARK_UNREAD = 'notification_mark_unread';
 const ACTION_MARK_ALL = 'notification_mark_all_read';
 const ACTION_ARCHIVE = 'notification_archive';
 const LIST_CALLBACK = 'LearnPress\\TemplateHooks\\Notification\\NotificationTemplate:html_list_notifications';
@@ -44,9 +52,11 @@ const LIST_CALLBACK = 'LearnPress\\TemplateHooks\\Notification\\NotificationTemp
  */
 const instances = new Map();
 let unreadCount = null;
+let totalCount = null; // non-archived notifications, for the "All" tab
 let pollTimer = null;
 let pollDelay = POLL_INTERVAL;
 let pollSeq = 0;
+let lastRefreshAt = 0;
 // Bumped by every mutation: a poll sent before it carries a pre-mutation count.
 let mutationSeq = 0;
 let sentinelObserver = null;
@@ -74,7 +84,12 @@ const syncBadges = () => {
 
 	const buttons = document.querySelectorAll( `.${ CLASS_MARK_ALL }` );
 	buttons.forEach( ( btn ) => {
-		btn.disabled = unreadCount <= 0;
+		btn.setAttribute( 'aria-disabled', unreadCount <= 0 ? 'true' : 'false' );
+	} );
+
+	document.querySelectorAll( `.${ CLASS_TAB_COUNT }` ).forEach( ( el ) => {
+		const count = 'unread' === el.dataset.count ? unreadCount : totalCount;
+		el.textContent = null === count ? '' : `(${ count })`;
 	} );
 };
 
@@ -200,6 +215,9 @@ const fetchListPage = ( el ) => {
 	show( state.loadingEl );
 
 	const args = { limit: LIST_LIMIT };
+	if ( 'unread' === state.filter ) {
+		args.filter = 'unread';
+	}
 	const beforeId = lastRecipientId( state.listEl );
 	if ( beforeId ) {
 		args.before_id = beforeId;
@@ -251,6 +269,7 @@ const fetchListPage = ( el ) => {
 				}
 			},
 			completed: () => {
+				el.querySelectorAll( `.${ CLASS_REFRESH }` ).forEach( ( btn ) => lpSetLoadingEl( btn, 0 ) );
 				const current = instances.get( el );
 				if ( current ) {
 					setState( el, { loading: false } );
@@ -296,6 +315,41 @@ const ensureList = ( el ) => {
 	}
 };
 
+/**
+ * Tab click: switch the list filter and reload it from page 1.
+ * @param el
+ * @param filter 'all' | 'unread'
+ */
+const setFilter = ( el, filter ) => {
+	const state = instances.get( el );
+	if ( ! state || state.filter === filter ) {
+		return;
+	}
+
+	el.querySelectorAll( `.${ CLASS_TAB }` ).forEach( ( tab ) => {
+		const active = tab.dataset.filter === filter;
+		tab.classList.toggle( 'is-active', active );
+		tab.setAttribute( 'aria-selected', active ? 'true' : 'false' );
+	} );
+	setState( el, { filter, stale: true } );
+	ensureList( el );
+};
+
+/**
+ * Refresh button: refetch the list from page 1 and resync the badge.
+ * @param el
+ */
+const refreshList = ( el ) => {
+	const state = instances.get( el );
+	if ( ! state || state.loading ) {
+		return;
+	}
+	setState( el, { stale: true } );
+	el.querySelectorAll( `.${ CLASS_REFRESH }` ).forEach( ( btn ) => lpSetLoadingEl( btn, 1 ) );
+	ensureList( el );
+	refreshCount( false );
+};
+
 const isOpen = ( el ) => {
 	const dropdown = el.querySelector( `.${ CLASS_DROPDOWN }` );
 	return dropdown && ! dropdown.hidden;
@@ -324,6 +378,7 @@ const registerInstance = ( el ) => {
 	const isProfile = el.classList.contains( 'lp-profile-notifications' );
 	instances.set( el, {
 		isProfile,
+		filter: 'all', // 'all' | 'unread' (tabs)
 		loaded: false,
 		stale: false,
 		loading: false,
@@ -389,6 +444,17 @@ const setUnread = ( count ) => {
 };
 
 /**
+ * Apply server counts: `count` = unread, `total` (when sent) = all non-archived.
+ * @param data response data
+ */
+const setCounts = ( data ) => {
+	if ( undefined !== data?.total ) {
+		totalCount = Math.max( 0, parseInt( data.total, 10 ) || 0 );
+	}
+	setUnread( parseInt( data?.count, 10 ) || 0 );
+};
+
+/**
  * Every rendered copy of a notification (dropdown + profile + second bell).
  * @param notificationId
  */
@@ -401,9 +467,9 @@ const itemsFor = ( notificationId ) => [
 const isUnread = ( item ) =>
 	item.classList.contains( `${ CLASS_ITEM }--unread` );
 
-const applyRead = ( item ) => {
-	item.classList.remove( `${ CLASS_ITEM }--unread` );
-	item.querySelector( `.${ CLASS_ITEM }__mark-read` )?.remove();
+// Both read/unread buttons stay in the DOM; CSS shows the one matching --unread.
+const applyRead = ( item, read = true ) => {
+	item.classList.toggle( `${ CLASS_ITEM }--unread`, ! read );
 };
 
 const updateEmptyState = ( el ) => {
@@ -418,145 +484,161 @@ const updateEmptyState = ( el ) => {
 };
 
 /**
- * Optimistic mark-read of one notification across all rendered copies.
- * Snapshots outerHTML + count so a failure restores the exact DOM.
- * @param item
+ * Show a failed action's server message in the instance error box.
+ * @param node
+ * @param message
  */
-const markRead = ( item ) => {
+const showActionError = ( node, message ) => {
+	const el = node?.closest( SELECTOR_INSTANCE );
+	if ( el && message ) {
+		showError( el, message );
+	}
+};
+
+/**
+ * Run one item action: the clicked lp-button shows `loading` until the server
+ * answers; the DOM changes only on success (onSuccess), so nothing to restore on failure.
+ * @param item
+ * @param btn       clicked button (null for an item-link click)
+ * @param action    AJAX action
+ * @param onSuccess ( notificationId ) => void
+ * @param onDone    called when the request finishes (success or failure)
+ */
+const runItemAction = ( item, btn, action, onSuccess, onDone = null ) => {
 	const notificationId = parseInt( item.dataset.notificationId, 10 );
 	if ( ! notificationId || item.dataset.pending ) {
 		return;
 	}
-	if ( ! isUnread( item ) ) {
-		return;
-	}
 
-	const copies = itemsFor( notificationId );
-	const snapshot = copies.map( ( el ) => ( { el, html: el.outerHTML } ) );
-	const prevCount = unreadCount;
 	mutationSeq++;
-
-	copies.forEach( ( el ) => {
+	itemsFor( notificationId ).forEach( ( el ) => {
 		el.dataset.pending = '1';
-		applyRead( el );
 	} );
-	setUnread( ( unreadCount ?? 1 ) - 1 );
+	lpSetLoadingEl( btn, 1 );
 
 	fetchAJAX(
-		{ action: ACTION_MARK_READ, notification_id: notificationId },
+		{ action, notification_id: notificationId },
 		{
 			success: ( response ) => {
 				if ( 'success' === response.status && response.data ) {
-					setUnread( parseInt( response.data.count, 10 ) || 0 );
+					onSuccess( notificationId );
+					setCounts( response.data );
 				} else {
-					rollback( snapshot, prevCount, response.message );
+					showActionError( item, response.message );
 				}
 			},
-			error: () => rollback( snapshot, prevCount ),
 			completed: () => {
 				itemsFor( notificationId ).forEach( ( el ) => {
 					delete el.dataset.pending;
 				} );
+				lpSetLoadingEl( btn, 0 );
+				onDone?.();
 			},
 		}
 	);
 };
 
 /**
- * Optimistic archive: items removed everywhere, restored on failure.
+ * Mark one notification read / unread across all rendered copies.
  * @param item
+ * @param read   true: mark read, false: mark unread
+ * @param btn    clicked button, shows loading
+ * @param onDone called when the request finishes (success or failure)
  */
-const archive = ( item ) => {
-	const notificationId = parseInt( item.dataset.notificationId, 10 );
-	if ( ! notificationId || item.dataset.pending ) {
+const setReadState = ( item, read, btn = null, onDone = null ) => {
+	if ( isUnread( item ) !== read ) {
 		return;
 	}
 
-	const copies = itemsFor( notificationId );
-	const snapshot = copies.map( ( el ) => ( { el, html: el.outerHTML } ) );
-	const prevCount = unreadCount;
-	mutationSeq++;
-	const wasUnread = isUnread( item );
-
-	copies.forEach( ( el ) => {
-		el.dataset.pending = '1';
-		el.style.display = 'none'; // keep in DOM for easy rollback
-	} );
-	if ( wasUnread ) {
-		setUnread( ( unreadCount ?? 1 ) - 1 );
-	}
-
-	fetchAJAX(
-		{ action: ACTION_ARCHIVE, notification_id: notificationId },
-		{
-			success: ( response ) => {
-				if ( 'success' === response.status && response.data ) {
-					itemsFor( notificationId ).forEach( ( el ) => el.remove() );
-					instances.forEach( ( state, el ) => updateEmptyState( el ) );
-					setUnread( parseInt( response.data.count, 10 ) || 0 );
-				} else {
-					rollback( snapshot, prevCount, response.message );
-				}
-			},
-			error: () => rollback( snapshot, prevCount ),
-		}
+	runItemAction(
+		item,
+		btn,
+		read ? ACTION_MARK_READ : ACTION_MARK_UNREAD,
+		( id ) => itemsFor( id ).forEach( ( el ) => applyRead( el, read ) ),
+		onDone
 	);
 };
 
-/** Optimistic mark-all-read; restores every unread item on failure. */
-const markAllRead = () => {
-	if ( ! unreadCount ) {
+/**
+ * Clicking an unread item link marks it read. Same-tab: wait for the request
+ * (fetchAJAX has no keepalive, navigation would abort it), at most LINK_READ_TIMEOUT.
+ * New tab (modifier / middle click / target=_blank): fire and let the browser go.
+ * @param e
+ * @param link
+ */
+const onItemLinkClick = ( e, link ) => {
+	const item = link.closest( `.${ CLASS_ITEM }` );
+	if ( ! item || ! isUnread( item ) || item.dataset.pending ) {
 		return;
 	}
 
-	const unread = [ ...document.querySelectorAll( `.${ CLASS_ITEM }--unread` ) ];
-	const snapshot = unread.map( ( el ) => ( { el, html: el.outerHTML } ) );
-	const prevCount = unreadCount;
-	mutationSeq++;
+	const newTab =
+		e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || 0 !== e.button || '_blank' === link.target;
+	if ( newTab ) {
+		setReadState( item, true, item.querySelector( `.${ CLASS_ITEM }__mark-read` ) );
+		return;
+	}
 
-	unread.forEach( applyRead );
-	setUnread( 0 );
+	e.preventDefault();
+	let followed = false;
+	const follow = () => {
+		if ( ! followed ) {
+			followed = true;
+			lpNotifications.navigate( link.href );
+		}
+	};
+	setTimeout( follow, LINK_READ_TIMEOUT );
+	setReadState( item, true, item.querySelector( `.${ CLASS_ITEM }__mark-read` ), follow );
+};
+
+/**
+ * Archive one notification: removed everywhere once the server confirms.
+ * @param item
+ * @param btn  clicked button, shows loading
+ */
+const archive = ( item, btn = null ) => {
+	runItemAction( item, btn, ACTION_ARCHIVE, ( id ) => {
+		itemsFor( id ).forEach( ( el ) => el.remove() );
+		instances.forEach( ( state, el ) => updateEmptyState( el ) );
+	} );
+};
+
+/**
+ * Mark every notification read once the server confirms; the button shows loading.
+ * @param btn clicked mark-all button
+ */
+const markAllRead = ( btn = null ) => {
+	if ( ! unreadCount || btn?.classList.contains( lpClassName.loading ) ) {
+		return;
+	}
+
+	mutationSeq++;
+	lpSetLoadingEl( btn, 1 );
 
 	fetchAJAX(
 		{ action: ACTION_MARK_ALL, args: {} },
 		{
 			success: ( response ) => {
 				if ( 'success' === response.status ) {
-					setUnread( parseInt( response.data?.count, 10 ) || 0 );
+					document
+						.querySelectorAll( `.${ CLASS_ITEM }--unread` )
+						.forEach( ( el ) => applyRead( el ) );
+					setCounts( response.data );
 				} else {
-					rollback( snapshot, prevCount, response.message );
+					showActionError( btn, response.message );
 				}
 			},
-			error: () => rollback( snapshot, prevCount ),
+			completed: () => lpSetLoadingEl( btn, 0 ),
 		}
 	);
 };
 
 /**
- * Restore snapshot DOM and count after a failed mutation.
- * @param snapshot
- * @param prevCount
- * @param message
+ * Fetch the unread count; a higher count invalidates loaded lists.
+ * @param invalidate false when the caller just refetched the lists itself
  */
-const rollback = ( snapshot, prevCount, message = '' ) => {
-	// Resolve before restoring: outerHTML detaches the snapshot element.
-	const errorEl = snapshot[ 0 ]?.el
-		?.closest( SELECTOR_INSTANCE )
-		?.querySelector( `.${ CLASS_ERROR }` );
-
-	snapshot.forEach( ( { el, html } ) => {
-		if ( el.isConnected ) {
-			el.outerHTML = html;
-		}
-	} );
-	setUnread( prevCount ?? 0 );
-	if ( errorEl && message ) {
-		errorEl.textContent = message;
-		errorEl.hidden = false;
-	}
-};
-
-const refreshCount = () => {
+const refreshCount = ( invalidate = true ) => {
+	lastRefreshAt = Date.now();
 	const requestId = ++pollSeq;
 	const mutationAtStart = mutationSeq;
 
@@ -583,10 +665,13 @@ const refreshCount = () => {
 
 				const previous = unreadCount;
 				unreadCount = Math.max( 0, parseInt( data.count, 10 ) || 0 );
+				if ( undefined !== data.total ) {
+					totalCount = Math.max( 0, parseInt( data.total, 10 ) || 0 );
+				}
 				syncBadges();
 
 				// New notifications arrived: invalidate every loaded list.
-				if ( null !== previous && unreadCount > previous ) {
+				if ( invalidate && null !== previous && unreadCount > previous ) {
 					instances.forEach( ( state, el ) => {
 						if ( state.loaded ) {
 							setState( el, { stale: true, hasMore: true } );
@@ -603,6 +688,14 @@ const refreshCount = () => {
 			error: () => schedulePoll( true ),
 		}
 	);
+};
+
+/** Refresh on tab/window return, skipping a duplicate request fired within REFRESH_MIN_GAP. */
+const refreshOnReturn = () => {
+	if ( Date.now() - lastRefreshAt < REFRESH_MIN_GAP ) {
+		return;
+	}
+	refreshCount();
 };
 
 const schedulePoll = ( failed ) => {
@@ -673,6 +766,17 @@ const initDomObserver = () => {
 };
 
 const onDocumentClick = ( e ) => {
+	const itemLink = e.target.closest( `a.${ CLASS_ITEM }__main` );
+	if ( itemLink ) {
+		onItemLinkClick( e, itemLink );
+		return;
+	}
+
+	// Controls are <a href="#"> (so themes do not restyle them as buttons): never follow them.
+	if ( e.target.closest( `${ SELECTOR_INSTANCE } a[href="#"]` ) ) {
+		e.preventDefault();
+	}
+
 	const bell = e.target.closest( `.${ CLASS_BELL }` );
 	if ( bell ) {
 		const el = bell.closest( `.${ CLASS_INSTANCE }` );
@@ -682,11 +786,11 @@ const onDocumentClick = ( e ) => {
 		return;
 	}
 
-	const markReadBtn = e.target.closest( `.${ CLASS_ITEM }__mark-read` );
-	if ( markReadBtn ) {
-		const item = markReadBtn.closest( `.${ CLASS_ITEM }` );
+	const readBtn = e.target.closest( `.${ CLASS_ITEM }__mark-read, .${ CLASS_ITEM }__mark-unread` );
+	if ( readBtn ) {
+		const item = readBtn.closest( `.${ CLASS_ITEM }` );
 		if ( item ) {
-			markRead( item );
+			setReadState( item, readBtn.classList.contains( `${ CLASS_ITEM }__mark-read` ), readBtn );
 		}
 		return;
 	}
@@ -695,13 +799,32 @@ const onDocumentClick = ( e ) => {
 	if ( archiveBtn ) {
 		const item = archiveBtn.closest( `.${ CLASS_ITEM }` );
 		if ( item ) {
-			archive( item );
+			archive( item, archiveBtn );
 		}
 		return;
 	}
 
-	if ( e.target.closest( `.${ CLASS_MARK_ALL }` ) ) {
-		markAllRead();
+	const markAllBtn = e.target.closest( `.${ CLASS_MARK_ALL }` );
+	if ( markAllBtn ) {
+		markAllRead( markAllBtn );
+		return;
+	}
+
+	const tab = e.target.closest( `.${ CLASS_TAB }` );
+	if ( tab ) {
+		const el = tab.closest( SELECTOR_INSTANCE );
+		if ( el ) {
+			setFilter( el, tab.dataset.filter );
+		}
+		return;
+	}
+
+	const refreshBtn = e.target.closest( `.${ CLASS_REFRESH }` );
+	if ( refreshBtn ) {
+		const el = refreshBtn.closest( SELECTOR_INSTANCE );
+		if ( el ) {
+			refreshList( el );
+		}
 		return;
 	}
 
@@ -716,10 +839,19 @@ const onDocumentClick = ( e ) => {
 };
 
 /**
- * Escape closes the open dropdown and returns focus to its bell.
+ * Escape closes the open dropdown and returns focus to its bell. Space activates
+ * <a role="button|tab"> controls like a button (Enter already clicks a link).
  * @param e
  */
 const onDocumentKeydown = ( e ) => {
+	if ( ' ' === e.key ) {
+		const control = e.target.closest?.( `${ SELECTOR_INSTANCE } a[role="button"], ${ SELECTOR_INSTANCE } a[role="tab"]` );
+		if ( control ) {
+			e.preventDefault();
+			control.click();
+		}
+		return;
+	}
 	if ( 'Escape' !== e.key ) {
 		return;
 	}
@@ -746,13 +878,20 @@ export const initNotifications = () => {
 	initDomObserver();
 
 	document.addEventListener( 'click', onDocumentClick );
+	// Middle click opens a new tab without a click event.
+	document.addEventListener( 'auxclick', ( e ) => {
+		const itemLink = 1 === e.button && e.target.closest( `a.${ CLASS_ITEM }__main` );
+		if ( itemLink ) {
+			onItemLinkClick( e, itemLink );
+		}
+	} );
 	document.addEventListener( 'keydown', onDocumentKeydown );
 	document.addEventListener( 'visibilitychange', () => {
 		if ( 'visible' === document.visibilityState ) {
-			refreshCount();
+			refreshOnReturn();
 		}
 	} );
-	window.addEventListener( 'focus', refreshCount );
+	window.addEventListener( 'focus', refreshOnReturn );
 	window.wp?.hooks?.addAction(
 		'lp-ajax-completed',
 		'learnpress/notifications',
@@ -768,9 +907,11 @@ export const lpNotifications = {
 	instances,
 	refreshCount,
 	ensureList,
-	markRead,
+	markRead: ( item, btn ) => setReadState( item, true, btn ),
+	markUnread: ( item, btn ) => setReadState( item, false, btn ),
 	markAllRead,
 	archive,
+	navigate: ( url ) => window.location.assign( url ), // overridable in tests
 };
 
 if ( 'loading' === document.readyState ) {

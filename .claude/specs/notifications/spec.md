@@ -6,7 +6,7 @@
 **Created:** 2026-12-02
 
 ## Goal
-A logged-in user sees an unread badge on a bell icon, opens a dropdown or the Profile "Notifications" tab to read their notifications, marks them read (one or all) and archives them. Developers and add-ons (Announcements, Mobile App) create notifications through one Service API. The `payload` JSON feeds the mobile app; `content_html` is the pre-rendered markup for web.
+A logged-in user sees an unread badge on a bell icon, opens a dropdown or the Profile "Notifications" tab to read their notifications, marks them read (one or all) and archives them. Developers and add-ons (Announcements, Mobile App) create notifications through one Service API. The `payload` JSON feeds both the mobile app and the web UI (rendered from its keys at display time).
 
 ## Data model
 Names checked against add-ons: `learnpress-announcements` already uses `learnpress_notifications` and `learnpress_notifications_receivers`, and `learnpress-mobile-app` uses `learnpress_push_notifications_devices`. The new names do not collide.
@@ -17,7 +17,6 @@ CREATE TABLE IF NOT EXISTS {prefix}learnpress_notification_messages (
   notification_id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   type            varchar(100) NOT NULL DEFAULT '',       -- order_completed, course_enrolled, user_logged_in...
   payload         longtext     NOT NULL COMMENT 'JSON data for apps: version, title, description, image, action, data.',
-  content_html    longtext     NOT NULL COMMENT 'Sanitized HTML rendered from payload, for web.',
   event_key       varchar(191) NULL DEFAULT NULL,         -- dedupe key, unique when set
   created_at      datetime     NOT NULL,                  -- UTC
   PRIMARY KEY (notification_id),
@@ -56,7 +55,7 @@ CREATE TABLE IF NOT EXISTS {prefix}learnpress_notification_users (
   "data": { "...type specific, e.g. course_id, order_id, actor_id..." }
 }
 ```
-- `payload` is the source of truth; `content_html` is rendered from it by the Service at create time, never edited on its own.
+- `payload` is the only content column; the web UI renders each row from its keys (title, description, image, action.url), escaped on output.
 - `payload.image` and `payload.action.url` must only allow `http`/`https` schemes (`esc_url_raw( $url, [ 'http', 'https' ] )`) before storage, rejecting `javascript:`/`data:` URIs for both web and mobile consumers.
 - Strings are stored as a snapshot in the site language at creation time (no per-user locale in phase 1).
 
@@ -69,18 +68,18 @@ CREATE TABLE IF NOT EXISTS {prefix}learnpress_notification_users (
 - [ ] `NotificationMessageDB` / `NotificationUserDB` + `NotificationFilter` (all SQL via `$wpdb->prepare()`), following the `NoteDB` / `NoteFilter` pattern
 - [ ] `NotificationMessageModel` / `NotificationUserModel` with no raw `$wpdb`
 - [ ] `NotificationService`:
-  - `create( string $type, array $payload, array $user_ids, array $args = [] )` — validate and sanitize the payload (including strict `http`/`https` scheme checks on `image` and `action.url`), render `content_html`, dedupe by `event_key` (if `event_key` already exists in `learnpress_notification_messages`, reuse its `notification_id` and `INSERT IGNORE` any new `$user_ids` into `learnpress_notification_users` for idempotent batch retries), insert recipients in batches, fire `learn-press/notification/created`
+  - `create( string $type, array $payload, array $user_ids, array $args = [] )` — validate and sanitize the payload (including strict `http`/`https` scheme checks on `image` and `action.url`), dedupe by `event_key` (if `event_key` already exists in `learnpress_notification_messages`, reuse its `notification_id` and `INSERT IGNORE` any new `$user_ids` into `learnpress_notification_users` for idempotent batch retries), insert recipients in batches, fire `learn-press/notification/created`
   - `get_list( int $user_id, array $args = [] )` (cursor pagination via `before_id` — `WHERE id < %d ORDER BY id DESC LIMIT %d`, default `limit = 20`, so new arrivals or archiving items never duplicate or skip rows; optional `paged` fallback if needed), `count_unread( int $user_id )`
   - `mark_read( int $user_id, int $notification_id )`, `mark_all_read( int $user_id )`, `archive( int $user_id, int $notification_id )` — every action is scoped to `$user_id`
 
 ### Core events (each can be turned off with a filter)
-- [ ] `learnpress/user/course-enrolled` → `course_enrolled` to the student; scope `event_key` to `user_item_id` (e.g. `course_enrolled:{user_item_id}`) so retaking and re-enrolling creates a new notification
+- [ ] `learnpress/user/course-enrolled` → `course_enrolled` to the course author/instructor ("{student} has enrolled in {course}"); scope `event_key` to `user_item_id` (e.g. `course_enrolled:{user_item_id}`) so retaking and re-enrolling creates a new notification
 - [ ] `learn-press/user-course-finished` → `course_finished` to the student; scope `event_key` to `user_item_id` (e.g. `course_finished:{user_item_id}`) and safely resolve `user_item_id` across both core call sites (`UserCourseModel` passes `int $user_item_id`, `LP_Abstract_User` passes `$return`)
-- [ ] `learn-press/order/status-completed` → `order_completed` (`event_key`: `order_completed:{order_id}:{user_id}`, one message per recipient so "View order" links to that user's profile) to all valid recipients from `$order->get_users()` (skip guest/invalid `user_id <= 0`), **only for paid orders (`(float) $order->get_total() > 0`)** — enrolling in a free course (`total == 0`) must **not** create any order notification, only `course_enrolled`
+- [ ] `learn-press/order/status-completed` → `order_completed` (`event_key`: `order_completed:{order_id}:{user_id}`, one message per recipient so "View order" links to that user's profile) to all valid recipients from `$order->get_users()` (skip guest/invalid `user_id <= 0`), **only for paid orders (`(float) $order->get_total() > 0`)** — enrolling in a free course (`total == 0`) must **not** create any order notification, only `course_enrolled`. Administrators (filter `learn-press/notification/order-completed/admin-ids`) also get one shared `order_completed_admin` message (`event_key` `order_completed_admin:{order_id}`) linking to the order edit screen, including for paid guest orders
 
 ### Template — `inc/TemplateHooks/Notification/NotificationTemplate.php`
 - [ ] `html_icon_notification()` — bell using LP icon font `lp-icon-bell-o` (exists in `_lp-icon-font.scss`, so no new SVG) + unread badge (`99+` cap); avoid duplicate fixed `id_url` values so multiple bells can coexist on the same page
-- [ ] `html_list_notifications( array $args ): stdClass` — `TemplateAJAX` callback; current user's rows from `learnpress_notification_users` (not archived), `limit` 20, cursor `before_id` for load-more on scroll; renders `content_html` per item with read/unread state, item actions and next-cursor metadata
+- [ ] `html_list_notifications( array $args ): stdClass` — `TemplateAJAX` callback; current user's rows from `learnpress_notification_users` (not archived), `limit` 20, cursor `before_id` for load-more on scroll; renders each item from its payload keys with read/unread state, item actions and next-cursor metadata
 - [ ] Dropdown layout (header: title + "Mark all as read"; list; footer link to the Profile tab) and empty, loading and error states
 - [ ] Register callbacks via `lp/rest/ajax/allow_callback`
 - [ ] Profile tab `notifications` in `config/profile-tabs.php` + endpoint slug setting `profile_endpoints[notifications]` in `config/settings/permalink.php`, visible only to the profile owner (never public)
@@ -162,6 +161,12 @@ CREATE TABLE IF NOT EXISTS {prefix}learnpress_notification_users (
 
 - 2026-12-04 — `order_completed` creates one message per recipient (`event_key` `order_completed:{order_id}:{user_id}`); `LP_Order::get_view_order_url( int $user_id = 0 )` builds the link for the recipient instead of the user who completed the order.
 - 2026-12-04 — Removed `expires_at` (no caller set it; it forced the unread count to join the messages table). Unread count is now index-only on `user_unread_count`. Added `KEY archived_at` and dropped `ORDER BY` from the archived cleanup `DELETE` (MySQL 8.4: 500 rows read instead of a full scan). An add-on needing expiry archives or deletes its own messages.
+- 2026-12-04 — `course_enrolled` goes to the instructor (code decision kept, spec aligned). Paid completed orders also notify administrators via one shared `order_completed_admin` message. An invalid course image URL (e.g. protocol-relative CDN) drops the image instead of the whole notification.
+- 2026-12-04 — Each item is one link to `payload.action.url`; users can mark a read notification as unread again (`notification_mark_unread`). Item actions show on hover with `lp-tooltip`.
+
+- 2026-12-04 — Dropped `content_html`: the web renders from `payload` keys (time is relative and sits next to the description, so a stored HTML snapshot cannot be used). Filter `learn-press/notification/content-html` removed with it.
+
+- 2026-12-04 — Dropdown and Profile list have tabs "All (n)" / "Unread (n)": counts from one `count_inbox` query (returned by every count/mutation response as `count` + `total`), the Unread tab lists `read_at IS NULL` rows only.
 
 ## References
 - Pattern references: `NoteDB`, `NoteFilter`, `NoteModel`, `NoteService`, `NoteAjax`, `ProfileNotesTemplate` (student-notes spec)

@@ -115,8 +115,8 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 							&& ! array_key_exists( 'expires_at', $data )
 							&& 1 === $decoded['version']
 							&& 'Enrolled in PHP & MySQL' === $decoded['title']
-							&& false === strpos( $data['content_html'], '<script>' )
-							&& false !== strpos( $data['content_html'], 'Enrolled in PHP &amp; MySQL' );
+							&& ! array_key_exists( 'content_html', $data )
+							&& false === strpos( $data['payload'], '<script>' );
 					}
 				)
 			)
@@ -322,7 +322,7 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 		// Page 1 with limit = 2 -> queries limit + 1 = 3 rows; ignores forged $args['user_id'] = 999.
 		$this->user_db->shouldReceive( 'get_inbox_rows' )
 			->once()
-			->with( 7, 3, 0 )
+			->with( 7, 3, 0, false )
 			->andReturn(
 				array(
 					(object) array(
@@ -334,7 +334,6 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 						'created_at'      => '2026-12-02 10:03:00',
 						'type'            => 'course_enrolled',
 						'payload'         => '{"version":1,"title":"N30"}',
-						'content_html'    => '<div>N30</div>',
 					),
 					(object) array(
 						'id'              => 20,
@@ -345,7 +344,6 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 						'created_at'      => '2026-12-02 10:02:00',
 						'type'            => 'course_enrolled',
 						'payload'         => '{"version":1,"title":"N20"}',
-						'content_html'    => '<div>N20</div>',
 					),
 					(object) array(
 						'id'              => 10,
@@ -356,7 +354,6 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 						'created_at'      => '2026-12-02 10:01:00',
 						'type'            => 'course_enrolled',
 						'payload'         => '{"version":1,"title":"N10"}',
-						'content_html'    => '<div>N10</div>',
 					),
 				)
 			);
@@ -378,7 +375,7 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 		// before_id = 20 fetches strictly < 20 without duplicating 20 or skipping 10!
 		$this->user_db->shouldReceive( 'get_inbox_rows' )
 			->once()
-			->with( 7, 3, 20 )
+			->with( 7, 3, 20, false )
 			->andReturn(
 				array(
 					(object) array(
@@ -390,7 +387,6 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 						'created_at'      => '2026-12-02 10:01:00',
 						'type'            => 'course_enrolled',
 						'payload'         => '{"version":1,"title":"N10"}',
-						'content_html'    => '<div>N10</div>',
 					),
 				)
 			);
@@ -406,6 +402,27 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 		$this->assertFalse( $page2['has_more'] );
 		$this->assertNull( $page2['next_cursor'] );
 		$this->assertSame( 10, $page2['items'][0]->get_id() );
+	}
+
+	public function test_get_list_only_unread_and_count_inbox(): void {
+		$service = NotificationService::instance();
+
+		$this->user_db->shouldReceive( 'get_inbox_rows' )->once()->with( 7, 21, 0, true )->andReturn( array() );
+		$this->assertSame( array(), $service->get_list( 7, array( 'only_unread' => true ) )['items'] );
+
+		$this->user_db->shouldReceive( 'count_inbox' )->once()->with( 7 )->andReturn(
+			array(
+				'total'  => 4,
+				'unread' => 1,
+			)
+		);
+		$this->assertSame(
+			array(
+				'total'  => 4,
+				'unread' => 1,
+			),
+			$service->count_inbox( 7 )
+		);
 	}
 
 	public function test_count_and_mutations_enforce_ownership_and_reject_forged_notification_ids(): void {
@@ -450,6 +467,29 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 				)
 			);
 		$this->assertTrue( $service->mark_read( 7, 100 ) );
+
+		// mark_unread: invalid ids, forged id, owned read -> updated, already unread -> idempotent true.
+		$this->assertFalse( $service->mark_unread( 0, 100 ) );
+		$this->user_db->shouldReceive( 'mark_unread' )->once()->with( 7, 999 )->andReturn( 0 );
+		$this->user_db->shouldReceive( 'get_by_user_and_notification' )->once()->with( 7, 999 )->andReturn( null );
+		$this->assertFalse( $service->mark_unread( 7, 999 ) );
+		$this->user_db->shouldReceive( 'mark_unread' )->once()->with( 7, 100 )->andReturn( 1 );
+		$this->assertTrue( $service->mark_unread( 7, 100 ) );
+		$this->user_db->shouldReceive( 'mark_unread' )->once()->with( 7, 101 )->andReturn( 0 );
+		$this->user_db->shouldReceive( 'get_by_user_and_notification' )
+			->once()
+			->with( 7, 101 )
+			->andReturn(
+				(object) array(
+					'id'              => 11,
+					'notification_id' => 101,
+					'user_id'         => 7,
+					'read_at'         => null,
+					'archived_at'     => null,
+					'created_at'      => '2026-12-02 10:00:00',
+				)
+			);
+		$this->assertTrue( $service->mark_unread( 7, 101 ) );
 
 		// mark_all_read.
 		$this->user_db->shouldReceive( 'mark_all_read' )->once()->with( 7 )->andReturn( 2 );

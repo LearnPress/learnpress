@@ -67,7 +67,6 @@ class NotificationMessageModelTest extends BrainMonkeyTestCase {
 				'notification_id' => '42',
 				'type'            => 'course_enrolled',
 				'payload'         => json_encode( $payload ),
-				'content_html'    => '<div class="lp-noti">Enrolled</div>',
 				'event_key'       => '   ',
 				'created_at'      => '2026-12-02 10:00:00',
 			)
@@ -109,7 +108,6 @@ class NotificationMessageModelTest extends BrainMonkeyTestCase {
 					'notification_id' => 15,
 					'type'            => 'order_completed',
 					'payload'         => '{"version":1,"title":"Paid"}',
-					'content_html'    => '<p>Paid</p>',
 					'event_key'       => 'order_completed:100',
 					'created_at'      => '2026-12-02 10:00:00',
 				)
@@ -142,7 +140,6 @@ class NotificationMessageModelTest extends BrainMonkeyTestCase {
 			'version' => 1,
 			'title'   => 'Congratulations!',
 		);
-		$model->content_html = '<div>Congratulations!</div>';
 		$model->event_key    = 'course_finished:55';
 		$model->created_at   = '2026-12-02 10:30:00';
 

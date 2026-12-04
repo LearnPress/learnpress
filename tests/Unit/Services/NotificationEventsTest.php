@@ -39,6 +39,13 @@ class TestableNotificationService extends NotificationService {
 	/** @var Exception|null */
 	public $create_exception = null;
 
+	/** @var int[] */
+	public $admin_ids = array();
+
+	protected function get_admin_ids(): array {
+		return $this->admin_ids;
+	}
+
 	public function create( string $type, array $payload, array $user_ids, array $args = array() ): int {
 		if ( $this->create_exception ) {
 			throw $this->create_exception;
@@ -86,6 +93,7 @@ class NotificationEventsTest extends BrainMonkeyTestCase {
 			static fn( $id ) => (object) array( 'display_name' => "Student #{$id}" )
 		);
 		Functions\when( 'get_post_field' )->alias( static fn() => '0' );
+		Functions\when( 'admin_url' )->alias( static fn( $path ) => 'https://example.com/wp-admin/' . $path );
 	}
 
 	private function make_service(): TestableNotificationService {
@@ -146,12 +154,31 @@ class NotificationEventsTest extends BrainMonkeyTestCase {
 		// Recipient is the course author, not the enrolling student.
 		$this->assertSame( array( 42 ), $call['user_ids'] );
 		$this->assertSame( 'course_enrolled:88', $call['args']['event_key'] );
-		$this->assertSame( 'User Student #7 have just enroll course PHP & MySQL', $call['payload']['title'] );
+		$this->assertSame( 'Student #7 has enrolled in PHP & MySQL', $call['payload']['title'] );
 		$this->assertSame( 'https://example.com/course.jpg', $call['payload']['image'] );
 		$this->assertSame( 'https://example.com/courses/php-mysql/', $call['payload']['action']['url'] );
 		$this->assertSame( 30, $call['payload']['data']['course_id'] );
 		$this->assertSame( 88, $call['payload']['data']['user_item_id'] );
 		$this->assertSame( 7, $call['payload']['data']['student_id'] );
+	}
+
+	public function test_invalid_course_image_drops_the_image_not_the_notification(): void {
+		$service = $this->make_service();
+		$course  = Mockery::mock( CourseModel::class );
+		$course->shouldReceive( 'get_title' )->andReturn( 'PHP & MySQL' );
+		$course->shouldReceive( 'get_image_url' )->andReturn( '//cdn.example.com/course.jpg' ); // protocol-relative
+		$course->shouldReceive( 'get_permalink' )->andReturn( 'https://example.com/courses/php-mysql/' );
+		$course->post_author            = 42;
+		$service->course                = $course;
+		$service->user_item_ids['7:30'] = 88;
+
+		$service->on_course_enrolled( 55, 30, 7 );
+		$service->on_course_finished( 30, 7, 88 );
+
+		$this->assertCount( 2, $service->created );
+		$this->assertNull( $service->created[0]['payload']['image'] );
+		$this->assertNull( $service->created[1]['payload']['image'] );
+		$this->assertSame( array(), \LP_Debug::$logged );
 	}
 
 	public function test_course_enrolled_skips_invalid_args_and_missing_enrollment(): void {
@@ -235,10 +262,17 @@ class NotificationEventsTest extends BrainMonkeyTestCase {
 
 		// Paid order: guests/invalid IDs (0, -2) are skipped.
 		$GLOBALS['test_order'] = $this->make_order( 19.99, array( 7, 0, -2, '8' ) );
+		$service->admin_ids    = array( 1, 3 );
 		$service->on_order_completed( 50 );
 
-		// One message per recipient, each linking to the recipient's own profile.
-		$this->assertCount( 2, $service->created );
+		// One message per recipient, each linking to the recipient's own profile, then one shared admin message.
+		$this->assertCount( 3, $service->created );
+		$admin = $service->created[2];
+		$this->assertSame( 'order_completed_admin', $admin['type'] );
+		$this->assertSame( array( 1, 3 ), $admin['user_ids'] );
+		$this->assertSame( 'order_completed_admin:50', $admin['args']['event_key'] );
+		$this->assertSame( 'https://example.com/wp-admin/post.php?post=50&action=edit', $admin['payload']['action']['url'] );
+		$this->assertSame( 'Order #0050 has been completed.', $admin['payload']['title'] );
 		foreach ( array( 7, 8 ) as $i => $user_id ) {
 			$call = $service->created[ $i ];
 			$this->assertSame( 'order_completed', $call['type'] );
@@ -274,6 +308,18 @@ class NotificationEventsTest extends BrainMonkeyTestCase {
 		// Invalid id.
 		$service->on_order_completed( 0 );
 
+		$this->assertSame( array(), $service->created );
+
+		// Paid guest order: no customer to notify, admins still are.
+		$service->admin_ids = array( 1 );
+		$service->on_order_completed( 51 );
+		$this->assertCount( 1, $service->created );
+		$this->assertSame( 'order_completed_admin', $service->created[0]['type'] );
+
+		// Free order never notifies admins either.
+		$service->created = array();
+		$GLOBALS['test_orders'][50] = $free_order;
+		$service->on_order_completed( 50 );
 		$this->assertSame( array(), $service->created );
 	}
 

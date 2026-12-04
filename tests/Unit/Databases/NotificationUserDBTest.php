@@ -136,6 +136,45 @@ class NotificationUserDBTest extends BrainMonkeyTestCase {
 		$this->assertStringContainsString( 'LIMIT 0, 21', $cursor_sql );
 	}
 
+	public function test_get_inbox_rows_only_unread_adds_read_filter(): void {
+		$db = NotificationUserDB::getInstance();
+
+		$db->get_inbox_rows( 7, 21, 0 );
+		$this->assertStringNotContainsString( 'read_at IS NULL', $this->last_query() );
+
+		$db->get_inbox_rows( 7, 21, 0, true );
+		$this->assertStringContainsString( 'AND u.read_at IS NULL', $this->last_query() );
+	}
+
+	public function test_count_inbox_returns_total_and_unread_in_one_query(): void {
+		$db = NotificationUserDB::getInstance();
+
+		$this->assertSame(
+			array(
+				'total'  => 0,
+				'unread' => 0,
+			),
+			$db->count_inbox( 0 )
+		);
+		$this->assertSame( array(), $this->wpdb->queries );
+
+		$this->wpdb->row_result = (object) array(
+			'total'  => '6',
+			'unread' => '2',
+		);
+		$this->assertSame(
+			array(
+				'total'  => 6,
+				'unread' => 2,
+			),
+			$db->count_inbox( 9 )
+		);
+		$this->assertSame(
+			'SELECT COUNT(*) AS total, COALESCE(SUM(read_at IS NULL), 0) AS unread FROM wp_learnpress_notification_users WHERE user_id = 9 AND archived_at IS NULL',
+			$this->last_query()
+		);
+	}
+
 	public function test_count_unread_is_index_only_without_join(): void {
 		$db = NotificationUserDB::getInstance();
 
@@ -164,6 +203,14 @@ class NotificationUserDBTest extends BrainMonkeyTestCase {
 		$this->assertSame( 1, $db->mark_read( 5, 101, '2026-12-02 12:00:00' ) );
 		$this->assertSame(
 			"UPDATE wp_learnpress_notification_users SET read_at = '2026-12-02 12:00:00' WHERE 1=1 AND user_id = 5 AND notification_id = 101 AND archived_at IS NULL AND read_at IS NULL",
+			$this->last_query()
+		);
+
+		$this->assertSame( 0, $db->mark_unread( 0, 101 ) );
+		$this->wpdb->affected = 1;
+		$this->assertSame( 1, $db->mark_unread( 5, 101 ) );
+		$this->assertSame(
+			'UPDATE wp_learnpress_notification_users SET read_at = NULL WHERE 1=1 AND user_id = 5 AND notification_id = 101 AND archived_at IS NULL AND read_at IS NOT NULL',
 			$this->last_query()
 		);
 
@@ -221,6 +268,7 @@ class FakeNotificationUserWpdb {
 	public $results            = array();
 	public $results_queue      = array();
 	public $var_result         = 0;
+	public $row_result         = null;
 	public $affected           = 0;
 
 	public function hide_errors() {}
@@ -255,6 +303,12 @@ class FakeNotificationUserWpdb {
 		$this->queries[] = $query;
 
 		return $this->var_result;
+	}
+
+	public function get_row( $query ) {
+		$this->queries[] = $query;
+
+		return $this->row_result;
 	}
 
 	public function query( $query ) {

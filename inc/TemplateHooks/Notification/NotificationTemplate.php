@@ -18,7 +18,6 @@ use LearnPress\Helpers\Template;
 use LearnPress\Models\Notification\NotificationUserModel;
 use LearnPress\Services\NotificationService;
 use LP_Profile;
-use LP_Settings;
 use stdClass;
 use Throwable;
 
@@ -28,6 +27,8 @@ class NotificationTemplate {
 	use Singleton;
 
 	const BADGE_CAP      = 99;
+	const POSITIONS      = array( 'bottom-left', 'bottom-right', 'top-left', 'top-right' );
+	const POSITION       = 'bottom-left';
 	const LIST_METHOD    = 'html_list_notifications';
 	const CALLBACK_LIMIT = 20;
 
@@ -68,7 +69,10 @@ class NotificationTemplate {
 	 * Guests render nothing by default. Every instance gets a unique
 	 * `data-notification-instance` identifier so multiple bells coexist.
 	 *
-	 * @param array<string, mixed> $args Optional: 'dropdown' (bool, default true).
+	 * @param array<string, mixed> $args Optional: 'dropdown' (bool, default true),
+	 *                                   'position' of the dropdown: bottom-left (default),
+	 *                                   bottom-right, top-left, top-right — below/above the
+	 *                                   bell, opening toward the left/right.
 	 *
 	 * @return string Empty for guests.
 	 */
@@ -81,6 +85,7 @@ class NotificationTemplate {
 
 		$instance_id = 'lp-notifications-' . uniqid();
 		$dropdown    = $args['dropdown'] ?? true;
+		$position    = in_array( $args['position'] ?? '', self::POSITIONS, true ) ? $args['position'] : self::POSITION;
 
 		$components = array(
 			'wrapper' => sprintf(
@@ -88,11 +93,11 @@ class NotificationTemplate {
 				esc_attr( $instance_id )
 			),
 			'bell'    => sprintf(
-				'<button type="button" class="lp-notifications__bell" aria-haspopup="true" aria-expanded="false" aria-controls="%1$s-list" aria-label="%2$s"><span class="lp-icon-bell-o" aria-hidden="true"></span><span class="lp-notifications__badge" hidden></span></button>',
+				'<a href="#" role="button" class="lp-notifications__bell" aria-haspopup="true" aria-expanded="false" aria-controls="%1$s-list" aria-label="%2$s"><span class="lp-icon-bell-o" aria-hidden="true"></span><span class="lp-notifications__badge" hidden></span></a>',
 				esc_attr( $instance_id ),
 				esc_attr__( 'Notifications', 'learnpress' )
 			),
-			'dropdown' => $dropdown ? $this->html_dropdown( $instance_id ) : '',
+			'dropdown' => $dropdown ? $this->html_dropdown( $instance_id, $position ) : '',
 			'end'     => '</div>',
 		);
 
@@ -106,22 +111,26 @@ class NotificationTemplate {
 	 * and empty/loading/error state containers — all empty until JS fills them.
 	 *
 	 * @param string $instance_id Unique instance identifier.
+	 * @param string $position    bottom-left (default), bottom-right, top-left, top-right.
 	 *
 	 * @return string
 	 */
-	public function html_dropdown( string $instance_id ): string {
+	public function html_dropdown( string $instance_id, string $position = self::POSITION ): string {
+		$position    = in_array( $position, self::POSITIONS, true ) ? $position : self::POSITION;
 		$profile_url = $this->get_profile_notifications_url();
 
 		$components = array(
 			'wrapper' => sprintf(
-				'<div id="%1$s-list" class="lp-notifications__dropdown" role="region" aria-label="%2$s" hidden>',
+				'<div id="%1$s-list" class="lp-notifications__dropdown lp-notifications__dropdown--%3$s" role="region" aria-label="%2$s" hidden>',
 				esc_attr( $instance_id ),
-				esc_attr__( 'Notifications', 'learnpress' )
+				esc_attr__( 'Notifications', 'learnpress' ),
+				esc_attr( $position )
 			),
 			'header'  => sprintf(
-				'<div class="lp-notifications__header"><span class="lp-notifications__heading">%1$s</span><button type="button" class="lp-notifications__mark-all">%2$s</button></div>',
+				'<div class="lp-notifications__header"><span class="lp-notifications__heading">%1$s</span>%2$s%3$s</div>',
 				esc_html__( 'Notifications', 'learnpress' ),
-				esc_html__( 'Mark all as read', 'learnpress' )
+				self::html_header_actions(),
+				self::html_tabs()
 			),
 			'list'    => sprintf(
 				'<div class="lp-notifications__list" data-callback="%s" aria-live="polite"></div>',
@@ -166,17 +175,23 @@ class NotificationTemplate {
 				throw new Exception( __( 'Please log in.', 'learnpress' ) );
 			}
 
-			$data = NotificationService::instance()->get_list(
+			$only_unread = 'unread' === ( $args['filter'] ?? '' );
+			$data        = NotificationService::instance()->get_list(
 				get_current_user_id(),
 				array(
-					'before_id' => isset( $args['before_id'] ) ? (int) $args['before_id'] : 0,
-					'limit'     => isset( $args['limit'] ) ? (int) $args['limit'] : self::CALLBACK_LIMIT,
+					'before_id'   => isset( $args['before_id'] ) ? (int) $args['before_id'] : 0,
+					'limit'       => isset( $args['limit'] ) ? (int) $args['limit'] : self::CALLBACK_LIMIT,
+					'only_unread' => $only_unread,
 				)
 			);
 
 			$response->content     = ! empty( $data['items'] )
 				? self::html_items( $data['items'] )
-				: Template::print_message( __( 'You have no notifications yet.', 'learnpress' ), 'info', false );
+				: Template::print_message(
+					$only_unread ? __( 'You have no unread notifications.', 'learnpress' ) : __( 'You have no notifications yet.', 'learnpress' ),
+					'info',
+					false
+				);
 			$response->has_more    = (bool) $data['has_more'];
 			$response->next_cursor = $data['next_cursor'];
 		} catch ( Throwable $e ) {
@@ -190,8 +205,8 @@ class NotificationTemplate {
 	}
 
 	/**
-	 * Render one page of inbox items. `content_html` is already a sanitized
-	 * snapshot (wp_kses allow-list at creation time) and is output as stored.
+	 * Render one page of inbox items from each row's payload keys (title, description,
+	 * image, action.url), escaped on output.
 	 *
 	 * @param NotificationUserModel[] $items Inbox items.
 	 *
@@ -210,39 +225,115 @@ class NotificationTemplate {
 				// translators: %s: human-readable time difference.
 				? sprintf( __( '%s ago', 'learnpress' ), human_time_diff( $timestamp, time() ) )
 				: '';
-			$content   = $item->message ? $item->message->content_html : '';
-			$is_unread = $item->is_unread();
+			// Rendered from the payload (title / description / image apart, time is relative).
+			$payload    = $item->message ? $item->message->payload : array();
+			$url        = (string) ( $payload['action']['url'] ?? '' );
+			$image      = (string) ( $payload['image'] ?? '' );
+			$main_open  = '' !== $url
+				? sprintf( '<a class="lp-notification-item__main" href="%s">', esc_url( $url, array( 'http', 'https' ) ) )
+				: '<div class="lp-notification-item__main">';
+			$main_close = '' !== $url ? '</a>' : '</div>';
 
 			$html .= Template::combine_components(
 				array(
-					'wrapper' => sprintf(
+					'wrapper'  => sprintf(
 						'<li class="lp-notification-item%1$s" data-recipient-id="%2$d" data-notification-id="%3$d">',
-						$is_unread ? ' lp-notification-item--unread' : '',
+						$item->is_unread() ? ' lp-notification-item--unread' : '',
 						$item->get_id(),
 						$item->notification_id
 					),
-					'content' => '<div class="lp-notification-item__content">' . $content . '</div>',
-					'meta'    => sprintf(
-						'<div class="lp-notification-item__meta"><time class="lp-notification-item__time" datetime="%s">%s</time></div>',
+					'main'     => $main_open,
+					'thumb'    => sprintf(
+						'<div class="lp-notification-item__thumb%1$s"><img src="%2$s" alt="" width="40" height="40" loading="lazy" /></div>',
+						'' !== $image ? '' : ' lp-notification-item__thumb--default',
+						esc_url( '' !== $image ? $image : LP_PLUGIN_URL . 'assets/images/icon-128x128.png', array( 'http', 'https' ) )
+					),
+					'info'     => sprintf(
+						'<div class="lp-notification-item__info">
+							<div class="lp-notification-item__title">%1$s</div>
+							<div class="lp-notification-item__desc">%2$s</div>
+							<time class="lp-notification-item__time" datetime="%3$s">%4$s</time>
+						</div>',
+						esc_html( (string) ( $payload['title'] ?? '' ) ),
+						esc_html( (string) ( $payload['description'] ?? '' ) ),
 						esc_attr( $item->created_at ),
 						esc_html( $time_label )
 					),
-					'actions' => sprintf(
-						'<div class="lp-notification-item__actions">%1$s<button type="button" class="lp-notification-item__archive" aria-label="%2$s" title="%2$s"><span class="lp-icon-file-archive" aria-hidden="true"></span></button></div>',
-						$is_unread
-							? sprintf(
-								'<button type="button" class="lp-notification-item__mark-read" aria-label="%1$s" title="%1$s"><span class="lp-icon-check" aria-hidden="true"></span></button>',
-								esc_attr__( 'Mark as read', 'learnpress' )
-							)
-							: '',
-						esc_attr__( 'Archive', 'learnpress' )
-					),
+					'main_end' => $main_close,
+					// Both read/unread buttons render; CSS shows the one matching the --unread state.
+					'actions' => '<div class="lp-notification-item__actions">'
+						. self::html_action_button( 'mark-read', 'lp-icon-check', __( 'Mark as read', 'learnpress' ) )
+						. self::html_action_button( 'mark-unread', 'lp-icon-envelope-o', __( 'Mark as unread', 'learnpress' ) )
+						. self::html_action_button( 'archive', 'lp-icon-file-archive', __( 'Archive', 'learnpress' ) )
+						. '</div>',
 					'end'     => '</li>',
 				)
 			);
 		}
 
 		return $html . '</ul>';
+	}
+
+	/**
+	 * "All (n)" / "Unread (n)" filter tabs; JS fills the counts and switches the list filter.
+	 *
+	 * @return string
+	 */
+	public static function html_tabs(): string {
+		$tab = static function ( string $filter, string $label, bool $active ): string {
+			return sprintf(
+				'<a href="#" class="lp-notifications__tab%1$s" role="tab" aria-selected="%2$s" data-filter="%3$s">%4$s <span class="lp-notifications__tab-count" data-count="%3$s"></span></a>',
+				$active ? ' is-active' : '',
+				$active ? 'true' : 'false',
+				esc_attr( $filter ),
+				esc_html( $label )
+			);
+		};
+
+		return '<div class="lp-notifications__tabs" role="tablist">'
+			. $tab( 'all', __( 'All', 'learnpress' ), true )
+			. $tab( 'unread', __( 'Unread', 'learnpress' ), false )
+			. '</div>';
+	}
+
+	/**
+	 * Header icon buttons: mark all as read + refresh the list.
+	 * Tooltips below: the dropdown clips overflow, so a top bubble would be cut.
+	 *
+	 * @return string
+	 */
+	public static function html_header_actions(): string {
+		$button = static function ( string $class_name, string $icon, string $label ): string {
+			return sprintf(
+				'<a href="#" role="button" class="%1$s lp-button lp-tooltip" data-tip="%2$s" data-pos="bottom" aria-label="%2$s"><span class="%3$s" aria-hidden="true"></span></a>',
+				esc_attr( $class_name ),
+				esc_attr( $label ),
+				esc_attr( $icon )
+			);
+		};
+
+		return '<div class="lp-notifications__header-actions">'
+			. $button( 'lp-notifications__mark-all', 'lp-icon-check', __( 'Mark all as read', 'learnpress' ) )
+			. $button( 'lp-notifications__refresh', 'lp-icon-refresh', __( 'Refresh', 'learnpress' ) )
+			. '</div>';
+	}
+
+	/**
+	 * Item action button with an lp-tooltip (default top position).
+	 *
+	 * @param string $action Class suffix: mark-read, mark-unread, archive.
+	 * @param string $icon   lp-icon class.
+	 * @param string $label  Tooltip and accessible label.
+	 *
+	 * @return string
+	 */
+	protected static function html_action_button( string $action, string $icon, string $label ): string {
+		return sprintf(
+			'<a href="#" role="button" class="lp-notification-item__%1$s lp-button lp-tooltip" data-tip="%2$s" aria-label="%2$s"><span class="%3$s" aria-hidden="true"></span></a>',
+			esc_attr( $action ),
+			esc_attr( $label ),
+			esc_attr( $icon )
+		);
 	}
 
 	/**
@@ -257,15 +348,15 @@ class NotificationTemplate {
 	}
 
 	/**
-	 * URL of the private Profile notifications tab, or '' when unavailable.
+	 * URL of the current user's private Profile notifications tab, or '' when unavailable.
+	 * Built for the logged-in user (not the profile being viewed) and by tab key:
+	 * get_tab_link() resolves the custom endpoint slug itself.
 	 *
 	 * @return string
 	 */
 	protected function get_profile_notifications_url(): string {
 		try {
-			$slug = LP_Settings::instance()->get( 'profile_endpoints.notifications', 'notifications' );
-
-			return (string) LP_Profile::instance()->get_tab_link( $slug );
+			return (string) LP_Profile::instance( get_current_user_id() )->get_tab_link( 'notifications' );
 		} catch ( Throwable $e ) {
 			return '';
 		}

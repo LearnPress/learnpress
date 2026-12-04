@@ -274,7 +274,6 @@ return array(
 			notification_id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			type varchar(100) NOT NULL DEFAULT '',
 			payload longtext NOT NULL COMMENT 'JSON data for apps: version, title, description, image, action, data.',
-			content_html longtext NOT NULL COMMENT 'Sanitized HTML rendered from payload, for web.',
 			event_key varchar(191) NULL DEFAULT NULL,
 			created_at datetime NOT NULL,
 			PRIMARY KEY (notification_id),

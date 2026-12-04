@@ -17,8 +17,8 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Core service API for LearnPress in-app notifications.
  *
- * Payload (version 1) is the single source of truth; content_html is rendered
- * and sanitized at creation time. Every read/mutation method scopes strictly
+ * Payload (version 1) is the single source of truth, validated and sanitized at
+ * creation time; the web UI renders from its keys. Every read/mutation method scopes strictly
  * to the explicit $user_id parameter.
  *
  * @since 4.5.2
@@ -266,12 +266,12 @@ class NotificationService {
 				array(
 					'title'       => sprintf(
 						// translators: 1: student display name, 2: course title.
-						__( 'User %1$s have just enroll course %2$s', 'learnpress' ),
+						__( '%1$s has enrolled in %2$s', 'learnpress' ),
 						$student_name,
 						$course->get_title()
 					),
 					'description' => '',
-					'image'       => $course->get_image_url(),
+					'image'       => $this->safe_image_url( $course->get_image_url() ),
 					'action'      => array(
 						'label' => __( 'View course', 'learnpress' ),
 						'url'   => $course->get_permalink(),
@@ -333,7 +333,7 @@ class NotificationService {
 						$course ? $course->get_title() : ''
 					),
 					'description' => '',
-					'image'       => $course ? $course->get_image_url() : null,
+					'image'       => $course ? $this->safe_image_url( $course->get_image_url() ) : null,
 					'action'      => array(
 						'label' => __( 'Review course', 'learnpress' ),
 						'url'   => $course ? $course->get_permalink() : null,
@@ -355,7 +355,8 @@ class NotificationService {
 	 * Create an `order_completed` notification for every valid user of a paid order,
 	 * one message per user (event_key `order_completed:{order_id}:{user_id}`) so each
 	 * "View order" link targets the recipient's profile, not the user completing the order.
-	 * Free orders (total <= 0) never create order notifications.
+	 * Administrators share one `order_completed_admin` message linking to the order
+	 * edit screen (sent for guest orders too). Free orders (total <= 0) create nothing.
 	 *
 	 * @param mixed $order_id Order ID.
 	 *
@@ -381,9 +382,6 @@ class NotificationService {
 				array_map( 'intval', $order->get_users() ),
 				static fn( $id ) => $id > 0
 			);
-			if ( empty( $user_ids ) ) {
-				return;
-			}
 
 			// One message per recipient: the order link points to that user's own profile.
 			foreach ( $user_ids as $user_id ) {
@@ -407,8 +405,67 @@ class NotificationService {
 					array( 'event_key' => 'order_completed:' . $order_id . ':' . $user_id )
 				);
 			}
+
+			$admin_ids = $this->get_admin_ids();
+			if ( ! empty( $admin_ids ) ) {
+				$this->create(
+					'order_completed_admin',
+					array(
+						'title'       => sprintf(
+							// translators: %s: order number.
+							__( 'Order %s has been completed.', 'learnpress' ),
+							$order->get_order_number()
+						),
+						'description' => '',
+						'image'       => null,
+						'action'      => array(
+							'label' => __( 'View order', 'learnpress' ),
+							'url'   => admin_url( 'post.php?post=' . $order_id . '&action=edit' ),
+						),
+						'data'        => array( 'order_id' => $order_id ),
+					),
+					$admin_ids,
+					array( 'event_key' => 'order_completed_admin:' . $order_id )
+				);
+			}
 		} catch ( Exception $e ) {
 			LP_Debug::error_log( $e );
+		}
+	}
+
+	/**
+	 * Administrators notified about completed orders.
+	 * Filter `learn-press/notification/order-completed/admin-ids` to change the list.
+	 *
+	 * @return int[]
+	 */
+	protected function get_admin_ids(): array {
+		$ids = (array) apply_filters(
+			'learn-press/notification/order-completed/admin-ids',
+			get_users(
+				array(
+					'role'   => 'administrator',
+					'fields' => 'ID',
+				)
+			)
+		);
+
+		return $this->sanitize_positive_ids( $ids );
+	}
+
+	/**
+	 * Course image for a notification: decoration only, so an URL that fails the strict
+	 * http/https check (e.g. protocol-relative CDN `//cdn...`) drops the image, not the notification.
+	 *
+	 * @param mixed $url Raw image URL.
+	 *
+	 * @return string|null
+	 */
+	protected function safe_image_url( $url ): ?string {
+		try {
+			return $this->validate_http_url( $url, 'image' );
+		} catch ( Exception $e ) {
+			return null;
 		}
 	}
 
@@ -479,14 +536,12 @@ class NotificationService {
 			return 0;
 		}
 
-		$content_html = $this->render_content_html( $normalized_payload, $normalized_type );
 		$payload_json = $this->encode_json( $normalized_payload );
 
 		$notification_id = NotificationMessageDB::getInstance()->insert_message(
 			array(
 				'type'         => $normalized_type,
 				'payload'      => $payload_json,
-				'content_html' => $content_html,
 				'event_key'    => $event_key,
 				'created_at'   => $created_at,
 			)
@@ -521,7 +576,7 @@ class NotificationService {
 	 * Never reads `user_id` from `$args` so forged request params cannot cross user boundaries.
 	 *
 	 * @param int                  $user_id User ID.
-	 * @param array<string, mixed> $args    Optional: before_id (int), limit (int, 1..50).
+	 * @param array<string, mixed> $args    Optional: before_id (int), limit (int, 1..50), only_unread (bool).
 	 *
 	 * @return array{items: NotificationUserModel[], has_more: bool, next_cursor: int|null}
 	 * @throws Exception
@@ -544,7 +599,7 @@ class NotificationService {
 			? (int) $args['before_id']
 			: 0;
 
-		$rows     = NotificationUserDB::getInstance()->get_inbox_rows( $user_id, $limit + 1, $before_id );
+		$rows     = NotificationUserDB::getInstance()->get_inbox_rows( $user_id, $limit + 1, $before_id, ! empty( $args['only_unread'] ) );
 		$has_more = count( $rows ) > $limit;
 
 		if ( $has_more ) {
@@ -564,6 +619,18 @@ class NotificationService {
 			'has_more'    => $has_more,
 			'next_cursor' => $next_cursor,
 		);
+	}
+
+	/**
+	 * Count non-archived notifications of a user: all (`total`) and `unread`.
+	 *
+	 * @param int $user_id User ID.
+	 *
+	 * @return array{total:int, unread:int}
+	 * @throws Exception
+	 */
+	public function count_inbox( int $user_id ): array {
+		return NotificationUserDB::getInstance()->count_inbox( $user_id );
 	}
 
 	/**
@@ -605,6 +672,30 @@ class NotificationService {
 		$existing = NotificationUserModel::find_for_user( $user_id, $notification_id );
 
 		return $existing instanceof NotificationUserModel && ! $existing->is_archived() && $existing->is_read();
+	}
+
+	/**
+	 * Mark a single notification as unread again for $user_id.
+	 * Idempotent when already unread; returns false for forged/missing/archived IDs.
+	 *
+	 * @param int $user_id         User ID.
+	 * @param int $notification_id Notification ID.
+	 *
+	 * @return bool
+	 * @throws Exception
+	 */
+	public function mark_unread( int $user_id, int $notification_id ): bool {
+		if ( $user_id <= 0 || $notification_id <= 0 ) {
+			return false;
+		}
+
+		if ( NotificationUserDB::getInstance()->mark_unread( $user_id, $notification_id ) > 0 ) {
+			return true;
+		}
+
+		$existing = NotificationUserModel::find_for_user( $user_id, $notification_id );
+
+		return $existing instanceof NotificationUserModel && ! $existing->is_archived() && ! $existing->is_read();
 	}
 
 	/**
@@ -718,67 +809,6 @@ class NotificationService {
 			),
 			'data'        => $data,
 		);
-	}
-
-	/**
-	 * Render sanitized HTML snapshot from normalized version-1 payload.
-	 *
-	 * @param array<string, mixed> $payload Normalized version-1 payload.
-	 * @param string               $type    Normalized notification type.
-	 *
-	 * @return string
-	 */
-	public function render_content_html( array $payload, string $type ): string {
-		$title        = (string) ( $payload['title'] ?? '' );
-		$description  = (string) ( $payload['description'] ?? '' );
-		$image        = $payload['image'] ?? null;
-		$action_label = (string) ( $payload['action']['label'] ?? '' );
-		$action_url   = $payload['action']['url'] ?? null;
-
-		$parts = array();
-
-		if ( is_string( $image ) && '' !== $image ) {
-			$parts[] = sprintf(
-				'<div class="lp-notification-item__thumb"><img src="%s" alt="" loading="lazy" /></div>',
-				esc_url( $image, array( 'http', 'https' ) )
-			);
-		}
-
-		$body_parts = array();
-		if ( is_string( $action_url ) && '' !== $action_url ) {
-			$body_parts[] = sprintf(
-				'<div class="lp-notification-item__title"><a class="lp-notification-item__link" href="%s">%s</a></div>',
-				esc_url( $action_url, array( 'http', 'https' ) ),
-				esc_html( $title )
-			);
-		} else {
-			$body_parts[] = sprintf(
-				'<div class="lp-notification-item__title">%s</div>',
-				esc_html( $title )
-			);
-		}
-
-		if ( '' !== $description ) {
-			$body_parts[] = sprintf(
-				'<div class="lp-notification-item__desc">%s</div>',
-				esc_html( $description )
-			);
-		}
-
-		if ( '' !== $action_label && is_string( $action_url ) && '' !== $action_url ) {
-			$body_parts[] = sprintf(
-				'<div class="lp-notification-item__cta"><a class="lp-notification-item__cta-link" href="%s">%s</a></div>',
-				esc_url( $action_url, array( 'http', 'https' ) ),
-				esc_html( $action_label )
-			);
-		}
-
-		$parts[] = '<div class="lp-notification-item__body">' . implode( '', $body_parts ) . '</div>';
-
-		$html = '<div class="lp-notification-item__inner">' . implode( '', $parts ) . '</div>';
-		$html = (string) apply_filters( 'learn-press/notification/content-html', $html, $payload, $type );
-
-		return $this->sanitize_snapshot_html( $html );
 	}
 
 	/**
@@ -925,39 +955,6 @@ class NotificationService {
 		}
 
 		return $cleaned;
-	}
-
-	/**
-	 * Sanitize snapshot HTML with strict tag/attribute allow-list and http/https protocols only.
-	 *
-	 * @param string $html Raw HTML.
-	 *
-	 * @return string
-	 */
-	protected function sanitize_snapshot_html( string $html ): string {
-		$allowed_tags = array(
-			'div'    => array( 'class' => true ),
-			'span'   => array( 'class' => true ),
-			'p'      => array( 'class' => true ),
-			'strong' => array( 'class' => true ),
-			'em'     => array( 'class' => true ),
-			'a'      => array(
-				'href'   => true,
-				'class'  => true,
-				'target' => true,
-				'rel'    => true,
-			),
-			'img'    => array(
-				'src'     => true,
-				'alt'     => true,
-				'class'   => true,
-				'loading' => true,
-				'width'   => true,
-				'height'  => true,
-			),
-		);
-
-		return wp_kses( $html, $allowed_tags, array( 'http', 'https' ) );
 	}
 
 	/**

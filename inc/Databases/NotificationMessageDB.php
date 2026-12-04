@@ -126,10 +126,9 @@ class NotificationMessageDB extends DataBase {
 	 * @throws Exception
 	 */
 	public function insert_message( array $data ): int {
-		$type         = isset( $data[ NotificationFilter::COL_TYPE ] ) ? trim( (string) $data[ NotificationFilter::COL_TYPE ] ) : '';
-		$payload      = isset( $data[ NotificationFilter::COL_PAYLOAD ] ) ? (string) $data[ NotificationFilter::COL_PAYLOAD ] : '';
-		$content_html = isset( $data[ NotificationFilter::COL_CONTENT_HTML ] ) ? (string) $data[ NotificationFilter::COL_CONTENT_HTML ] : '';
-		$created_at   = isset( $data[ NotificationFilter::COL_CREATED_AT ] ) && '' !== trim( (string) $data[ NotificationFilter::COL_CREATED_AT ] )
+		$type       = isset( $data[ NotificationFilter::COL_TYPE ] ) ? trim( (string) $data[ NotificationFilter::COL_TYPE ] ) : '';
+		$payload    = isset( $data[ NotificationFilter::COL_PAYLOAD ] ) ? (string) $data[ NotificationFilter::COL_PAYLOAD ] : '';
+		$created_at = isset( $data[ NotificationFilter::COL_CREATED_AT ] ) && '' !== trim( (string) $data[ NotificationFilter::COL_CREATED_AT ] )
 			? trim( (string) $data[ NotificationFilter::COL_CREATED_AT ] )
 			: gmdate( 'Y-m-d H:i:s' );
 
@@ -152,11 +151,10 @@ class NotificationMessageDB extends DataBase {
 		$columns      = array(
 			NotificationFilter::COL_TYPE,
 			NotificationFilter::COL_PAYLOAD,
-			NotificationFilter::COL_CONTENT_HTML,
 			NotificationFilter::COL_CREATED_AT,
 		);
-		$placeholders = array( '%s', '%s', '%s', '%s' );
-		$values       = array( $type, $payload, $content_html, $created_at );
+		$placeholders = array( '%s', '%s', '%s' );
+		$values       = array( $type, $payload, $created_at );
 
 		if ( null !== $event_key ) {
 			$columns[]      = NotificationFilter::COL_EVENT_KEY;
