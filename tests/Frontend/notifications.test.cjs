@@ -56,11 +56,12 @@ function setup( t, { html = '', responses = [] } ) {
 		fetchAJAX: ( params, cb ) => {
 			calls.push( params );
 			const next = queue.length ? queue.shift() : { status: 'success', data: {} };
-			Promise.resolve().then( () => {
-				if ( next instanceof Error ) {
-					cb.error?.( next );
+			// A queued Promise delays that response (for in-flight race tests).
+			Promise.resolve( next ).then( ( res ) => {
+				if ( res instanceof Error ) {
+					cb.error?.( res );
 				} else {
-					cb.success?.( next );
+					cb.success?.( res );
 				}
 				cb.completed?.();
 			} );
@@ -574,4 +575,41 @@ test( 'profile list refreshes when new notifications arrive', async ( t ) => {
 		( li ) => li.dataset.recipientId
 	);
 	assert.deepEqual( ids, [ '6', '5' ] );
+} );
+
+test( 'new arrival during a page fetch reloads the list once that fetch ends', async ( t ) => {
+	let releasePage2;
+	const page2 = new Promise( ( r ) => {
+		releasePage2 = () => r( { status: 'success', data: { content: ITEMS( [ 80 ] ), has_more: false } } );
+	} );
+	const { dom, calls, lpNotifications, observed } = setup( t, {
+		html: BELL_HTML( 'a' ),
+		responses: [
+			{ status: 'success', data: { count: 1 } },
+			{ status: 'success', data: { content: ITEMS( range( 100, 20 ) ), has_more: true } },
+			page2, // held until the poll below has landed
+			{ status: 'success', data: { count: 2 } }, // poll lands while page 2 is in flight
+			{ status: 'success', data: { content: ITEMS( [ 101, 100 ] ), has_more: false } },
+		],
+	} );
+
+	lpNotifications.init();
+	await flush();
+	click( dom.window.document.querySelector( '.lp-notifications__bell' ) );
+	await flush();
+
+	observed[ 0 ].trigger(); // page 2 request starts (loading)
+	lpNotifications.refreshCount(); // count 1 → 2 while page 2 is still loading
+	await flush();
+	releasePage2();
+	await flush();
+	await flush();
+
+	const listCalls = calls.filter( ( c ) => c.action === 'load_content_via_ajax' );
+	assert.equal( listCalls.length, 3, 'list reloaded after page 2 finished' );
+	assert.equal( listCalls[ 2 ].args.before_id, undefined, 'reload starts from the first page' );
+	const ids = [ ...dom.window.document.querySelectorAll( '.lp-notification-item' ) ].map(
+		( li ) => li.dataset.recipientId
+	);
+	assert.deepEqual( ids, [ '101', '100' ] );
 } );

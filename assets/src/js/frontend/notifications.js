@@ -226,7 +226,6 @@ const fetchListPage = ( el ) => {
 
 				setState( el, {
 					loaded: true,
-					stale: false,
 					hasMore: false !== data.has_more ? !! data.has_more : added >= LIST_LIMIT,
 					nextCursor: data.next_cursor ?? null,
 				} );
@@ -249,9 +248,14 @@ const fetchListPage = ( el ) => {
 				}
 			},
 			completed: () => {
-				if ( instances.get( el ) ) {
+				const current = instances.get( el );
+				if ( current ) {
 					setState( el, { loading: false } );
 					hide( state.loadingEl );
+					// New arrivals while this page loaded: ensureList skipped them, reload now.
+					if ( current.stale && ( current.isProfile || isOpen( el ) ) ) {
+						ensureList( el );
+					}
 				}
 			},
 		}
@@ -284,7 +288,7 @@ const ensureList = ( el ) => {
 			target.innerHTML = '';
 		}
 		// Cleared list = first page again; applyListPage only fills when !loaded.
-		setState( el, { hasMore: true, loaded: false } );
+		setState( el, { hasMore: true, loaded: false, stale: false } );
 		fetchListPage( el );
 	}
 };
