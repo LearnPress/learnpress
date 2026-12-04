@@ -151,7 +151,7 @@ class QuizzesTable extends WP_Posts_List_Table {
 			$duration_str  = $quizPostModel->get_duration();
 			$duration_arr  = explode( ' ', $duration_str );
 			$duration      = absint( $duration_arr[0] ?? 0 );
-			$duration_type = $duration_arr[1] ?? '';
+			$duration_type = $duration_arr[1] ?? 'hour';
 
 			if ( $duration > 0 ) {
 				$duration_str = LPDateTime::get_string_plural_duration( $duration, $duration_type );
