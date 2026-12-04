@@ -39,6 +39,14 @@ class JwtManagerTest extends BrainMonkeyTestCase {
 	protected function setUp(): void {
 		parent::setUp();
 
+		Functions\when( 'wp_hash' )->alias( 'md5' );
+		Functions\when( 'absint' )->alias( 'intval' );
+		Functions\when( 'get_user_by' )->alias(
+			static function ( $field, $id ) {
+				return (object) array( 'ID' => $id, 'user_pass' => $GLOBALS['lp_test_user_pass'] ?? 'hash' );
+			}
+		);
+
 		Functions\when( 'get_bloginfo' )->alias(
 			static function ( $show = '' ) {
 				return 'url' === $show ? self::SITE_URL : '';
@@ -72,6 +80,18 @@ class JwtManagerTest extends BrainMonkeyTestCase {
 		$this->assertSame( 42, (int) $payload->data->user->id );
 		$this->assertGreaterThan( time(), $payload->exp );
 		$this->assertSame( $payload->iat + WEEK_IN_SECONDS, $payload->exp );
+	}
+
+	public function test_decode_rejects_token_after_password_change(): void {
+		$this->define_secret();
+		$manager = new JwtManager();
+		$token   = $manager->generate_token( 42 )['token'];
+
+		$GLOBALS['lp_test_user_pass'] = 'new-hash';
+		$result                       = $manager->decode( $token );
+		unset( $GLOBALS['lp_test_user_pass'] );
+
+		$this->assertSame( 'lp_jwt_revoked', $result->get_error_code() );
 	}
 
 	public function test_decode_expired_token_returns_401(): void {

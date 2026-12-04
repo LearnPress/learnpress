@@ -4,7 +4,7 @@
  *
  * Read-only course endpoints for REST API v2:
  * - GET /lp/v2/courses          list published courses
- * - GET /lp/v2/courses/{id}     course detail
+ * - GET /lp/v2/course/{id}      course detail
  *
  * Only published courses are exposed — for everyone, including admins.
  *
@@ -14,6 +14,7 @@
 
 namespace LearnPress\REST\Controllers;
 
+use Exception;
 use LearnPress\Filters\Course\CourseJsonFilter;
 use LearnPress\Models\CourseModel;
 use LearnPress\Models\UserModel;
@@ -30,7 +31,7 @@ class CoursesController extends AbstractRestController {
 	/**
 	 * @var string
 	 */
-	protected $rest_base = 'courses';
+	protected $rest_base = 'course';
 
 	/**
 	 * Register routes.
@@ -38,10 +39,10 @@ class CoursesController extends AbstractRestController {
 	public function register_routes() {
 		register_rest_route(
 			$this->namespace,
-			'/' . $this->rest_base,
+			'/' . $this->rest_base . 's',
 			array(
 				'methods'             => WP_REST_Server::READABLE,
-				'callback'            => $this->safe_callback( array( $this, 'get_items' ) ),
+				'callback'            => $this->safe_callback( array( $this, 'get_courses' ) ),
 				'permission_callback' => array( $this, 'permission_public' ),
 				'args'                => $this->get_items_args(),
 			)
@@ -52,7 +53,7 @@ class CoursesController extends AbstractRestController {
 			'/' . $this->rest_base . '/(?P<id>\d+)',
 			array(
 				'methods'             => WP_REST_Server::READABLE,
-				'callback'            => $this->safe_callback( array( $this, 'get_item' ) ),
+				'callback'            => $this->safe_callback( array( $this, 'get_course_detail' ) ),
 				'permission_callback' => array( $this, 'permission_public' ),
 				'args'                => array(
 					'id' => array(
@@ -106,8 +107,9 @@ class CoursesController extends AbstractRestController {
 	 * @param WP_REST_Request $request
 	 *
 	 * @return WP_REST_Response
+	 * @throws Exception
 	 */
-	public function get_items( $request ) {
+	public function get_courses( $request ) {
 		$page = max( 1, (int) $request->get_param( 'page' ) );
 		// Out-of-range values are rejected by the route schema (minimum/maximum) with a 400; clamp for direct calls.
 		$per_page = min( 100, max( 1, (int) $request->get_param( 'per_page' ) ) );
@@ -184,14 +186,14 @@ class CoursesController extends AbstractRestController {
 	}
 
 	/**
-	 * GET /courses/{id} — single published course detail.
+	 * GET /course/{id} — single published course detail.
 	 * Draft/non-existent courses are 404 for everyone, including admins.
 	 *
 	 * @param WP_REST_Request $request
 	 *
 	 * @return WP_REST_Response
 	 */
-	public function get_item( $request ) {
+	public function get_course_detail( $request ) {
 		$id     = absint( $request->get_param( 'id' ) );
 		$course = $id ? CourseModel::find( $id, true ) : false;
 

@@ -29,6 +29,14 @@ class JwtAuthenticatorTest extends BrainMonkeyTestCase {
 	protected function setUp(): void {
 		parent::setUp();
 
+		Functions\when( 'wp_hash' )->alias( 'md5' );
+		Functions\when( 'absint' )->alias( 'intval' );
+		Functions\when( 'get_user_by' )->alias(
+			static function ( $field, $id ) {
+				return (object) array( 'ID' => $id, 'user_pass' => $GLOBALS['lp_test_user_pass'] ?? 'hash' );
+			}
+		);
+
 		if ( ! defined( 'LP_SECURE_AUTH_KEY' ) ) {
 			define( 'LP_SECURE_AUTH_KEY', self::SECRET );
 		}

@@ -71,7 +71,7 @@ class CourseMapper {
 		$detail['target_audiences'] = $course->get_meta_value_by_key( CoursePostModel::META_KEY_TARGET, '' );
 		$detail['key_features']     = $course->get_meta_value_by_key( CoursePostModel::META_KEY_FEATURES, '' );
 		$detail['faqs']             = $course->get_meta_value_by_key( CoursePostModel::META_KEY_FAQS, '' );
-		$detail['curriculum']       = self::map_curriculum( $course );
+		$detail['curriculum']       = self::map_curriculum( $course, $user );
 		$detail['user_course']      = self::user_course( $course, $user );
 
 		return $detail;
@@ -153,26 +153,40 @@ class CourseMapper {
 	/**
 	 * Curriculum sections with items (id, type, title, preview, duration).
 	 * Lesson/quiz content is not included.
+	 * For logged-in users each item also has user_status and user_graduation ('' if not started).
 	 *
 	 * @param CourseModel $course
+	 * @param UserModel|null $user null for guests
 	 *
 	 * @return array
 	 */
-	private static function map_curriculum( CourseModel $course ): array {
-		$sections = array();
+	private static function map_curriculum( CourseModel $course, ?UserModel $user = null ): array {
+		$sections    = array();
+		$user_course = $user ? UserCourseModel::find( $user->get_id(), $course->get_id(), true ) : false;
 
 		foreach ( $course->get_section_items() as $section ) {
 			$items = array();
 			foreach ( (array) ( $section->items ?? array() ) as $item ) {
 				$item_id = absint( $item->item_id ?? $item->id ?? 0 );
 
-				$items[] = array(
+				$type = (string) ( $item->item_type ?? $item->type ?? '' );
+				$data = array(
 					'id'       => $item_id,
-					'type'     => (string) ( $item->item_type ?? $item->type ?? '' ),
+					'type'     => $type,
 					'title'    => (string) ( $item->title ?? '' ),
 					'preview'  => ! empty( $item->preview ),
 					'duration' => $item_id ? (string) get_post_meta( $item_id, '_lp_duration', true ) : '',
 				);
+
+				if ( $user ) {
+					// shortcut: one lookup per item, batch the query if large curriculums get slow.
+					$user_item = $user_course instanceof UserCourseModel ? $user_course->get_item_attend( $item_id, $type ) : false;
+
+					$data['user_status']     = $user_item ? (string) ( $user_item->status ?? '' ) : '';
+					$data['user_graduation'] = $user_item ? (string) ( $user_item->graduation ?? '' ) : '';
+				}
+
+				$items[] = $data;
 			}
 
 			$sections[] = array(

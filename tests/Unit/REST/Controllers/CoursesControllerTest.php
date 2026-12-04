@@ -172,7 +172,7 @@ class CoursesControllerTest extends BrainMonkeyTestCase {
 		$this->mock_course_service( array( 11, 12 ), 2 );
 
 		$controller = new CoursesController();
-		$response   = $controller->get_items(
+		$response   = $controller->get_courses(
 			$this->make_request(
 				array(
 					'page'     => 1,
@@ -198,7 +198,7 @@ class CoursesControllerTest extends BrainMonkeyTestCase {
 		$this->mock_course_service( array(), 0 );
 
 		$controller = new CoursesController();
-		$controller->get_items(
+		$controller->get_courses(
 			$this->make_request(
 				array(
 					'page'     => 1,
@@ -222,7 +222,7 @@ class CoursesControllerTest extends BrainMonkeyTestCase {
 		);
 
 		$controller = new CoursesController();
-		$controller->get_items(
+		$controller->get_courses(
 			$this->make_request(
 				array(
 					'page'     => 1,
@@ -238,7 +238,7 @@ class CoursesControllerTest extends BrainMonkeyTestCase {
 		$this->mock_course_service( array(), 0 );
 
 		$controller = new CoursesController();
-		$controller->get_items(
+		$controller->get_courses(
 			$this->make_request(
 				array(
 					'per_page' => 10,
@@ -254,7 +254,7 @@ class CoursesControllerTest extends BrainMonkeyTestCase {
 		$this->mock_course_service( array(), 0 );
 
 		$controller = new CoursesController();
-		$controller->get_items(
+		$controller->get_courses(
 			$this->make_request(
 				array(
 					'per_page' => 10,
@@ -272,7 +272,7 @@ class CoursesControllerTest extends BrainMonkeyTestCase {
 		$this->mock_course_service( array(), 0 );
 
 		$controller = new CoursesController();
-		$controller->get_items(
+		$controller->get_courses(
 			$this->make_request(
 				array(
 					'per_page'   => 10,
@@ -288,7 +288,7 @@ class CoursesControllerTest extends BrainMonkeyTestCase {
 		$this->mock_course_service( array(), 0 );
 
 		$controller = new CoursesController();
-		$controller->get_items(
+		$controller->get_courses(
 			$this->make_request(
 				array(
 					'page'     => 3,
@@ -305,7 +305,7 @@ class CoursesControllerTest extends BrainMonkeyTestCase {
 		$this->mock_course_service( array(), 0 );
 
 		$controller = new CoursesController();
-		$controller->get_items(
+		$controller->get_courses(
 			$this->make_request(
 				array(
 					'per_page' => 10,
@@ -322,7 +322,7 @@ class CoursesControllerTest extends BrainMonkeyTestCase {
 		$this->mock_course_service( array(), 0 );
 
 		$controller = new CoursesController();
-		$controller->get_items(
+		$controller->get_courses(
 			$this->make_request(
 				array(
 					'per_page' => 10,
@@ -340,7 +340,7 @@ class CoursesControllerTest extends BrainMonkeyTestCase {
 
 		$controller = new CoursesController();
 
-		$controller->get_items(
+		$controller->get_courses(
 			$this->make_request(
 				array(
 					'per_page' => 10,
@@ -351,7 +351,7 @@ class CoursesControllerTest extends BrainMonkeyTestCase {
 		);
 		$this->assertSame( 'price_low', \LearnPress\Services\CourseService::$captured_filter->order_by );
 
-		$controller->get_items(
+		$controller->get_courses(
 			$this->make_request(
 				array(
 					'per_page' => 10,
@@ -368,7 +368,7 @@ class CoursesControllerTest extends BrainMonkeyTestCase {
 
 		$controller = new CoursesController();
 
-		$controller->get_items(
+		$controller->get_courses(
 			$this->make_request(
 				array(
 					'per_page' => 10,
@@ -378,7 +378,7 @@ class CoursesControllerTest extends BrainMonkeyTestCase {
 		);
 		$this->assertSame( 'popular', \LearnPress\Services\CourseService::$captured_filter->order_by );
 
-		$controller->get_items(
+		$controller->get_courses(
 			$this->make_request(
 				array(
 					'per_page' => 10,
@@ -403,10 +403,10 @@ class CoursesControllerTest extends BrainMonkeyTestCase {
 		$this->mock_course_service( array(), 0 );
 
 		$controller = new CoursesController();
-		$controller->get_items( $this->make_request( array( 'per_page' => 101 ) ) );
+		$controller->get_courses( $this->make_request( array( 'per_page' => 101 ) ) );
 		$this->assertSame( 100, \LearnPress\Services\CourseService::$captured_filter->limit );
 
-		$controller->get_items( $this->make_request( array( 'per_page' => 0 ) ) );
+		$controller->get_courses( $this->make_request( array( 'per_page' => 0 ) ) );
 		$this->assertSame( 1, \LearnPress\Services\CourseService::$captured_filter->limit );
 	}
 
@@ -414,7 +414,7 @@ class CoursesControllerTest extends BrainMonkeyTestCase {
 		$this->mock_course_service( array(), 0 );
 
 		$controller = new CoursesController();
-		$controller->get_items(
+		$controller->get_courses(
 			$this->make_request(
 				array(
 					'per_page'      => 10,
@@ -441,7 +441,7 @@ class CoursesControllerTest extends BrainMonkeyTestCase {
 		);
 
 		$controller = new CoursesController();
-		$controller->get_items(
+		$controller->get_courses(
 			$this->make_request(
 				array(
 					'per_page' => 10,
@@ -499,7 +499,7 @@ class CoursesControllerTest extends BrainMonkeyTestCase {
 		Functions\when( 'get_current_user_id' )->justReturn( 0 ); // guest
 
 		$controller = new CoursesController();
-		$response   = $controller->get_item( $this->make_request( array( 'id' => 101 ) ) );
+		$response   = $controller->get_course_detail( $this->make_request( array( 'id' => 101 ) ) );
 
 		$this->assertSame( 200, $response->get_status() );
 
@@ -518,7 +518,7 @@ class CoursesControllerTest extends BrainMonkeyTestCase {
 		Functions\when( 'get_current_user_id' )->justReturn( 0 );
 
 		$controller = new CoursesController();
-		$response   = $controller->get_item( $this->make_request( array( 'id' => 101 ) ) );
+		$response   = $controller->get_course_detail( $this->make_request( array( 'id' => 101 ) ) );
 
 		$this->assertNull( $response->get_data()->data['course']['user_course'] );
 	}
@@ -529,7 +529,7 @@ class CoursesControllerTest extends BrainMonkeyTestCase {
 		Functions\when( 'get_current_user_id' )->justReturn( 0 );
 
 		$controller = new CoursesController();
-		$response   = $controller->get_item( $this->make_request( array( 'id' => 999 ) ) );
+		$response   = $controller->get_course_detail( $this->make_request( array( 'id' => 999 ) ) );
 
 		$this->assertSame( 404, $response->get_status() );
 		$this->assertSame( 'rest_course_not_found', $response->get_data()->data['code'] );
@@ -544,7 +544,7 @@ class CoursesControllerTest extends BrainMonkeyTestCase {
 		$user_static->shouldReceive( 'find' )->andReturn( false );
 
 		$controller = new CoursesController();
-		$response   = $controller->get_item( $this->make_request( array( 'id' => 101 ) ) );
+		$response   = $controller->get_course_detail( $this->make_request( array( 'id' => 101 ) ) );
 
 		$this->assertSame( 404, $response->get_status() );
 		$this->assertSame( 'rest_course_not_found', $response->get_data()->data['code'] );
@@ -563,7 +563,7 @@ class CoursesControllerTest extends BrainMonkeyTestCase {
 		$user_mock->shouldReceive( 'get_display_name' )->andReturn( 'Logged In' );
 
 		$controller = new CoursesController();
-		$response   = $controller->get_item( $this->make_request( array( 'id' => 101 ) ) );
+		$response   = $controller->get_course_detail( $this->make_request( array( 'id' => 101 ) ) );
 
 		$this->assertSame( 200, $response->get_status() );
 
@@ -573,5 +573,38 @@ class CoursesControllerTest extends BrainMonkeyTestCase {
 		$this->assertIsArray( $user_course );
 		$this->assertFalse( $user_course['enrolled'] );
 		$this->assertNull( $user_course['progress'] );
+	}
+
+	public function test_curriculum_items_have_user_status_when_logged_in(): void {
+		Functions\when( 'absint' )->alias( 'intval' );
+		Functions\when( 'get_post_meta' )->justReturn( '' );
+
+		$user_course = Mockery::mock( 'overload:LearnPress\Models\UserItems\UserCourseModel' );
+		$user_course->shouldReceive( 'find' )->andReturn( $user_course );
+		$user_course->shouldReceive( 'get_item_attend' )->andReturnUsing(
+			static function ( $id ) {
+				return 1 === $id ? (object) array( 'status' => 'completed', 'graduation' => 'passed' ) : false;
+			}
+		);
+
+		$items  = array( (object) array( 'item_id' => 1 ), (object) array( 'item_id' => 2 ) );
+		$course = Mockery::mock( 'overload:LearnPress\Models\CourseModel' );
+		$course->shouldReceive( 'get_id' )->andReturn( 101 );
+		$course->shouldReceive( 'count_items' )->andReturn( 2 );
+		$course->shouldReceive( 'get_section_items' )->andReturn( array( (object) array( 'items' => $items ) ) );
+
+		$user = Mockery::mock( 'overload:LearnPress\Models\UserModel' );
+		$user->shouldReceive( 'get_id' )->andReturn( 42 );
+
+		$method = new \ReflectionMethod( \LearnPress\REST\Mappers\CourseMapper::class, 'map_curriculum' );
+		$method->setAccessible( true );
+
+		$logged = $method->invoke( null, $course, $user )['sections'][0]['items'];
+		$this->assertSame( 'completed', $logged[0]['user_status'] );
+		$this->assertSame( 'passed', $logged[0]['user_graduation'] );
+		$this->assertSame( '', $logged[1]['user_status'] );
+
+		$guest = $method->invoke( null, $course, null )['sections'][0]['items'];
+		$this->assertArrayNotHasKey( 'user_status', $guest[0] );
 	}
 }

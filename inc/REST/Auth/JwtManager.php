@@ -82,7 +82,8 @@ class JwtManager {
 			'exp'  => $expire,
 			'data' => array(
 				'user' => array(
-					'id' => $user_id,
+					'id'  => $user_id,
+					'pwd' => self::password_fingerprint( get_user_by( 'id', $user_id ) ),
 				),
 			),
 		);
@@ -158,6 +159,43 @@ class JwtManager {
 			);
 		}
 
+		if ( self::is_revoked( $payload ) ) {
+			return new WP_Error(
+				'lp_jwt_revoked',
+				esc_html__( 'Token is no longer valid, please log in again.', 'learnpress' ),
+				array( 'status' => 401 )
+			);
+		}
+
 		return $payload;
+	}
+
+	/**
+	 * Value which changes when the password of user changes.
+	 *
+	 * @param object|false $user
+	 *
+	 * @return string
+	 */
+	public static function password_fingerprint( $user ): string {
+		return $user ? wp_hash( (string) ( $user->user_pass ?? '' ) ) : '';
+	}
+
+	/**
+	 * Token was issued before the password of user changed. Used by v1 too (same secret).
+	 *
+	 * @param object $payload decoded token.
+	 *
+	 * @return bool
+	 */
+	public static function is_revoked( $payload ): bool {
+		// shortcut: tokens issued before this claim stay valid until they expire, reject them to force re-login.
+		if ( ! isset( $payload->data->user->pwd ) ) {
+			return false;
+		}
+
+		$user = get_user_by( 'id', absint( $payload->data->user->id ) );
+
+		return $user && ! hash_equals( self::password_fingerprint( $user ), (string) $payload->data->user->pwd );
 	}
 }

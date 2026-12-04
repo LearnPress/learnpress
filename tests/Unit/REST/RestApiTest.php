@@ -201,7 +201,7 @@ class RestApiTest extends BrainMonkeyTestCase {
 		$envelope->data    = array( 'code' => 'rest_course_not_found' );
 
 		$response = $this->make_response( $envelope, 404 );
-		$result   = $api->normalize_error_envelope( $response, null, $this->make_request( '/lp/v2/courses/1' ) );
+		$result   = $api->normalize_error_envelope( $response, null, $this->make_request( '/lp/v2/course/1' ) );
 
 		$this->assertSame( $response, $result );
 	}
