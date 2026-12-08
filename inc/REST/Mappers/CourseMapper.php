@@ -63,7 +63,7 @@ class CourseMapper {
 			'instructor'      => array(
 				'id'           => $author_id,
 				'display_name' => $author instanceof UserModel ? (string) $author->get_display_name() : '',
-				'avatar'       => $author_id ? (string) get_avatar_url( $author_id ) : '',
+				'avatar'       => $author instanceof usermodel ? (string) $author->get_avatar_url() : '',
 			),
 			'categories'      => self::map_terms( $course->get_categories() ),
 			'tags'            => self::map_terms( $course->get_tags() ),

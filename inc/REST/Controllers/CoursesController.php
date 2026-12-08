@@ -83,37 +83,45 @@ class CoursesController extends AbstractRestController {
 			);
 		};
 
-		return array_merge(
-			$params,
-			array(
-				'order'        => array(
-					'description' => esc_html__( 'Sort order. Only applies to date sorting; use price_low for cheapest first.', 'learnpress' ),
-					'type'        => 'string',
-					'default'     => 'desc',
-					'enum'        => array( 'asc', 'desc' ),
-				),
-				'order_by'     => array(
-					'description' => esc_html__( 'Sort by field.', 'learnpress' ),
-					'type'        => 'string',
-					'default'     => 'post_date_gmt',
-					'enum'        => array( 'post_date', 'post_date_gmt', 'post_title', 'post_title_desc', 'price', 'price_low', 'popular' ),
-				),
-				'c_search'     => $string( esc_html__( 'Search in course title.', 'learnpress' ) ),
-				'term_id'      => $string( esc_html__( 'Filter by course category term id(s), comma-separated.', 'learnpress' ) ),
-				'tag_id'       => $string( esc_html__( 'Filter by course tag term id(s), comma-separated.', 'learnpress' ) ),
-				'c_author'     => array(
-					'description'       => esc_html__( 'Filter by instructor (author) id.', 'learnpress' ),
-					'type'              => 'integer',
-					'sanitize_callback' => 'absint',
-				),
-				'c_authors'    => $string( esc_html__( 'Filter by instructor (author) id(s), comma-separated.', 'learnpress' ) ),
-				'c_level'      => $string( esc_html__( 'Filter by course level(s), comma-separated.', 'learnpress' ) ),
-				'c_type'       => $string( esc_html__( 'Filter by course type: online, offline.', 'learnpress' ) ),
-				'c_type_price' => $string( esc_html__( 'Filter by price type: free, paid.', 'learnpress' ) ),
-				'on_sale'      => $string( esc_html__( 'Only courses on sale.', 'learnpress' ) ),
-				'on_feature'   => $string( esc_html__( 'Only featured courses.', 'learnpress' ) ),
-				'sort_by'      => $string( esc_html__( 'Frontend filter: on_sale, on_free, on_paid, on_feature.', 'learnpress' ) ),
-				'lang'         => $string( esc_html__( 'Language code for multilingual sites (Polylang/WPML).', 'learnpress' ) ),
+		/**
+		 * Args of GET /courses.
+		 *
+		 * @param array $args
+		 */
+		return apply_filters(
+			'learn-press/rest-v2/courses/args',
+			array_merge(
+				$params,
+				array(
+					'order'        => array(
+						'description' => esc_html__( 'Sort order. Only applies to date sorting; use price_low for cheapest first.', 'learnpress' ),
+						'type'        => 'string',
+						'default'     => 'desc',
+						'enum'        => array( 'asc', 'desc' ),
+					),
+					'order_by'     => array(
+						'description' => esc_html__( 'Sort by field.', 'learnpress' ),
+						'type'        => 'string',
+						'default'     => 'post_date_gmt',
+						'enum'        => array( 'post_date', 'post_date_gmt', 'post_title', 'post_title_desc', 'price', 'price_low', 'popular' ),
+					),
+					'c_search'     => $string( esc_html__( 'Search in course title.', 'learnpress' ) ),
+					'term_id'      => $string( esc_html__( 'Filter by course category term id(s), comma-separated.', 'learnpress' ) ),
+					'tag_id'       => $string( esc_html__( 'Filter by course tag term id(s), comma-separated.', 'learnpress' ) ),
+					'c_author'     => array(
+						'description'       => esc_html__( 'Filter by instructor (author) id.', 'learnpress' ),
+						'type'              => 'integer',
+						'sanitize_callback' => 'absint',
+					),
+					'c_authors'    => $string( esc_html__( 'Filter by instructor (author) id(s), comma-separated.', 'learnpress' ) ),
+					'c_level'      => $string( esc_html__( 'Filter by course level(s), comma-separated.', 'learnpress' ) ),
+					'c_type'       => $string( esc_html__( 'Filter by course type: online, offline.', 'learnpress' ) ),
+					'c_type_price' => $string( esc_html__( 'Filter by price type: free, paid.', 'learnpress' ) ),
+					'on_sale'      => $string( esc_html__( 'Only courses on sale.', 'learnpress' ) ),
+					'on_feature'   => $string( esc_html__( 'Only featured courses.', 'learnpress' ) ),
+					'sort_by'      => $string( esc_html__( 'Frontend filter: on_sale, on_free, on_paid, on_feature.', 'learnpress' ) ),
+					'lang'         => $string( esc_html__( 'Language code for multilingual sites (Polylang/WPML).', 'learnpress' ) ),
+				)
 			)
 		);
 	}
