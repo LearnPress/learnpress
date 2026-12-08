@@ -94,8 +94,8 @@ function setup( t, screenHtml = doingHtml(), status = 'started', options = {} ) 
 	const dom = new JSDOM(
 		`<div id="popup-header"><div class="popup-header__inner"><div class="items-progress" data-total-items="4"><span class="items-completed">0</span><div class="learn-press-progress__active"></div></div></div></div>
 		<div id="popup-sidebar"><ul class="course-curriculum">
-			<li class="course-item course-item-20 status-started"><div class="course-item__status"><span class="completed"></span></div></li>
-			<li class="course-item course-item-21"><div class="course-item__status"><span class="completed"></span></div></li>
+			<li class="course-item current" data-item-id="20"><div class="course-item__status"><span class="course-item-ico in-progress"></span></div></li>
+			<li class="course-item" data-item-id="21"><div class="course-item__status"><span class="course-item-ico passed completed"></span></div></li>
 		</ul></div>
 		<div id="learn-press-user-quiz" class="lp-user-quiz" data-quiz-id="20" data-course-id="30" data-status="${ status }" data-text-yes="Đồng ý" data-text-cancel="Hủy" data-text-error="Lỗi">${ screenHtml }</div>`,
 		{ url: 'https://example.test/course/quiz/' }
@@ -575,10 +575,7 @@ test( 'submit quiz sends answers and time spend after confirm, updates curriculu
 	assert.equal( dom.window.localStorage.getItem( 'LP_Quiz_7_30_20_Answered' ), null );
 	assert.equal( dom.window.localStorage.getItem( 'LP_Quiz_7_30_20_Page' ), null );
 
-	const elItem = $( '.course-item-20' );
-	assert.ok( elItem.classList.contains( 'status-completed' ) );
-	assert.ok( elItem.classList.contains( 'passed' ) );
-	assert.ok( ! elItem.classList.contains( 'status-started' ) );
+	assert.equal( $( '.course-item[data-item-id="20"] .course-item__status span' ).className, 'course-item-ico passed completed' );
 	assert.equal( $( '.items-completed' ).textContent, '2' );
 	assert.equal( $( '.learn-press-progress__active' ).style.left, '-50%' );
 
