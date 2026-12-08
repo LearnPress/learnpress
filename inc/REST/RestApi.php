@@ -13,6 +13,9 @@
 namespace LearnPress\REST;
 
 use LearnPress\Helpers\Response;
+use LearnPress\REST\Auth\JwtAuthenticator;
+use LearnPress\REST\Controllers\AuthController;
+use LearnPress\REST\Controllers\CoursesController;
 use WP_REST_Response;
 
 defined( 'ABSPATH' ) || exit();
@@ -40,7 +43,7 @@ class RestApi {
 		add_action( 'rest_api_init', array( $this, 'register_controllers' ) );
 		add_filter( 'rest_post_dispatch', array( $this, 'normalize_error_envelope' ), 10, 3 );
 
-		$jwt_authenticator = new \LearnPress\REST\Auth\JwtAuthenticator();
+		$jwt_authenticator = new JwtAuthenticator();
 		$jwt_authenticator->register_hooks();
 	}
 
@@ -56,8 +59,8 @@ class RestApi {
 		$controllers = apply_filters(
 			'learn-press/rest-v2/controllers',
 			array(
-				\LearnPress\REST\Controllers\AuthController::class,
-				\LearnPress\REST\Controllers\CoursesController::class,
+				AuthController::class,
+				CoursesController::class,
 			)
 		);
 

@@ -2,14 +2,14 @@
 # This file is distributed under the same license as the LearnPress plugin.
 msgid ""
 msgstr ""
-"Project-Id-Version: LearnPress 4.5.1\n"
+"Project-Id-Version: LearnPress 4.5.2-beta-1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/learnpress\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-02T03:26:43+00:00\n"
+"POT-Creation-Date: 2026-12-07T03:31:30+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: learnpress\n"
@@ -125,14 +125,14 @@ msgstr ""
 #: config/settings/permalink.php:165
 #: config/wp-menus.php:64
 #: inc/TemplateHooks/Admin/AdminAddonsPage.php:831
-#: inc/TemplateHooks/Admin/AdminSettingsPage.php:324
+#: inc/TemplateHooks/Admin/AdminSettingsPage.php:323
 #: inc/TemplateHooks/CourseBuilder/BuilderPopupTemplate.php:328
 #: inc/TemplateHooks/CourseBuilder/Course/BuilderEditCourseTemplate.php:260
 #: inc/TemplateHooks/CourseBuilder/Lesson/BuilderEditLessonTemplate.php:158
 #: inc/TemplateHooks/CourseBuilder/Question/BuilderEditQuestionTemplate.php:203
 #: inc/TemplateHooks/CourseBuilder/Quiz/BuilderEditQuizTemplate.php:208
 #: inc/TemplateHooks/CourseBuilder/Settings/BuilderSettingsTemplate.php:57
-#: learnpress.php:922
+#: learnpress.php:932
 msgid "Settings"
 msgstr ""
 
@@ -178,7 +178,7 @@ msgid "Buy Now"
 msgstr ""
 
 #: assets/src/apps/js/blocks/course-elements/course-button-read-more/edit.js:87
-#: inc/rest-api/v1/frontend/class-lp-rest-courses-controller.php:270
+#: inc/rest-api/v1/frontend/class-lp-rest-courses-controller.php:271
 msgid "Read more"
 msgstr ""
 
@@ -341,7 +341,7 @@ msgstr ""
 #: assets/src/apps/js/blocks/course-elements/course-material/edit.js:37
 #: assets/src/apps/js/blocks/courses/list-courses/edit.js:40
 #: config/elementor/course/list-courses-by-page.php:172
-#: inc/TemplateHooks/Course/ListCoursesTemplate.php:442
+#: inc/TemplateHooks/Course/ListCoursesTemplate.php:449
 msgid "Load more"
 msgstr ""
 
@@ -605,6 +605,10 @@ msgstr ""
 
 #: assets/src/apps/js/blocks/instructor-elements/instructor-social/edit.js:21
 msgid "Add nofollow attribute"
+msgstr ""
+
+#: assets/src/apps/js/blocks/notifications/edit.js:13
+msgid "Notifications"
 msgstr ""
 
 #: assets/src/apps/js/blocks/single-course-legacy/edit.js:11
@@ -976,8 +980,8 @@ msgstr ""
 
 #. Plugin Name of the plugin
 #: learnpress.php
-#: inc/admin/class-lp-admin.php:165
-#: inc/admin/class-lp-admin.php:173
+#: inc/admin/class-lp-admin.php:166
+#: inc/admin/class-lp-admin.php:174
 #: inc/admin/lp-admin-functions.php:1451
 #: inc/admin/settings/class-lp-settings-emails.php:157
 #: inc/admin/views/help-center/data-online.php:83
@@ -1018,7 +1022,7 @@ msgstr ""
 #: config/profile-tabs.php:18
 #: config/settings/permalink.php:99
 #: inc/admin/class-lp-admin-assets.php:191
-#: inc/admin/class-lp-admin.php:33
+#: inc/admin/class-lp-admin.php:34
 #: inc/admin/views/tools/course/html-reset-course-progress.php:74
 #: inc/class-lp-page-controller.php:251
 #: inc/custom-post-types/course.php:54
@@ -1489,12 +1493,12 @@ msgid "Newest"
 msgstr ""
 
 #: config/elementor/course/list-courses-by-page.php:141
-#: inc/TemplateHooks/Course/ListCoursesTemplate.php:636
+#: inc/TemplateHooks/Course/ListCoursesTemplate.php:643
 msgid "Title a-z"
 msgstr ""
 
 #: config/elementor/course/list-courses-by-page.php:142
-#: inc/TemplateHooks/Course/ListCoursesTemplate.php:637
+#: inc/TemplateHooks/Course/ListCoursesTemplate.php:644
 msgid "Title z-a"
 msgstr ""
 
@@ -1508,7 +1512,7 @@ msgstr ""
 
 #: config/elementor/course/list-courses-by-page.php:145
 #: config/elementor/course/list-courses.php:74
-#: inc/TemplateHooks/Course/ListCoursesTemplate.php:640
+#: inc/TemplateHooks/Course/ListCoursesTemplate.php:647
 msgid "Popular"
 msgstr ""
 
@@ -3930,7 +3934,7 @@ msgid "Statistics"
 msgstr ""
 
 #: config/wp-menus.php:54
-#: learnpress.php:932
+#: learnpress.php:942
 msgid "Add-ons"
 msgstr ""
 
@@ -3961,7 +3965,7 @@ msgid "LearnPress Themes"
 msgstr ""
 
 #: config/wp-menus.php:94
-#: inc/TemplateHooks/Admin/AdminToolsPage.php:89
+#: inc/TemplateHooks/Admin/AdminToolsPage.php:99
 msgid "Tools"
 msgstr ""
 
@@ -4310,7 +4314,7 @@ msgstr ""
 #: inc/TemplateHooks/Admin/AdminStudentNotesTemplate.php:201
 #: inc/TemplateHooks/Admin/AdminStudentNotesTemplate.php:272
 #: inc/TemplateHooks/Admin/AdminStudentNotesTemplate.php:381
-#: inc/TemplateHooks/Course/ListCoursesTemplate.php:887
+#: inc/TemplateHooks/Course/ListCoursesTemplate.php:903
 #: inc/TemplateHooks/Course/SingleCourseModernLayout.php:203
 #: inc/TemplateHooks/Course/SingleCourseTemplate.php:499
 #: inc/TemplateHooks/Course/SingleCourseTemplate.php:524
@@ -4837,81 +4841,81 @@ msgstr ""
 msgid "Sorry, you are not allowed to manage webhooks."
 msgstr ""
 
-#: inc/admin/class-lp-admin.php:34
+#: inc/admin/class-lp-admin.php:35
 #: inc/admin/views/statistics/users.php:16
 #: inc/TemplateHooks/Admin/AdminStatisticsReportTable.php:62
 msgid "Instructors"
 msgstr ""
 
-#: inc/admin/class-lp-admin.php:35
+#: inc/admin/class-lp-admin.php:36
 msgid "Single Instructors"
 msgstr ""
 
-#: inc/admin/class-lp-admin.php:36
+#: inc/admin/class-lp-admin.php:37
 #: inc/admin/settings/class-lp-settings-profile.php:26
 #: inc/Shortcodes/class-lp-shortcode-profile.php:85
 msgid "Profile"
 msgstr ""
 
-#: inc/admin/class-lp-admin.php:37
+#: inc/admin/class-lp-admin.php:38
 msgid "Checkout"
 msgstr ""
 
-#: inc/admin/class-lp-admin.php:38
+#: inc/admin/class-lp-admin.php:39
 #: inc/admin/settings/email-groups/class-lp-settings-become-teacher-emails.php:23
 msgid "Become an Instructor"
 msgstr ""
 
-#: inc/admin/class-lp-admin.php:120
+#: inc/admin/class-lp-admin.php:121
 msgid "Available Courses"
 msgstr ""
 
-#: inc/admin/class-lp-admin.php:436
+#: inc/admin/class-lp-admin.php:437
 #, php-format
 msgid "LearnPress Pages (%d)"
 msgstr ""
 
-#: inc/admin/class-lp-admin.php:492
+#: inc/admin/class-lp-admin.php:493
 msgctxt "pending-request"
 msgid "Accept"
 msgstr ""
 
-#: inc/admin/class-lp-admin.php:497
+#: inc/admin/class-lp-admin.php:498
 msgctxt "pending-request"
 msgid "Deny"
 msgstr ""
 
-#: inc/admin/class-lp-admin.php:617
+#: inc/admin/class-lp-admin.php:618
 #, php-format
 msgid "Pending Request %s"
 msgstr ""
 
-#: inc/admin/class-lp-admin.php:676
+#: inc/admin/class-lp-admin.php:677
 #, php-format
 msgid "A user has %s to become a teacher."
 msgstr ""
 
-#: inc/admin/class-lp-admin.php:726
+#: inc/admin/class-lp-admin.php:727
 #, php-format
 msgid "If you like <strong>LearnPress</strong> please leave us a %1$s&#9733;&#9733;&#9733;&#9733;&#9733;%2$s rating. A huge thanks from the LearnPress team for your generosity."
 msgstr ""
 
-#: inc/admin/class-lp-admin.php:730
+#: inc/admin/class-lp-admin.php:731
 msgid "Thanks :)"
 msgstr ""
 
-#: inc/admin/class-lp-admin.php:914
+#: inc/admin/class-lp-admin.php:915
 msgid "Permalink is only available when the course of this item is published."
 msgstr ""
 
-#: inc/admin/class-lp-admin.php:951
+#: inc/admin/class-lp-admin.php:952
 #: inc/Ajax/CourseBuilder/CourseBuilderAjax.php:229
 #: inc/TemplateHooks/CourseBuilder/Lesson/BuilderEditLessonTemplate.php:325
 #: inc/TemplateHooks/CourseBuilder/Quiz/BuilderEditQuizTemplate.php:470
 msgid "Permalink is only available if the item is already assigned to a course."
 msgstr ""
 
-#: inc/admin/class-lp-admin.php:1034
+#: inc/admin/class-lp-admin.php:1035
 #: inc/TemplateHooks/CourseBuilder/CourseBuilderTemplate.php:737
 #: inc/TemplateHooks/CourseBuilder/CourseBuilderTemplate.php:756
 msgid "Edit with Course Builder"
@@ -5063,8 +5067,8 @@ msgstr ""
 
 #: inc/admin/class-lp-setup-wizard.php:239
 #: inc/admin/views/setup/steps/finish.php:38
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:104
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:108
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:105
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:109
 msgid "PayPal"
 msgstr ""
 
@@ -5629,7 +5633,7 @@ msgstr ""
 
 #: inc/admin/views/help-center/html-help-center.php:38
 #: inc/admin/views/setup/steps/finish.php:308
-#: learnpress.php:927
+#: learnpress.php:937
 msgid "Documentation"
 msgstr ""
 
@@ -5824,13 +5828,13 @@ msgid "Repurchase action"
 msgstr ""
 
 #: inc/admin/views/meta-boxes/course/settings.php:199
-#: inc/Services/UserCourseService.php:214
+#: inc/Services/UserCourseService.php:215
 #: inc/TemplateHooks/Course/AdminEditSettingTemplate.php:256
 msgid "Reset course progress"
 msgstr ""
 
 #: inc/admin/views/meta-boxes/course/settings.php:200
-#: inc/Services/UserCourseService.php:215
+#: inc/Services/UserCourseService.php:216
 #: inc/TemplateHooks/Course/AdminEditSettingTemplate.php:257
 msgid "Keep course progress"
 msgstr ""
@@ -7963,6 +7967,7 @@ msgstr ""
 #: inc/MCP/Domain/SectionTools.php:107
 #: inc/MCP/Support/Validator.php:200
 #: inc/MCP/Support/Validator.php:216
+#: inc/REST/Controllers/CoursesController.php:191
 msgid "Course not found."
 msgstr ""
 
@@ -8156,13 +8161,13 @@ msgid "Invalid request data."
 msgstr ""
 
 #: inc/Ajax/AI/OpenAiAjax.php:59
-#: inc/Ajax/AI/OpenAiAjax.php:86
-#: inc/Ajax/AI/OpenAiAjax.php:128
-#: inc/Ajax/AI/OpenAiAjax.php:251
-#: inc/Ajax/AI/OpenAiAjax.php:299
-#: inc/Ajax/AI/OpenAiAjax.php:382
-#: inc/Ajax/AI/OpenAiAjax.php:466
-#: inc/Ajax/AI/OpenAiAjax.php:493
+#: inc/Ajax/AI/OpenAiAjax.php:87
+#: inc/Ajax/AI/OpenAiAjax.php:129
+#: inc/Ajax/AI/OpenAiAjax.php:252
+#: inc/Ajax/AI/OpenAiAjax.php:302
+#: inc/Ajax/AI/OpenAiAjax.php:385
+#: inc/Ajax/AI/OpenAiAjax.php:469
+#: inc/Ajax/AI/OpenAiAjax.php:496
 #: inc/Ajax/Order/ExportOrderCSVAjax.php:47
 #: inc/MCP/Support/Errors.php:65
 #: inc/TemplateHooks/Admin/Notices/AdminNotesTemplate.php:74
@@ -8171,70 +8176,70 @@ msgstr ""
 msgid "You do not have permission to perform this action."
 msgstr ""
 
-#: inc/Ajax/AI/OpenAiAjax.php:68
-#: inc/Ajax/AI/OpenAiAjax.php:281
+#: inc/Ajax/AI/OpenAiAjax.php:69
+#: inc/Ajax/AI/OpenAiAjax.php:284
 msgid "Generate prompt successfully!"
 msgstr ""
 
-#: inc/Ajax/AI/OpenAiAjax.php:102
+#: inc/Ajax/AI/OpenAiAjax.php:103
 msgid "Error: no data structure course generated!"
 msgstr ""
 
-#: inc/Ajax/AI/OpenAiAjax.php:110
-#: inc/Ajax/AI/OpenAiAjax.php:360
+#: inc/Ajax/AI/OpenAiAjax.php:111
+#: inc/Ajax/AI/OpenAiAjax.php:363
 msgid "Generate course successfully!"
 msgstr ""
 
-#: inc/Ajax/AI/OpenAiAjax.php:136
+#: inc/Ajax/AI/OpenAiAjax.php:137
 msgid "Invalid data to create course!"
 msgstr ""
 
-#: inc/Ajax/AI/OpenAiAjax.php:231
-#: inc/Services/UserCourseService.php:124
+#: inc/Ajax/AI/OpenAiAjax.php:232
+#: inc/Services/UserCourseService.php:125
 msgid "Redirecting..."
 msgstr ""
 
-#: inc/Ajax/AI/OpenAiAjax.php:233
+#: inc/Ajax/AI/OpenAiAjax.php:234
 msgid "Create Course Successfully! Redirecting to course detail..."
 msgstr ""
 
-#: inc/Ajax/AI/OpenAiAjax.php:322
+#: inc/Ajax/AI/OpenAiAjax.php:325
 msgid "Error: No data was generated. The requested data may be large, increase the Max Tokens in settings and try again."
 msgstr ""
 
-#: inc/Ajax/AI/OpenAiAjax.php:434
+#: inc/Ajax/AI/OpenAiAjax.php:437
 msgid "Apply Image"
 msgstr ""
 
-#: inc/Ajax/AI/OpenAiAjax.php:443
+#: inc/Ajax/AI/OpenAiAjax.php:446
 msgid "Generate image successfully!"
 msgstr ""
 
-#: inc/Ajax/AI/OpenAiAjax.php:480
+#: inc/Ajax/AI/OpenAiAjax.php:483
 msgid "Invalid post ID."
 msgstr ""
 
-#: inc/Ajax/AI/OpenAiAjax.php:488
+#: inc/Ajax/AI/OpenAiAjax.php:491
 msgid "Invalid course ID."
 msgstr ""
 
-#: inc/Ajax/AI/OpenAiAjax.php:499
+#: inc/Ajax/AI/OpenAiAjax.php:502
 msgid "Invalid post type."
 msgstr ""
 
-#: inc/Ajax/AI/OpenAiAjax.php:514
+#: inc/Ajax/AI/OpenAiAjax.php:517
 msgid "Invalid image data."
 msgstr ""
 
-#: inc/Ajax/AI/OpenAiAjax.php:525
+#: inc/Ajax/AI/OpenAiAjax.php:528
 msgid "Decoded data is not a valid image."
 msgstr ""
 
-#: inc/Ajax/AI/OpenAiAjax.php:531
+#: inc/Ajax/AI/OpenAiAjax.php:534
 msgid "No image data provided."
 msgstr ""
 
-#: inc/Ajax/AI/OpenAiAjax.php:567
+#: inc/Ajax/AI/OpenAiAjax.php:570
 msgid "Apply image successfully!"
 msgstr ""
 
@@ -8495,7 +8500,7 @@ msgid "Insert quiz successfully"
 msgstr ""
 
 #: inc/Ajax/CourseBuilder/CourseBuilderAjax.php:1741
-#: inc/Models/UserItems/UserQuizModel.php:615
+#: inc/Models/UserItems/UserQuizModel.php:626
 msgid "Quiz is invalid"
 msgstr ""
 
@@ -8565,7 +8570,7 @@ msgstr ""
 
 #: inc/Ajax/CourseBuilder/CourseBuilderAjax.php:1967
 #: inc/Ajax/EditQuestionAjax.php:98
-#: inc/Models/QuizPostModel.php:278
+#: inc/Models/QuizPostModel.php:281
 #: inc/TemplateHooks/Admin/AdminEditQizTemplate.php:356
 #: inc/TemplateHooks/Admin/AdminEditQuestionTemplate.php:342
 msgid "Question title is required"
@@ -8581,8 +8586,8 @@ msgstr ""
 #: inc/Ajax/EditQuestionAjax.php:93
 #: inc/Ajax/EditQuestionAjax.php:181
 #: inc/Models/Question/QuestionAnswerModel.php:251
-#: inc/Models/QuizPostModel.php:368
-#: inc/Models/QuizPostModel.php:428
+#: inc/Models/QuizPostModel.php:371
+#: inc/Models/QuizPostModel.php:431
 #: inc/TemplateHooks/Admin/AdminEditQuestionTemplate.php:92
 #: inc/TemplateHooks/CourseBuilder/Question/BuilderEditQuestionTemplate.php:60
 msgid "Question not found"
@@ -8769,12 +8774,12 @@ msgid "Only lesson can be set preview"
 msgstr ""
 
 #: inc/Ajax/EditQuestionAjax.php:127
-#: inc/Models/QuizPostModel.php:282
+#: inc/Models/QuizPostModel.php:285
 msgid "Invalid question type"
 msgstr ""
 
 #: inc/Ajax/EditQuestionAjax.php:140
-#: inc/Models/QuizPostModel.php:331
+#: inc/Models/QuizPostModel.php:334
 msgid "Question type not found"
 msgstr ""
 
@@ -9105,7 +9110,7 @@ msgid "User quiz is invalid!"
 msgstr ""
 
 #: inc/Ajax/UserQuizAjax.php:254
-#: inc/Models/UserItems/UserQuizModel.php:619
+#: inc/Models/UserItems/UserQuizModel.php:630
 msgid "Instant check is disable"
 msgstr ""
 
@@ -9133,7 +9138,7 @@ msgstr ""
 #: inc/rest-api/v1/frontend/class-lp-rest-users-controller.php:334
 #: inc/rest-api/v1/frontend/class-lp-rest-users-controller.php:457
 #: inc/rest-api/v1/frontend/class-lp-rest-users-controller.php:461
-#: inc/Services/UserCourseService.php:60
+#: inc/Services/UserCourseService.php:61
 msgid "This content is password protected."
 msgstr ""
 
@@ -9418,112 +9423,112 @@ msgstr ""
 msgid "Timezone:"
 msgstr ""
 
-#: inc/class-lp-forms-handler.php:33
-#: inc/class-lp-forms-handler.php:267
+#: inc/class-lp-forms-handler.php:34
+#: inc/class-lp-forms-handler.php:268
 msgid "Please enter a valid account username."
 msgstr ""
 
-#: inc/class-lp-forms-handler.php:40
-#: inc/class-lp-forms-handler.php:257
+#: inc/class-lp-forms-handler.php:41
+#: inc/class-lp-forms-handler.php:258
 msgid "Please provide a valid email address."
 msgstr ""
 
-#: inc/class-lp-forms-handler.php:47
+#: inc/class-lp-forms-handler.php:48
 msgid "Your email does not exist!"
 msgstr ""
 
-#: inc/class-lp-forms-handler.php:55
+#: inc/class-lp-forms-handler.php:56
 msgid "Thank you! Your message has been sent."
 msgstr ""
 
-#: inc/class-lp-forms-handler.php:94
+#: inc/class-lp-forms-handler.php:95
 msgid "Error:"
 msgstr ""
 
-#: inc/class-lp-forms-handler.php:94
+#: inc/class-lp-forms-handler.php:95
 msgid "A username is required"
 msgstr ""
 
-#: inc/class-lp-forms-handler.php:132
+#: inc/class-lp-forms-handler.php:133
 msgid "Login successfully!"
 msgstr ""
 
-#: inc/class-lp-forms-handler.php:195
+#: inc/class-lp-forms-handler.php:196
 msgid "I need to become an instructor"
 msgstr ""
 
-#: inc/class-lp-forms-handler.php:210
+#: inc/class-lp-forms-handler.php:211
 msgid " was successfully created!"
 msgstr ""
 
-#: inc/class-lp-forms-handler.php:213
+#: inc/class-lp-forms-handler.php:214
 msgid "Your request to become an instructor has been sent. We will get back to you soon!"
 msgstr ""
 
-#: inc/class-lp-forms-handler.php:253
+#: inc/class-lp-forms-handler.php:254
 msgid "System WordPress does not allow register."
 msgstr ""
 
-#: inc/class-lp-forms-handler.php:261
+#: inc/class-lp-forms-handler.php:262
 msgid "An account is already registered with your email address."
 msgstr ""
 
-#: inc/class-lp-forms-handler.php:272
+#: inc/class-lp-forms-handler.php:273
 msgid "An account is already registered with that username. Please choose another one."
 msgstr ""
 
-#: inc/class-lp-forms-handler.php:282
+#: inc/class-lp-forms-handler.php:283
 msgid "Please enter an account password."
 msgstr ""
 
-#: inc/class-lp-forms-handler.php:286
+#: inc/class-lp-forms-handler.php:287
 msgid "Password must contain at least six characters."
 msgstr ""
 
-#: inc/class-lp-forms-handler.php:290
+#: inc/class-lp-forms-handler.php:291
 msgid "Password can not contain spaces!"
 msgstr ""
 
-#: inc/class-lp-forms-handler.php:294
+#: inc/class-lp-forms-handler.php:295
 msgid "Please enter confirm password."
 msgstr ""
 
-#: inc/class-lp-forms-handler.php:298
+#: inc/class-lp-forms-handler.php:299
 msgid "Password and Confirm Password does not match!"
 msgstr ""
 
-#: inc/class-lp-forms-handler.php:305
-#: inc/class-lp-forms-handler.php:421
+#: inc/class-lp-forms-handler.php:306
+#: inc/class-lp-forms-handler.php:422
 msgid " is required field."
 msgstr ""
 
-#: inc/class-lp-forms-handler.php:394
+#: inc/class-lp-forms-handler.php:395
 msgid "Email is required"
 msgstr ""
 
-#: inc/class-lp-forms-handler.php:398
+#: inc/class-lp-forms-handler.php:399
 msgid "Display name is required"
 msgstr ""
 
-#: inc/class-lp-forms-handler.php:402
-#: inc/class-lp-forms-handler.php:406
+#: inc/class-lp-forms-handler.php:403
+#: inc/class-lp-forms-handler.php:407
 msgid "Due to privacy concerns, the display name cannot be changed to an email address."
 msgstr ""
 
-#: inc/class-lp-forms-handler.php:408
+#: inc/class-lp-forms-handler.php:409
 msgid "This email address is already registered."
 msgstr ""
 
-#: inc/class-lp-forms-handler.php:445
+#: inc/class-lp-forms-handler.php:446
 msgid "Enter a username or email address."
 msgstr ""
 
-#: inc/class-lp-forms-handler.php:465
-#: inc/class-lp-forms-handler.php:469
+#: inc/class-lp-forms-handler.php:466
+#: inc/class-lp-forms-handler.php:470
 msgid "Invalid username or email."
 msgstr ""
 
-#: inc/class-lp-forms-handler.php:480
+#: inc/class-lp-forms-handler.php:481
 msgid "Password reset is not allowed for this user."
 msgstr ""
 
@@ -10126,7 +10131,7 @@ msgstr ""
 msgid "There was no quiz found in the trash"
 msgstr ""
 
-#: inc/Databases/class-lp-course-json-db.php:144
+#: inc/Databases/class-lp-course-json-db.php:153
 msgid "Invalid ID!"
 msgstr ""
 
@@ -10636,17 +10641,17 @@ msgid "Missing subscription plan name."
 msgstr ""
 
 #: inc/gateways/class-lp-gateway-abstract.php:484
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:1142
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:1153
 msgid "Invalid subscription amount."
 msgstr ""
 
 #: inc/gateways/class-lp-gateway-abstract.php:488
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:1082
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:1093
 msgid "Invalid subscription setup fee."
 msgstr ""
 
 #: inc/gateways/class-lp-gateway-abstract.php:492
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:1147
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:1158
 msgid "Missing subscription currency."
 msgstr ""
 
@@ -10700,7 +10705,7 @@ msgstr ""
 #: inc/gateways/class-lp-gateway-abstract.php:892
 #: inc/gateways/class-lp-gateway-abstract.php:916
 #: inc/gateways/class-lp-gateway-abstract.php:940
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:2061
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:2097
 #, php-format
 msgid "Subscription ID: %s"
 msgstr ""
@@ -10756,192 +10761,196 @@ msgstr ""
 msgid "Payment can be made upon delivery."
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:105
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:106
 msgid "Make a payment via Paypal."
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:109
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:110
 msgid "Pay with PayPal"
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:292
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:293
 msgid "Paypal Client id is required."
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:296
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:297
 msgid "Paypal Client secret is required"
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:330
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:331
 msgid "Invalid PayPal access token"
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:408
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:409
 msgid "Invalid Paypal checkout url"
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:445
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:577
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:446
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:588
 msgid "PayPal error"
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:454
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:455
 msgid "Invalid Paypal checkout"
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:515
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:516
 msgid "PayPal capture is not completed."
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:517
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:518
 msgid "PayPal capture does not belong to this order."
 msgstr ""
 
 #. translators: 1: captured amount, 2: order total
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:524
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:525
 #, php-format
 msgid "PayPal captured amount %1$s does not match order total %2$s."
 msgstr ""
 
 #. translators: 1: capture id, 2: date, 3: timezone
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:587
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:598
 #, php-format
 msgid "PayPal payment %1$s completed at %2$s %3$s"
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:724
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:979
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:1039
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:1351
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:735
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:990
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:1050
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:1362
 msgid "PayPal subscriptions are disabled."
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:777
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:788
 msgid "Invalid PayPal product response."
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:873
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:884
 msgid "Invalid PayPal plan response."
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:880
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:891
 msgid "PayPal subscription plan created."
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:984
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:1044
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:995
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:1055
 msgid "Missing subscription plan id."
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:1007
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:1018
 msgid "Get plan: "
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:1018
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:1029
 msgid "PayPal subscription plan fetched."
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:1071
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:1082
 msgid "Invalid PayPal subscription plan status."
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:1118
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:1129
 msgid "Update plan: "
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:1128
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:1139
 msgid "PayPal plan interval cannot be changed. Create a new plan instead."
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:1135
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:1146
 msgid "PayPal plan interval count cannot be changed. Create a new plan instead."
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:1194
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:1205
 msgid "Update plan pricing: "
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:1201
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:1212
 msgid "PayPal subscription plan updated."
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:1224
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:1235
 msgid "PayPal subscription plan deactivated."
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:1356
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:1367
 msgid "PayPal subscription plan ID is invalid."
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:1451
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:1462
 msgid "Pay PayPal subscription: "
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:1457
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:1468
 msgid "Invalid PayPal subscription response."
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:1742
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:1746
+msgid "PayPal webhook is busy."
+msgstr ""
+
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:1778
 msgid "PayPal webhook event already processed."
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:1865
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:1901
 msgid "PayPal webhook verification failed."
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:1897
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:1933
 msgid "LearnPress order is invalid."
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:1917
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:1953
 msgid "Ignore lp order completed with subscription activated."
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:1984
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:2020
 msgid "LP PayPal get status from webhook is invalid."
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:2019
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:2055
 msgid "PayPal setup fee/renew payment resource is invalid."
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:2025
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:2061
 msgid "PayPal billing agreement ID is invalid."
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:2032
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:2068
 msgid "PayPal billing subscription not same with subscription on LP Order."
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:2058
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:2094
 msgid "PayPal payment setup fee/renew success created at"
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:2099
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:2135
 msgid "PayPal subscription created at"
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:2102
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:2138
 #, php-format
 msgid "Link payment: %s"
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:2149
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:2185
 msgid "Missing PayPal capture id to refund."
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:2194
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:2230
 #, php-format
 msgid "PayPal refund completed at %1$s %2$s"
 msgstr ""
 
-#: inc/gateways/paypal/class-lp-gateway-paypal.php:2201
+#: inc/gateways/paypal/class-lp-gateway-paypal.php:2237
 msgid "PayPal refund something went wrong."
 msgstr ""
 
 #: inc/Gutenberg/Blocks/Courses/CourseItemTemplateBlock.php:61
 #: inc/Shortcodes/Courses/ListCoursesShortcode.php:64
-#: inc/TemplateHooks/Course/ListCoursesTemplate.php:187
+#: inc/TemplateHooks/Course/ListCoursesTemplate.php:194
 #: inc/TemplateHooks/CourseBuilder/Course/BuilderListCoursesTemplate.php:251
 msgid "No courses found"
 msgstr ""
@@ -10956,7 +10965,7 @@ msgid "Capacity"
 msgstr ""
 
 #: inc/Gutenberg/Blocks/SingleCourseElements/CourseCategoriesBlockType.php:68
-#: inc/TemplateHooks/Course/ListCoursesTemplate.php:372
+#: inc/TemplateHooks/Course/ListCoursesTemplate.php:379
 #: inc/TemplateHooks/Course/SingleCourseModernLayout.php:89
 #: inc/TemplateHooks/CourseBuilder/Course/BuilderListCoursesTemplate.php:389
 #: inc/TemplateHooks/CourseBuilder/Dashboard/BuilderDashboardTemplate.php:485
@@ -10969,7 +10978,7 @@ msgid "Delivery type"
 msgstr ""
 
 #: inc/Gutenberg/Blocks/SingleCourseElements/CourseInstructorBlockType.php:61
-#: inc/TemplateHooks/Course/ListCoursesTemplate.php:389
+#: inc/TemplateHooks/Course/ListCoursesTemplate.php:396
 #: inc/TemplateHooks/Course/SingleCourseModernLayout.php:121
 #: inc/TemplateHooks/CourseBuilder/Course/BuilderListCoursesTemplate.php:427
 #: inc/TemplateHooks/CourseBuilder/Dashboard/BuilderDashboardTemplate.php:504
@@ -11044,6 +11053,7 @@ msgid "Home"
 msgstr ""
 
 #: inc/jwt/includes/class-jwt-public.php:45
+#: inc/REST/Controllers/AuthController.php:54
 msgid "The username of the user."
 msgstr ""
 
@@ -11172,7 +11182,7 @@ msgstr ""
 #: inc/jwt/rest-api/version1/class-lp-rest-section-items-v1-controller.php:230
 #: inc/jwt/rest-api/version1/class-lp-rest-sections-v1-controller.php:131
 #: inc/jwt/rest-api/version1/class-lp-rest-users-v1-controller.php:49
-#: inc/rest-api/v1/frontend/class-lp-rest-courses-controller.php:115
+#: inc/rest-api/v1/frontend/class-lp-rest-courses-controller.php:116
 #: inc/rest-api/v1/frontend/class-lp-rest-material-controller.php:30
 #: inc/rest-api/v1/frontend/class-lp-rest-material-controller.php:74
 #: inc/rest-api/v1/frontend/class-lp-rest-settings-controller.php:23
@@ -11211,8 +11221,8 @@ msgid "The receipt has already been used."
 msgstr ""
 
 #: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:429
-#: inc/Services/UserCourseService.php:89
-#: inc/Services/UserCourseService.php:181
+#: inc/Services/UserCourseService.php:90
+#: inc/Services/UserCourseService.php:182
 msgid "Error: The course cannot be added to the cart."
 msgstr ""
 
@@ -11226,6 +11236,7 @@ msgstr ""
 #: inc/jwt/rest-api/version1/class-lp-rest-lessons-v1-controller.php:419
 #: inc/jwt/rest-api/version1/class-lp-rest-quiz-v1-controller.php:433
 #: inc/Models/WPTables/LessonsTable.php:181
+#: inc/REST/Mappers/CourseMapper.php:58
 #: inc/TemplateHooks/Course/SingleCourseTemplate.php:652
 #: inc/TemplateHooks/CourseBuilder/Quiz/BuilderListQuizzesTemplate.php:258
 #: inc/WPGDPR/ExportPersonalData.php:392
@@ -11495,6 +11506,7 @@ msgstr ""
 
 #: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1752
 #: inc/jwt/rest-api/version1/class-lp-rest-sections-v1-controller.php:14
+#: inc/REST/Controllers/CoursesController.php:60
 msgid "Course ID."
 msgstr ""
 
@@ -12845,12 +12857,12 @@ msgstr ""
 msgid "False"
 msgstr ""
 
-#: inc/Models/QuizPostModel.php:361
-#: inc/Models/QuizPostModel.php:407
+#: inc/Models/QuizPostModel.php:364
+#: inc/Models/QuizPostModel.php:410
 msgid "Question IDs are required"
 msgstr ""
 
-#: inc/Models/QuizPostModel.php:433
+#: inc/Models/QuizPostModel.php:436
 msgid "Question not found in quiz"
 msgstr ""
 
@@ -12894,75 +12906,79 @@ msgstr ""
 msgid "You have not started course"
 msgstr ""
 
-#: inc/Models/UserItems/UserQuizModel.php:202
-#: inc/Models/UserItems/UserQuizModel.php:409
-#: inc/Models/UserItems/UserQuizModel.php:710
+#: inc/Models/UserItems/UserQuizModel.php:166
+msgid "The quiz is starting, please try again."
+msgstr ""
+
+#: inc/Models/UserItems/UserQuizModel.php:213
+#: inc/Models/UserItems/UserQuizModel.php:420
+#: inc/Models/UserItems/UserQuizModel.php:721
 msgid "Quiz result is invalid."
 msgstr ""
 
-#: inc/Models/UserItems/UserQuizModel.php:304
-#: inc/Models/UserItems/UserQuizModel.php:378
-#: inc/Models/UserItems/UserQuizModel.php:431
+#: inc/Models/UserItems/UserQuizModel.php:315
+#: inc/Models/UserItems/UserQuizModel.php:389
+#: inc/Models/UserItems/UserQuizModel.php:442
 msgid "User is invalid."
 msgstr ""
 
-#: inc/Models/UserItems/UserQuizModel.php:306
-#: inc/Models/UserItems/UserQuizModel.php:380
-#: inc/Models/UserItems/UserQuizModel.php:433
+#: inc/Models/UserItems/UserQuizModel.php:317
+#: inc/Models/UserItems/UserQuizModel.php:391
+#: inc/Models/UserItems/UserQuizModel.php:444
 msgid "Course is invalid."
 msgstr ""
 
-#: inc/Models/UserItems/UserQuizModel.php:308
-#: inc/Models/UserItems/UserQuizModel.php:382
-#: inc/Models/UserItems/UserQuizModel.php:437
+#: inc/Models/UserItems/UserQuizModel.php:319
+#: inc/Models/UserItems/UserQuizModel.php:393
+#: inc/Models/UserItems/UserQuizModel.php:448
 msgid "Quiz is invalid."
 msgstr ""
 
-#: inc/Models/UserItems/UserQuizModel.php:321
+#: inc/Models/UserItems/UserQuizModel.php:332
 msgid "You have already started the quiz."
 msgstr ""
 
-#: inc/Models/UserItems/UserQuizModel.php:329
-#: inc/Models/UserItems/UserQuizModel.php:443
+#: inc/Models/UserItems/UserQuizModel.php:340
+#: inc/Models/UserItems/UserQuizModel.php:454
 #: inc/user/class-lp-user.php:541
 msgid "Please enroll in the course before starting the quiz."
 msgstr ""
 
-#: inc/Models/UserItems/UserQuizModel.php:388
-#: inc/Models/UserItems/UserQuizModel.php:625
+#: inc/Models/UserItems/UserQuizModel.php:399
+#: inc/Models/UserItems/UserQuizModel.php:636
 msgid "User is not enrolled in the course."
 msgstr ""
 
-#: inc/Models/UserItems/UserQuizModel.php:397
+#: inc/Models/UserItems/UserQuizModel.php:408
 msgid "You have completed this quiz."
 msgstr ""
 
-#: inc/Models/UserItems/UserQuizModel.php:402
+#: inc/Models/UserItems/UserQuizModel.php:413
 msgid "Quiz must start."
 msgstr ""
 
-#: inc/Models/UserItems/UserQuizModel.php:452
+#: inc/Models/UserItems/UserQuizModel.php:463
 msgid "You have not completed the quiz."
 msgstr ""
 
-#: inc/Models/UserItems/UserQuizModel.php:459
+#: inc/Models/UserItems/UserQuizModel.php:470
 msgid "You have exceeded the number of retakes."
 msgstr ""
 
-#: inc/Models/UserItems/UserQuizModel.php:610
+#: inc/Models/UserItems/UserQuizModel.php:621
 msgid "The quiz is not in progress."
 msgstr ""
 
-#: inc/Models/UserItems/UserQuizModel.php:634
+#: inc/Models/UserItems/UserQuizModel.php:645
 msgid "This question is already selected"
 msgstr ""
 
-#: inc/Models/UserItems/UserQuizModel.php:660
+#: inc/Models/UserItems/UserQuizModel.php:671
 #: inc/user-item/class-lp-user-item-quiz.php:767
 msgid "The question is invalid!"
 msgstr ""
 
-#: inc/Models/UserItems/UserQuizModel.php:667
+#: inc/Models/UserItems/UserQuizModel.php:678
 #: inc/user-item/class-lp-user-item-quiz.php:772
 msgid "Cannot check the answer to the question."
 msgstr ""
@@ -13364,18 +13380,18 @@ msgstr ""
 msgid "Unassigned users from courses successfully."
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-courses-controller.php:438
-#: inc/TemplateHooks/Course/ListCoursesTemplate.php:561
+#: inc/rest-api/v1/frontend/class-lp-rest-courses-controller.php:439
+#: inc/TemplateHooks/Course/ListCoursesTemplate.php:568
 msgid "Showing only one result"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-courses-controller.php:441
+#: inc/rest-api/v1/frontend/class-lp-rest-courses-controller.php:442
 #, php-format
 msgid "Showing last course of %s results"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-courses-controller.php:456
-#: inc/TemplateHooks/Course/ListCoursesTemplate.php:568
+#: inc/rest-api/v1/frontend/class-lp-rest-courses-controller.php:457
+#: inc/TemplateHooks/Course/ListCoursesTemplate.php:575
 #, php-format
 msgid "Showing %1$s of %2$s results"
 msgstr ""
@@ -13745,6 +13761,135 @@ msgstr ""
 msgid "The user course is invalid"
 msgstr ""
 
+#: inc/REST/AbstractRestController.php:69
+msgid "Internal server error."
+msgstr ""
+
+#: inc/REST/AbstractRestController.php:145
+msgid "Current page."
+msgstr ""
+
+#: inc/REST/AbstractRestController.php:151
+msgid "Items per page (max 100)."
+msgstr ""
+
+#: inc/REST/AbstractRestController.php:158
+msgid "Sort order."
+msgstr ""
+
+#: inc/REST/AbstractRestController.php:164
+#: inc/REST/Controllers/CoursesController.php:96
+msgid "Sort by field."
+msgstr ""
+
+#: inc/REST/Auth/JwtAuthenticator.php:89
+msgid "The user of the token no longer exists."
+msgstr ""
+
+#: inc/REST/Auth/JwtManager.php:43
+msgid "JWT secret key is not configured. Please contact the administrator."
+msgstr ""
+
+#: inc/REST/Auth/JwtManager.php:123
+msgid "Token has expired."
+msgstr ""
+
+#: inc/REST/Auth/JwtManager.php:129
+msgid "Token signature is invalid."
+msgstr ""
+
+#: inc/REST/Auth/JwtManager.php:135
+msgid "Token is not yet valid."
+msgstr ""
+
+#: inc/REST/Auth/JwtManager.php:141
+msgid "Token is invalid."
+msgstr ""
+
+#: inc/REST/Auth/JwtManager.php:149
+msgid "The token issuer does not match this server."
+msgstr ""
+
+#: inc/REST/Auth/JwtManager.php:157
+msgid "User ID not found in the token."
+msgstr ""
+
+#: inc/REST/Auth/JwtManager.php:165
+msgid "Token is no longer valid, please log in again."
+msgstr ""
+
+#: inc/REST/Controllers/AuthController.php:60
+msgid "The password of the user. Used as-is, never sanitized."
+msgstr ""
+
+#: inc/REST/Controllers/AuthController.php:96
+msgid "Invalid username or password."
+msgstr ""
+
+#: inc/REST/Controllers/AuthController.php:130
+msgid "Token created successfully."
+msgstr ""
+
+#: inc/REST/Controllers/AuthController.php:152
+msgid "No Bearer token provided."
+msgstr ""
+
+#: inc/REST/Controllers/AuthController.php:172
+msgid "Token is valid."
+msgstr ""
+
+#: inc/REST/Controllers/CoursesController.php:90
+msgid "Sort order. Only applies to date sorting; use price_low for cheapest first."
+msgstr ""
+
+#: inc/REST/Controllers/CoursesController.php:101
+msgid "Search in course title."
+msgstr ""
+
+#: inc/REST/Controllers/CoursesController.php:102
+msgid "Filter by course category term id(s), comma-separated."
+msgstr ""
+
+#: inc/REST/Controllers/CoursesController.php:103
+msgid "Filter by course tag term id(s), comma-separated."
+msgstr ""
+
+#: inc/REST/Controllers/CoursesController.php:105
+msgid "Filter by instructor (author) id."
+msgstr ""
+
+#: inc/REST/Controllers/CoursesController.php:109
+msgid "Filter by instructor (author) id(s), comma-separated."
+msgstr ""
+
+#: inc/REST/Controllers/CoursesController.php:110
+msgid "Filter by course level(s), comma-separated."
+msgstr ""
+
+#: inc/REST/Controllers/CoursesController.php:111
+msgid "Filter by course type: online, offline."
+msgstr ""
+
+#: inc/REST/Controllers/CoursesController.php:112
+msgid "Filter by price type: free, paid."
+msgstr ""
+
+#: inc/REST/Controllers/CoursesController.php:113
+msgid "Only courses on sale."
+msgstr ""
+
+#: inc/REST/Controllers/CoursesController.php:114
+msgid "Only featured courses."
+msgstr ""
+
+#: inc/REST/Controllers/CoursesController.php:115
+msgid "Frontend filter: on_sale, on_free, on_paid, on_feature."
+msgstr ""
+
+#: inc/REST/Controllers/CoursesController.php:116
+msgid "Language code for multilingual sites (Polylang/WPML)."
+msgstr ""
+
 #: inc/Services/AddonService.php:264
 #: inc/Services/AddonService.php:287
 #: inc/Services/AddonService.php:292
@@ -13767,7 +13912,7 @@ msgstr ""
 msgid "Install failed!"
 msgstr ""
 
-#: inc/Services/CourseService.php:153
+#: inc/Services/CourseService.php:152
 msgid "(no title)"
 msgstr ""
 
@@ -13864,29 +14009,29 @@ msgstr ""
 msgid "Every demo lesson requires a title."
 msgstr ""
 
-#: inc/Services/UserCourseService.php:99
+#: inc/Services/UserCourseService.php:100
 msgid "Invalid enrollment: the order total is not zero."
 msgstr ""
 
-#: inc/Services/UserCourseService.php:112
+#: inc/Services/UserCourseService.php:113
 msgid "Congrats! You have enrolled in the course successfully. Redirecting..."
 msgstr ""
 
-#: inc/Services/UserCourseService.php:148
+#: inc/Services/UserCourseService.php:149
 msgid "Error: Invalid repurchase option."
 msgstr ""
 
-#: inc/Services/UserCourseService.php:164
+#: inc/Services/UserCourseService.php:165
 msgid "Repurchase Options"
 msgstr ""
 
 #. translators: %s: course title
-#: inc/Services/UserCourseService.php:198
+#: inc/Services/UserCourseService.php:199
 #, php-format
 msgid "\"%s\" has been added to your cart. Redirecting..."
 msgstr ""
 
-#: inc/Services/UserCourseService.php:250
+#: inc/Services/UserCourseService.php:251
 msgid "Error: Please set up a page for checkout."
 msgstr ""
 
@@ -14515,7 +14660,7 @@ msgstr ""
 msgid "Cache"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AdminToolsPage.php:114
+#: inc/TemplateHooks/Admin/AdminToolsPage.php:124
 msgid "Clear all cache"
 msgstr ""
 
@@ -15364,44 +15509,44 @@ msgstr ""
 msgid "You might be interested in"
 msgstr ""
 
-#: inc/TemplateHooks/Course/ListCoursesTemplate.php:358
+#: inc/TemplateHooks/Course/ListCoursesTemplate.php:365
 msgid "View List Students"
 msgstr ""
 
-#: inc/TemplateHooks/Course/ListCoursesTemplate.php:635
+#: inc/TemplateHooks/Course/ListCoursesTemplate.php:642
 msgid "Newly published"
 msgstr ""
 
-#: inc/TemplateHooks/Course/ListCoursesTemplate.php:638
+#: inc/TemplateHooks/Course/ListCoursesTemplate.php:645
 msgid "Price high to low"
 msgstr ""
 
-#: inc/TemplateHooks/Course/ListCoursesTemplate.php:639
+#: inc/TemplateHooks/Course/ListCoursesTemplate.php:646
 msgid "Price low to high"
 msgstr ""
 
-#: inc/TemplateHooks/Course/ListCoursesTemplate.php:665
+#: inc/TemplateHooks/Course/ListCoursesTemplate.php:672
 #: templates/courses-top-bar.php:23
 msgid "Search courses..."
 msgstr ""
 
-#: inc/TemplateHooks/Course/ListCoursesTemplate.php:692
+#: inc/TemplateHooks/Course/ListCoursesTemplate.php:699
 #: templates/courses-top-bar.php:33
 #, php-format
 msgid "Switch to %s"
 msgstr ""
 
-#: inc/TemplateHooks/Course/ListCoursesTemplate.php:762
+#: inc/TemplateHooks/Course/ListCoursesTemplate.php:769
 msgid "Course Found"
 msgid_plural "Courses Found"
 msgstr[0] ""
 msgstr[1] ""
 
-#: inc/TemplateHooks/Course/ListCoursesTemplate.php:773
+#: inc/TemplateHooks/Course/ListCoursesTemplate.php:780
 msgid "View All"
 msgstr ""
 
-#: inc/TemplateHooks/Course/ListCoursesTemplate.php:846
+#: inc/TemplateHooks/Course/ListCoursesTemplate.php:853
 msgid "Free Course"
 msgid_plural "Free Courses"
 msgstr[0] ""
