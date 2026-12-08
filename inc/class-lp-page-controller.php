@@ -1042,8 +1042,9 @@ class LP_Page_Controller {
 		if ( $is_category || $is_tag || is_post_type_archive( 'lp_course' ) ) {
 			$flag = true;
 		} else {
+			// get_the_permalink( 0 ) returns the current post's link, so only call it with a real page ID.
 			$page_courses_id  = learn_press_get_page_id( 'courses' );
-			$page_courses_url = untrailingslashit( get_the_permalink( $page_courses_id ) );
+			$page_courses_url = $page_courses_id ? untrailingslashit( get_the_permalink( $page_courses_id ) ) : '';
 			if ( empty( $page_courses_url ) ) {
 				$page_courses_url = home_url( 'courses' );
 			}
