@@ -40,7 +40,7 @@ class CourseMapper {
 		$levels = lp_course_level();
 		$level  = $levels[ $level ] ?? $levels['all'];
 
-		return array(
+		$data = array(
 			'id'              => $course->get_id(),
 			'title'           => (string) $course->get_title(),
 			'slug'            => (string) ( $course->post_name ?? '' ),
@@ -68,6 +68,14 @@ class CourseMapper {
 			'categories'      => self::map_terms( $course->get_categories() ),
 			'tags'            => self::map_terms( $course->get_tags() ),
 		);
+
+		/**
+		 * Course summary of REST API v2.
+		 *
+		 * @param array $data
+		 * @param CourseModel $course
+		 */
+		return apply_filters( 'learn-press/rest-v2/course/summary', $data, $course );
 	}
 
 	/**
