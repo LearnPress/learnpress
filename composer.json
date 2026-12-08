@@ -50,6 +50,7 @@
 		"prefix-namespaces": [
 			"test -f vendor/bin/strauss.phar || curl -sSL -o vendor/bin/strauss.phar https://github.com/BrianHenryIE/strauss/releases/download/0.32.0/strauss.phar",
 			"php vendor/bin/strauss.phar",
+			"php tools/fix-vendor-nullable.php",
 			"rm -f vendor/composer/autoload_aliases.php vendor/composer/autoload_alias.php"
 		],
 		"post-install-cmd": "@prefix-namespaces",
