@@ -323,7 +323,8 @@ class Template {
 	 * @param string $message
 	 * @param string $status 'success', 'warning', 'error, 'info'
 	 * @param bool $has_print since 4.2.7.6, true for print, false for return
-	 * @param array $args
+	 * @param array $args [ 'classes' => 'class1 class2' ] since 4.5.1
+	 *                    Use class 'hidden-icon' to hide icon of message
 	 *
 	 * @return void|string
 	 * @since 4.2.6.9.3
