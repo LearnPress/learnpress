@@ -8,6 +8,7 @@ use Brain\Monkey\Functions;
 use LearnPress\REST\Auth\JwtManager;
 use LearnPress\Tests\Helpers\BrainMonkeyTestCase;
 use LearnPress\Vendor\Firebase\JWT\JWT;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -23,7 +24,7 @@ defined( 'WEEK_IN_SECONDS' ) || define( 'WEEK_IN_SECONDS', 604800 );
 #[PreserveGlobalState( false )]
 class JwtManagerTest extends BrainMonkeyTestCase {
 
-	const SECRET = 'test-secret-key-for-jwt-signing';
+	const SECRET = 'test-secret-key-for-jwt-signing-32b';
 	const SITE_URL = 'http://example.test';
 
 	/**
@@ -249,5 +250,30 @@ class JwtManagerTest extends BrainMonkeyTestCase {
 		$decoded = $manager->decode( 'any.token.here' );
 		$this->assertInstanceOf( \WP_Error::class, $decoded );
 		$this->assertSame( 'lp_jwt_not_configured', $decoded->get_error_code() );
+	}
+
+	public static function weak_secrets(): array {
+		return array(
+			'too short'          => array( str_repeat( 'a', 31 ) ),
+			'sample phrase'      => array( 'put your unique phrase here' ),
+			'translated phrase'  => array( 'translated sample phrase longer than 32 bytes' ),
+		);
+	}
+
+	/**
+	 * @dataProvider weak_secrets
+	 */
+	#[DataProvider( 'weak_secrets' )]
+	public function test_weak_secret_returns_not_configured_error( string $secret ): void {
+		define( 'LP_SECURE_AUTH_KEY', $secret );
+		Functions\when( '__' )->alias(
+			static function ( $text ) {
+				return 'put your unique phrase here' === $text ? 'translated sample phrase longer than 32 bytes' : $text;
+			}
+		);
+		$manager = new JwtManager();
+
+		$this->assertSame( 'lp_jwt_not_configured', $manager->generate_token( 42 )->get_error_code() );
+		$this->assertSame( 'lp_jwt_not_configured', $manager->decode( 'any.token.here' )->get_error_code() );
 	}
 }

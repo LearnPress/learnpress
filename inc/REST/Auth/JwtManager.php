@@ -23,6 +23,8 @@ defined( 'ABSPATH' ) || exit();
 
 class JwtManager {
 	const ALG = 'HS256';
+	// HS256 needs a key of at least 256 bits.
+	const MIN_KEY_BYTES = 32;
 
 	/**
 	 * Get the secret key used to sign tokens.
@@ -37,7 +39,10 @@ class JwtManager {
 			$secret = SECURE_AUTH_KEY;
 		}
 
-		if ( empty( $secret ) ) {
+		// A short key or the wp-config-sample.php phrase (maybe translated) lets anyone forge tokens.
+		if ( strlen( $secret ) < self::MIN_KEY_BYTES
+			|| 'put your unique phrase here' === $secret
+			|| __( 'put your unique phrase here' ) === $secret ) { // phpcs:ignore WordPress.WP.I18n.MissingArgDomain
 			return new WP_Error(
 				'lp_jwt_not_configured',
 				esc_html__( 'JWT secret key is not configured. Please contact the administrator.', 'learnpress' ),

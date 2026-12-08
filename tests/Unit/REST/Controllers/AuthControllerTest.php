@@ -22,7 +22,7 @@ defined( 'WEEK_IN_SECONDS' ) || define( 'WEEK_IN_SECONDS', 604800 );
 #[PreserveGlobalState( false )]
 class AuthControllerTest extends BrainMonkeyTestCase {
 
-	const SECRET = 'test-secret-key-for-jwt-signing';
+	const SECRET = 'test-secret-key-for-jwt-signing-32b';
 	const SITE_URL = 'http://example.test';
 
 	public static function setUpBeforeClass(): void {
