@@ -4,6 +4,7 @@ declare( strict_types=1 );
 
 namespace LearnPress\Tests\Unit\REST\Mappers;
 
+use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
 use LearnPress\Models\CourseModel;
 use LearnPress\Models\CoursePostModel;
@@ -104,6 +105,7 @@ class CourseMapperTest extends BrainMonkeyTestCase {
 		$author = Mockery::mock( UserModel::class );
 		$author->shouldReceive( 'get_id' )->andReturn( 7 );
 		$author->shouldReceive( 'get_display_name' )->andReturn( 'Instructor Name' );
+		$author->shouldReceive( 'get_avatar_url' )->andReturn( 'http://example.test/avatar.png' );
 
 		$course = $this->make_course(
 			array(
@@ -143,6 +145,37 @@ class CourseMapperTest extends BrainMonkeyTestCase {
 			array( array( 'term_id' => 9, 'name' => 'PHP', 'slug' => 'php' ) ),
 			$summary['tags']
 		);
+	}
+
+	public function test_summary_applies_filter_with_data_and_course(): void {
+		$course = $this->make_course();
+
+		Filters\expectApplied( 'learn-press/rest-v2/course/summary' )
+			->once()
+			->with( Mockery::type( 'array' ), $course )
+			->andReturnUsing(
+				static function ( array $data ) {
+					$data['extra'] = 'added';
+
+					return $data;
+				}
+			);
+
+		$summary = CourseMapper::summary( $course );
+
+		$this->assertSame( 101, $summary['id'] );
+		$this->assertSame( 'added', $summary['extra'] );
+	}
+
+	public function test_summary_keeps_original_data_when_filter_returns_non_array(): void {
+		$course = $this->make_course();
+
+		Filters\expectApplied( 'learn-press/rest-v2/course/summary' )->once()->andReturn( null );
+
+		$summary = CourseMapper::summary( $course );
+
+		$this->assertSame( 101, $summary['id'] );
+		$this->assertSame( 'PHP Basics', $summary['title'] );
 	}
 
 	public function test_detail_adds_meta_curriculum_and_user_course(): void {
