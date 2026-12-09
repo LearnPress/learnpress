@@ -20,25 +20,31 @@ class LP_Helper {
 	 * @return mixed
 	 */
 	public static function maybe_unserialize( $string ) {
-		if ( is_string( $string ) && is_serialized( $string ) ) {
-			$string       = trim( $string );
-			$unserialized = @unserialize( $string, array( 'allowed_classes' => false ) );
-			if ( false === $unserialized && 'b:0;' !== $string ) {
-				$string = preg_replace_callback(
-					'!s:(\d+):"(.*?)";!s',
-					array( __CLASS__, '_unserialize_replace_callback' ),
-					$string
-				);
-
-				$unserialized = @unserialize( $string, array( 'allowed_classes' => false ) );
-			}
-
-			$string = $unserialized;
+		if ( ! is_string( $string ) || ! is_serialized( $string ) ) {
+			return $string;
 		}
 
-		return $string;
+		$string = trim( $string );
+		$opts   = array( 'allowed_classes' => false );
+		$value  = @unserialize( $string, $opts );
+		if ( false !== $value || 'b:0;' === $string ) {
+			return $value;
+		}
+
+		// Fix string byte lengths broken by UTF-8/charset changes.
+		$fixed = preg_replace_callback(
+			'!s:(\d+):"(.*?)";!s',
+			fn( $m ) => 's:' . strlen( $m[2] ) . ':"' . $m[2] . '";',
+			$string
+		);
+
+		// preg_replace_callback returns null on PCRE error (e.g. backtrack limit).
+		return null === $fixed ? false : @unserialize( $fixed, $opts );
 	}
 
+	/**
+	 * @deprecated 4.5.2 No longer used by maybe_unserialize().
+	 */
 	public static function _unserialize_replace_callback( $m ) {
 		$len    = strlen( $m[2] );
 		$result = "s:$len:\"{$m[2]}\";";
