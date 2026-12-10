@@ -11,7 +11,6 @@ use LearnPress\Databases\PostDB;
 use LearnPress\Filters\CoursePostFilter;
 use LearnPress\Models\CourseModel;
 use LearnPress\Models\CoursePostModel;
-use LearnPress\Models\PostModel;
 use LearnPress\Models\WPTables\CoursesTable;
 
 defined( 'ABSPATH' ) || exit();
@@ -37,8 +36,6 @@ if ( ! class_exists( 'LP_Course_Post_Type' ) ) {
 
 			add_action( 'init', array( $this, 'register_taxonomy' ) );
 			add_action( 'posts_pre_query', array( $this, 'posts_pre_query' ), 999, 2 );
-			// add_filter( 'posts_where_paged', array( $this, '_posts_where_paged_course_items' ), 10 );
-			// add_filter( 'posts_join_paged', array( $this, '_posts_join_paged_course_items' ), 10 );
 		}
 
 		/**
@@ -218,11 +215,12 @@ if ( ! class_exists( 'LP_Course_Post_Type' ) ) {
 		 *
 		 * @return array
 		 * @since 4.4.8
-		 * @version 1.0.1
+		 * @version 1.0.3
 		 */
 		public function posts_pre_query( $posts, $wp_query ) {
 			try {
-				if ( ! is_admin() ) {
+				// Only replace main query, not other queries (get_posts...) on this screen.
+				if ( ! is_admin() || ! $wp_query->is_main_query() ) {
 					return $posts;
 				}
 
@@ -242,230 +240,28 @@ if ( ! class_exists( 'LP_Course_Post_Type' ) ) {
 					return $posts;
 				}
 
-				// Convert params from WP_Query to CoursePostFilter
-				$posts_per_page = get_user_option( "edit_{$post_type}_per_page", get_current_user_id() );
-				if ( empty( $posts_per_page ) ) {
-					$posts_per_page = 20;
-				}
+				$post_db = PostDB::getInstance();
+				$filter  = $this->init_list_posts_filter( $wp_query, new CoursePostFilter() );
 
-				$paged        = max( 1, get_query_var( 'paged' ) );
-				$author       = $wp_query->get( 'author' );
-				$status       = $wp_query->get( 'post_status' );
-				$search       = $wp_query->get( 's' );
-				$month        = $wp_query->get( 'm' );
-				$orderby      = LP_Request::get_param( 'orderby', '', 'key' );
-				$order        = LP_Request::get_param( 'order', '', 'key' );
-				$filter_price = LP_Helper::sanitize_params_submitted( $_REQUEST['filter_price'] ?? '' );
+				$order_by = array();
 
-				$filter              = new CoursePostFilter();
-				$filter->page        = $paged;
-				$filter->limit       = $posts_per_page;
-				$filter->only_fields = array_map(
-					function ( $field ) {
-						return "p.{$field}";
-					},
-					$filter->all_fields
-				);
-				$filter->field_count = 'p.ID';
-				$post_db             = PostDB::getInstance();
-
-				if ( ! empty( $status ) ) {
-					$filter->post_status = array( $status );
-				}
-
-				if ( ! empty( $author ) ) {
-					$filter->post_author = absint( $author );
-				}
-
-				if ( ! empty( $search ) ) {
-					$filter->post_title = sanitize_text_field( wp_unslash( $search ) );
-				}
-
-				if ( ! empty( $month ) && is_numeric( $month ) && strlen( (string) $month ) === 6 ) {
-					$filter->where[] = $post_db->wpdb->prepare(
-						'AND YEAR(p.post_date) = %d AND MONTH(p.post_date) = %d',
-						substr( $month, 0, 4 ),
-						substr( $month, 4, 2 )
-					);
-				}
-
-				// Filter by taxonomies (course_category, course_tag).
-				foreach ( array( LP_COURSE_CATEGORY_TAX, LP_COURSE_TAXONOMY_TAG ) as $taxonomy ) {
-					$term_slugs = $wp_query->get( $taxonomy );
-					if ( empty( $term_slugs ) ) {
-						$term_slugs = LP_Request::get_param( $taxonomy, '', 'key' );
-					}
-
-					if ( empty( $term_slugs ) ) {
-						continue;
-					}
-
-					$term_ids = array();
-					foreach ( explode( ',', $term_slugs ) as $slug ) {
-						$term = get_term_by( 'slug', sanitize_title( $slug ), $taxonomy );
-						if ( $term && ! is_wp_error( $term ) ) {
-							$term_ids[] = (int) $term->term_id;
-						}
-					}
-
-					if ( empty( $term_ids ) ) {
-						continue;
-					}
-
-					$term_ids_format = LP_Helper::db_format_array( $term_ids, '%d' );
-					$filter->where[] = $post_db->wpdb->prepare(
-						"AND EXISTS (
-							SELECT 1 FROM {$post_db->wpdb->term_relationships} AS r_term
-							INNER JOIN {$post_db->wpdb->term_taxonomy} AS tx
-								ON r_term.term_taxonomy_id = tx.term_taxonomy_id
-							WHERE r_term.object_id = p.ID
-								AND tx.taxonomy = %s
-								AND tx.term_id IN ($term_ids_format)
-						)",
-						array_merge( [ $taxonomy ], $term_ids )
-					);
-				}
-
-				/*$has_price_filter = false;
-				if ( array_key_exists( 'filter_price', $_REQUEST ) && $filter_price !== '' ) {
-					$filter_price     = floatval( $filter_price );
-					$has_price_filter = true;
-				}
-
-				if ( $orderby === 'price' || $has_price_filter ) {
-					$filter->join[] = "LEFT JOIN {$post_db->wpdb->postmeta} pm_price ON pm_price.post_id = p.ID AND pm_price.meta_key = '_lp_price'";
-				}
-
-				if ( $has_price_filter ) {
-					if ( $filter_price == 0 ) {
-						$filter->where[] = 'AND ( pm_price.meta_value IS NULL || pm_price.meta_value = 0 )';
-					} else {
-						$filter->where[] = $post_db->wpdb->prepare( ' AND ( pm_price.meta_value = %s )', $filter_price );
-					}
-				}*/
-
-				// Exclude status auto-draft
-				$filter->where[] = $post_db->wpdb->prepare( 'AND p.post_status != %s', PostModel::STATUS_AUTO_DRAFT );
-
-				if ( $orderby === 'price' ) {
-					$filter->join[]   = "LEFT JOIN {$post_db->wpdb->postmeta} pm_price
+				// Join price when sorting by price
+				if ( $wp_query->get( 'orderby' ) === 'price' ) {
+					$filter->join[] = "LEFT JOIN {$post_db->wpdb->postmeta} pm_price
 						ON pm_price.post_id = p.ID
 						AND pm_price.meta_key = '_lp_price'";
-					$filter->order_by = 'CAST(pm_price.meta_value AS UNSIGNED)';
-				} elseif ( $orderby === 'title' ) {
-					$filter->order_by = 'p.post_title';
-				} elseif ( $orderby === 'author' ) {
-					$filter->order_by = 'p.post_author';
-				} elseif ( $orderby === 'date' ) {
-					$filter->order_by = 'p.post_date';
-				} else {
-					$filter->order_by = 'p.menu_order';
+					// Course can have duplicate meta rows.
+					$filter->group_by  = 'p.ID';
+					$order_by['price'] = 'CAST(pm_price.meta_value AS DECIMAL(19,4))';
 				}
 
-				$filter->order = strtolower( $order ) === 'asc' ? 'ASC' : 'DESC';
-
-				// Get lp courses
-				$total_rows = 0;
-				$lp_courses = $post_db->get_posts( $filter, $total_rows );
-
-				$wp_query->post_count    = count( $lp_courses );
-				$wp_query->found_posts   = $total_rows;
-				$wp_query->max_num_pages = (int) ceil( $total_rows / $posts_per_page );
-				$posts                   = $lp_courses;
+				$posts = $this->query_list_posts( $wp_query, $filter, $order_by );
 			} catch ( Throwable $e ) {
 				LP_Debug::error_log( $e );
 			}
 
 			return $posts;
 		}
-
-		/*public function posts_fields( $fields ): string {
-			if ( ! $this->is_page_list_posts_on_backend() ) {
-				return $fields;
-			}
-
-			$fields = ' DISTINCT ' . $fields;
-			if ( $this->get_order_by() == 'price' ) {
-				$fields .= ', pm_price.meta_value as course_price';
-			}
-
-			return $fields;
-		}
-
-		public function _posts_join_paged_course_items( $join ) {
-			global $wpdb;
-
-			$course_id = $this->_filter_items_by_course();
-			if ( $course_id || LP_Request::get_param( 'orderby' ) === 'course-name' ) {
-				$join .= " LEFT JOIN {$wpdb->prefix}learnpress_section_items si ON {$wpdb->posts}.ID = si.item_id";
-				$join .= " LEFT JOIN {$wpdb->prefix}learnpress_sections s ON s.section_id = si.section_id";
-				$join .= " LEFT JOIN {$wpdb->posts} c ON c.ID = s.section_course_id";
-			}
-
-			return $join;
-		}
-
-		public function _posts_where_paged_course_items( $where ) {
-			global $wpdb;
-
-			$course_id = $this->_filter_items_by_course();
-			if ( $course_id ) {
-				$where .= $wpdb->prepare( ' AND (c.ID = %d)', $course_id );
-				$where .= $wpdb->prepare( " AND {$wpdb->posts}.post_status = %s", 'publish' );
-			}
-
-			return $where;
-		}
-
-		public function posts_join_paged( $join ) {
-			global $wpdb;
-
-			if ( ! $this->is_page_list_posts_on_backend() ) {
-				return $join;
-			}
-
-			if ( ! isset( $_GET['orderby'] ) || $_GET['orderby'] !== 'price' ) {
-				return $join;
-			}
-
-			$join .= " LEFT JOIN {$wpdb->postmeta} pm_price ON pm_price.post_id = {$wpdb->posts}.ID AND pm_price.meta_key = '_lp_price'";
-
-			return $join;
-		}
-
-		public function posts_where_paged( $where ) {
-			global $wpdb;
-
-			if ( ! $this->is_page_list_posts_on_backend() ) {
-				return $where;
-			}
-
-			$filter_price = LP_Helper::sanitize_params_submitted( $_REQUEST['filter_price'] ?? 0 );
-
-			if ( array_key_exists( 'filter_price', $_REQUEST ) ) {
-				if ( $filter_price == 0 ) {
-					$where .= ' AND ( pm_price.meta_value IS NULL || pm_price.meta_value = 0 )';
-				} else {
-					$where .= $wpdb->prepare( ' AND ( pm_price.meta_value = %s )', $filter_price );
-				}
-			}
-
-			return $where;
-		}
-
-		public function posts_orderby( $orderby ) {
-			if ( ! $this->is_page_list_posts_on_backend() ) {
-				return $orderby;
-			}
-
-			$order = $this->get_order_sort();
-			switch ( $this->get_order_by() ) {
-				case 'price':
-					$orderby = "CAST(pm_price.meta_value AS UNSIGNED) {$order}";
-			}
-
-			return $orderby;
-		}*/
 
 		/**
 		 * Save course post
@@ -475,20 +271,15 @@ if ( ! class_exists( 'LP_Course_Post_Type' ) ) {
 		 * @param bool $is_update
 		 *
 		 * @since 4.2.6.9
-		 * @version 1.0.3
+		 * @version 1.0.4
 		 */
 		public function save_post( int $post_id, ?WP_Post $post = null, bool $is_update = false ) {
 			try {
 				$wp_screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
 				// Save to table learnpress_courses
-				LP_Install::instance()->create_table_courses();
 				if ( empty( $post ) ) {
 					$post = get_post( $post_id );
 				}
-
-				/*if ( $post->post_status === 'auto-draft' ) {
-					return;
-				}*/
 
 				$courseModel = CourseModel::find( $post_id, true );
 				if ( ! $courseModel ) {
@@ -539,31 +330,42 @@ if ( ! class_exists( 'LP_Course_Post_Type' ) ) {
 					}
 				}
 
-				// For case bulk edit multiple courses change author
-				$bulk_edit = LP_Request::get_param( 'bulk_edit', false );
-				if ( ! empty( $bulk_edit ) ) {
-					$post_author = LP_Request::get_param( 'post_author', 0, 'int' );
-					if ( $post_author != -1 ) { // -1 is for no change author
-						$courseModel->post_author = $post_author;
+				// Change author, only for user can edit others courses (same as WP core).
+				$post_type_object  = get_post_type_object( LP_COURSE_CPT );
+				$can_change_author = $post_type_object
+					&& current_user_can( $post_type_object->cap->edit_others_posts );
+				if ( $can_change_author ) {
+					$bulk_edit          = LP_Request::get_param( 'bulk_edit', false );
+					$post_author_single = LP_Request::get_param( '_post_author', 0, 'int' );
+					$post_author_quick  = LP_Request::get_param( 'post_author', 0, 'int', 'post' );
+					$screen_quick       = LP_Request::get_param( 'screen', '', 'key', 'post' );
+
+					if ( ! empty( $bulk_edit ) ) {
+						// For case bulk edit multiple courses change author
+						$post_author = LP_Request::get_param( 'post_author', 0, 'int' );
+						// -1 is for no change author, 0 when form not send author (WP large user count).
+						if ( $post_author > 0 ) {
+							$courseModel->post_author = $post_author;
+						}
+					} elseif ( ! empty( $post_author_single ) ) {
+						// Not use key 'post_author' on single edit course, it special key of WP, Gutenberg save will not submit this key.
+						$courseModel->post_author = $post_author_single;
+						/**
+						 * Save author to post table
+						 * Not use PostModel::save() or CoursePostModel::save() here
+						 * because it calls wp_update_post(), has hook 'save_post', it will cause infinite loop
+						 */
+						$lp_db                     = LP_Database::getInstance();
+						$filter_update             = new LP_Post_Type_Filter();
+						$filter_update->collection = $lp_db->tb_posts;
+						$filter_update->set[]      = $lp_db->wpdb->prepare( 'post_author = %d', $courseModel->post_author );
+						$filter_update->where[]    = $lp_db->wpdb->prepare( 'AND ID = %d', $courseModel->ID );
+						$lp_db->update_execute( $filter_update );
+						clean_post_cache( $post->ID );
+					} elseif ( ! empty( $post_author_quick ) && $screen_quick === 'edit-' . LP_COURSE_CPT ) {
+						// For case quick edit change author.
+						$courseModel->post_author = $post_author_quick;
 					}
-				} elseif ( ! empty( $_REQUEST['_post_author'] ) ) {
-					// Not use key 'post_author' on single edit course, it special key of WP, Gutenberg save will not submit this key.
-					$courseModel->post_author = LP_Request::get_param( '_post_author', 0, 'int' );
-					/**
-					 * Save author to post table
-					 * Not use PostModel::save() or CoursePostModel::save() here
-					 * because it calls wp_update_post(), has hook 'save_post', it will cause infinite loop
-					 */
-					$lp_db                     = LP_Database::getInstance();
-					$filter_update             = new LP_Post_Type_Filter();
-					$filter_update->collection = $lp_db->tb_posts;
-					$filter_update->set[]      = "post_author = {$courseModel->post_author}";
-					$filter_update->where[]    = $lp_db->wpdb->prepare( 'AND ID = %d', $courseModel->ID );
-					$lp_db->update_execute( $filter_update );
-					clean_post_cache( $post->ID );
-				} elseif ( isset( $_POST['post_author'] ) && isset( $_POST['screen'] ) && $_POST['screen'] === 'edit-' . LP_COURSE_CPT ) {
-					// For case quick edit change author.
-					$courseModel->post_author = LP_Request::get_param( 'post_author', 0, 'int' );
 				}
 
 				$this->save_price( $courseModel );

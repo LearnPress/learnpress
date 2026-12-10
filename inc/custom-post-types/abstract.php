@@ -9,6 +9,8 @@
  */
 
 use LearnPress\Cache\LPSettingsCache;
+use LearnPress\Databases\PostDB;
+use LearnPress\Filters\PostFilter;
 use LearnPress\Models\CourseModel;
 use LearnPress\Models\CourseSectionItemModel;
 use LearnPress\Models\UserModel;
@@ -1007,6 +1009,185 @@ abstract class LP_Abstract_Post_Type {
 	 */
 	protected function get_order_by(): string {
 		return LP_Request::get_param( 'orderby' );
+	}
+
+	/**
+	 * Convert params of WP_Query on admin list posts to PostFilter.
+	 * wp_edit_posts_query() already set WP defaults (posts_per_page, orderby, order),
+	 * and plugins (post order, co-instructor...) may change them via pre_get_posts.
+	 *
+	 * @param WP_Query $wp_query
+	 * @param PostFilter $filter
+	 *
+	 * @return PostFilter
+	 * @since 4.5.2
+	 * @version 1.0.0
+	 */
+	protected function init_list_posts_filter( WP_Query $wp_query, PostFilter $filter ): PostFilter {
+		$post_db          = PostDB::getInstance();
+		$post_type_object = get_post_type_object( $this->_post_type );
+		$posts_per_page   = (int) $wp_query->get( 'posts_per_page' );
+		$author           = $wp_query->get( 'author' );
+		$author__in       = $wp_query->get( 'author__in' );
+		$post__in         = $wp_query->get( 'post__in' );
+		$status           = $wp_query->get( 'post_status' );
+		$search           = $wp_query->get( 's' );
+		$month            = $wp_query->get( 'm' );
+
+		$filter->page        = max( 1, (int) $wp_query->get( 'paged' ) );
+		$filter->limit       = $posts_per_page < 1 ? 20 : $posts_per_page;
+		$filter->only_fields = array_map(
+			function ( $field ) {
+				return "p.{$field}";
+			},
+			$filter->all_fields
+		);
+		$filter->field_count = 'p.ID';
+
+		if ( empty( $status ) ) {
+			// Same as tab "All" of WP: not show trash, auto-draft.
+			$filter->post_status = array_values( get_post_stati( array( 'show_in_admin_all_list' => true ) ) );
+		} elseif ( 'any' === $status || ( is_array( $status ) && in_array( 'any', $status, true ) ) ) {
+			// Same as WP_Query 'any': all statuses not excluded from search.
+			$filter->post_status = array_values( get_post_stati( array( 'exclude_from_search' => false ) ) );
+		} else {
+			$filter->post_status = (array) $status;
+		}
+
+		// Same as WP 'perm' => 'readable': private posts of other users only show for user has cap read private.
+		if ( $post_type_object && ! current_user_can( $post_type_object->cap->read_private_posts ) ) {
+			$filter->where[] = $post_db->wpdb->prepare(
+				'AND ( p.post_status != %s OR p.post_author = %d )',
+				'private',
+				get_current_user_id()
+			);
+		}
+
+		if ( ! empty( $author ) ) {
+			$filter->post_author = absint( $author );
+		}
+
+		// Set via pre_get_posts by plugins (co-instructor...).
+		if ( ! empty( $author__in ) ) {
+			$filter->post_authors = (array) $author__in;
+		}
+
+		if ( ! empty( $post__in ) ) {
+			$filter->post_ids = (array) $post__in;
+		}
+
+		if ( ! empty( $search ) ) {
+			$filter->post_title = sanitize_text_field( wp_unslash( $search ) );
+		}
+
+		if ( ! empty( $month ) && is_numeric( $month ) && strlen( (string) $month ) === 6 ) {
+			$filter->where[] = $post_db->wpdb->prepare(
+				'AND YEAR(p.post_date) = %d AND MONTH(p.post_date) = %d',
+				substr( $month, 0, 4 ),
+				substr( $month, 4, 2 )
+			);
+		}
+
+		// Filter by taxonomies of post type (question_tag...).
+		foreach ( get_object_taxonomies( $this->_post_type ) as $taxonomy ) {
+			$term_slugs = $wp_query->get( $taxonomy );
+			if ( empty( $term_slugs ) || ! is_string( $term_slugs ) ) {
+				continue;
+			}
+
+			$term_ids = array();
+			foreach ( explode( ',', $term_slugs ) as $slug ) {
+				$term = get_term_by( 'slug', sanitize_title( $slug ), $taxonomy );
+				if ( $term && ! is_wp_error( $term ) ) {
+					// Same as WP: include child terms.
+					$children = get_term_children( $term->term_id, $taxonomy );
+					$term_ids = array_merge(
+						$term_ids,
+						array( (int) $term->term_id ),
+						is_array( $children ) ? array_map( 'intval', $children ) : array()
+					);
+				}
+			}
+
+			if ( empty( $term_ids ) ) {
+				// Term not exists: no result, not show all.
+				$filter->where[] = 'AND 1=0';
+				continue;
+			}
+
+			$term_ids_format = LP_Helper::db_format_array( $term_ids, '%d' );
+			$filter->where[] = $post_db->wpdb->prepare(
+				"AND EXISTS (
+					SELECT 1 FROM {$post_db->wpdb->term_relationships} AS r_term
+					INNER JOIN {$post_db->wpdb->term_taxonomy} AS tx
+						ON r_term.term_taxonomy_id = tx.term_taxonomy_id
+					WHERE r_term.object_id = p.ID
+						AND tx.taxonomy = %s
+						AND tx.term_id IN ($term_ids_format)
+				)",
+				array_merge( [ $taxonomy ], $term_ids )
+			);
+		}
+
+		return $filter;
+	}
+
+	/**
+	 * Set order by, query posts and set pagination info to WP_Query.
+	 *
+	 * @param WP_Query $wp_query
+	 * @param PostFilter $filter
+	 * @param array $order_by_columns More columns can sort, format [ orderby => sql column ]
+	 *
+	 * @return array
+	 * @throws Exception
+	 * @since 4.5.2
+	 * @version 1.0.0
+	 */
+	protected function query_list_posts( WP_Query $wp_query, PostFilter $filter, array $order_by_columns = array() ): array {
+		$post_db = PostDB::getInstance();
+		$orderby = $wp_query->get( 'orderby' );
+		$order   = $wp_query->get( 'order' );
+
+		// WP_Query accepts orderby as array( 'field' => 'order' ), use the first pair.
+		if ( is_array( $orderby ) ) {
+			$order   = reset( $orderby );
+			$orderby = key( $orderby );
+		}
+		$orderby = is_scalar( $orderby ) ? sanitize_key( (string) $orderby ) : '';
+		$order   = is_scalar( $order ) ? sanitize_key( (string) $order ) : '';
+
+		$order_by_columns += array(
+			'title'      => 'p.post_title',
+			'author'     => 'p.post_author',
+			'menu_order' => 'p.menu_order',
+			'modified'   => 'p.post_modified',
+		);
+
+		// Same as WP default: order by post_date.
+		$filter->order_by = $order_by_columns[ $orderby ] ?? 'p.post_date';
+		$filter->order    = $order === 'asc' ? 'ASC' : 'DESC';
+
+		// Apply WP standard filter `posts_orderby`, for plugins (post order...) can change order.
+		if ( ! $wp_query->get( 'suppress_filters' ) ) {
+			$order_by_wp = preg_replace( '/\bp\./', "{$post_db->wpdb->posts}.", $filter->order_by ) . ' ' . $filter->order;
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+			$order_by_filtered = apply_filters_ref_array( 'posts_orderby', array( $order_by_wp, &$wp_query ) );
+			if ( is_string( $order_by_filtered ) && $order_by_filtered !== $order_by_wp ) {
+				$order_by_parsed  = $post_db->parse_wp_order_by( $order_by_filtered );
+				$filter->order_by = $order_by_parsed['order_by'];
+				$filter->order    = $order_by_parsed['order'];
+			}
+		}
+
+		$total_rows = 0;
+		$posts      = $post_db->get_posts( $filter, $total_rows );
+
+		$wp_query->post_count    = count( $posts );
+		$wp_query->found_posts   = $total_rows;
+		$wp_query->max_num_pages = (int) ceil( $total_rows / $filter->limit );
+
+		return $posts;
 	}
 
 	/**

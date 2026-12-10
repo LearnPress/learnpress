@@ -37,7 +37,7 @@ class PostDB extends DataBase {
 	 * @return array|null|int|string
 	 * @throws Exception
 	 * @since 4.2.9.3
-	 * @version 1.0.2
+	 * @version 1.0.3
 	 */
 	public function get_posts( $filter, int &$total_rows = 0 ) {
 		$filter->fields = array_merge( $filter->all_fields, $filter->fields );
@@ -173,7 +173,7 @@ class PostDB extends DataBase {
 
 		// Title
 		if ( $filter->post_title ) {
-			$filter->where[] = $this->wpdb->prepare( "AND $ca.post_title LIKE %s", '%' . $filter->post_title . '%' );
+			$filter->where[] = $this->wpdb->prepare( "AND $ca.post_title LIKE %s", '%' . $this->wpdb->esc_like( $filter->post_title ) . '%' );
 		}
 
 		// Name(slug)
@@ -196,5 +196,39 @@ class PostDB extends DataBase {
 		$filter = apply_filters( 'lp/post/query/filter', $filter );
 
 		return $this->execute( $filter, $total_rows );
+	}
+
+	/**
+	 * Convert ORDER BY clause in WP format (result of filter posts_orderby) to order_by, order of filter.
+	 * Replace table posts with alias, split the last direction because PostDB appends order after order_by.
+	 *
+	 * @param string $order_by_sql Ex: wp_posts.menu_order ASC, wp_posts.post_date DESC
+	 * @param string $alias
+	 *
+	 * @return array{order_by: string, order: string}
+	 * @since 4.5.2
+	 * @version 1.0.0
+	 */
+	public function parse_wp_order_by( string $order_by_sql, string $alias = 'p' ): array {
+		$order_by_sql = trim(
+			preg_replace(
+				'/(?<![\w`])`?' . preg_quote( $this->tb_posts, '/' ) . '`?\./',
+				$alias . '.',
+				$order_by_sql
+			)
+		);
+
+		if ( preg_match( '/^(.+?)\s+(ASC|DESC)$/is', $order_by_sql, $matches ) ) {
+			return [
+				'order_by' => $matches[1],
+				'order'    => strtoupper( $matches[2] ),
+			];
+		}
+
+		// No direction (Ex: RAND()), ASC is default of SQL.
+		return [
+			'order_by' => $order_by_sql,
+			'order'    => 'ASC',
+		];
 	}
 }

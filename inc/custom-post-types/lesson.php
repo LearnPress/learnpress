@@ -17,7 +17,6 @@ use LearnPress\Filters\PostFilter;
 use LearnPress\Models\CoursePostModel;
 use LearnPress\Models\CourseSectionItemModel;
 use LearnPress\Models\LessonPostModel;
-use LearnPress\Models\PostModel;
 use LearnPress\Models\WPTables\LessonsTable;
 
 defined( 'ABSPATH' ) || exit();
@@ -55,7 +54,6 @@ if ( ! class_exists( 'LP_Lesson_Post_Type' ) ) {
 
 			add_filter( 'views_edit-' . LP_LESSON_CPT, array( $this, 'views_pages' ), 10 );
 			add_filter( 'posts_pre_query', array( $this, 'posts_pre_query' ), 999, 2 );
-			// add_filter( 'posts_where_paged', array( $this, 'posts_where_paged' ), 10 );
 
 			parent::__construct();
 		}
@@ -114,13 +112,14 @@ if ( ! class_exists( 'LP_Lesson_Post_Type' ) ) {
 		 * @param array    $posts
 		 * @param WP_Query $wp_query
 		 *
-		 * @return array|WP_Query
+		 * @return array
 		 * @since 4.4.8
-		 * @version 1.0.0
+		 * @version 1.0.1
 		 */
 		public function posts_pre_query( $posts, $wp_query ) {
 			try {
-				if ( ! is_admin() ) {
+				// Only replace main query, not other queries (get_posts...) on this screen.
+				if ( ! is_admin() || ! $wp_query->is_main_query() ) {
 					return $posts;
 				}
 
@@ -139,68 +138,31 @@ if ( ! class_exists( 'LP_Lesson_Post_Type' ) ) {
 					return $posts;
 				}
 
-				$posts_per_page = get_user_option( "edit_{$post_type}_per_page", get_current_user_id() );
-				if ( empty( $posts_per_page ) ) {
-					$posts_per_page = 20;
-				}
-
-				$paged     = max( 1, get_query_var( 'paged' ) );
-				$author    = $wp_query->get( 'author' );
-				$status    = $wp_query->get( 'post_status' );
-				$search    = $wp_query->get( 's' );
-				$month     = $wp_query->get( 'm' );
-				$orderby   = LP_Request::get_param( 'orderby', '', 'key' );
-				$order     = LP_Request::get_param( 'order', '', 'key' );
+				$post_db   = PostDB::getInstance();
+				$filter    = $this->init_list_posts_filter( $wp_query, new LessonPostFilter() );
 				$preview   = LP_Request::get_param( 'preview', '', 'key' );
-				$course_id = LP_Request::get_param( 'course', '', 'int' );
-
-				$filter              = new LessonPostFilter();
-				$filter->page        = $paged;
-				$filter->limit       = $posts_per_page;
-				$filter->only_fields = array_map(
-					function ( $field ) {
-						return "p.{$field}";
-					},
-					$filter->all_fields
-				);
-				$filter->field_count = 'p.ID';
-				$post_db             = PostDB::getInstance();
-
-				if ( ! empty( $status ) ) {
-					$filter->post_status = array( $status );
-				}
-
-				if ( ! empty( $author ) ) {
-					$filter->post_author = absint( $author );
-				}
-
-				if ( ! empty( $search ) ) {
-					$filter->post_title = sanitize_text_field( wp_unslash( $search ) );
-				}
+				$course_id = LP_Request::get_param( 'course', 0, 'int' );
+				$order_by  = array();
 
 				// Find lesson assign by course_id
 				if ( ! empty( $course_id ) ) {
-					$filter->join[]  = "INNER JOIN {$post_db->tb_lp_section_items} si ON p.ID = si.item_id";
-					$filter->join[]  = "INNER JOIN {$post_db->tb_lp_sections} st ON st.section_id = si.section_id";
-					$filter->where[] = $post_db->wpdb->prepare( 'AND st.section_course_id = %d', $course_id );
-				}
-
-				if ( ! empty( $month ) && is_numeric( $month ) && strlen( (string) $month ) === 6 ) {
 					$filter->where[] = $post_db->wpdb->prepare(
-						'AND YEAR(p.post_date) = %d AND MONTH(p.post_date) = %d',
-						substr( $month, 0, 4 ),
-						substr( $month, 4, 2 )
+						"AND EXISTS (
+							SELECT 1 FROM {$post_db->tb_lp_section_items} si_course
+							INNER JOIN {$post_db->tb_lp_sections} s_course ON s_course.section_id = si_course.section_id
+							WHERE si_course.item_id = p.ID AND s_course.section_course_id = %d
+						)",
+						$course_id
 					);
 				}
 
-				// Exclude status auto-draft
-				$filter->where[] = $post_db->wpdb->prepare( 'AND p.post_status != %s', PostModel::STATUS_AUTO_DRAFT );
-
 				// Join sections/courses when sorting by course-name
-				if ( $orderby === 'course-name' ) {
-					$filter->join[] = "LEFT JOIN {$post_db->wpdb->prefix}learnpress_section_items si ON p.ID = si.item_id";
-					$filter->join[] = "LEFT JOIN {$post_db->wpdb->prefix}learnpress_sections s ON s.section_id = si.section_id";
-					$filter->join[] = "LEFT JOIN {$post_db->wpdb->posts} c ON c.ID = s.section_course_id";
+				if ( $wp_query->get( 'orderby' ) === 'course-name' ) {
+					$filter->join[]          = "LEFT JOIN {$post_db->tb_lp_section_items} si ON p.ID = si.item_id";
+					$filter->join[]          = "LEFT JOIN {$post_db->tb_lp_sections} s ON s.section_id = si.section_id";
+					$filter->join[]          = "LEFT JOIN {$post_db->wpdb->posts} c ON c.ID = s.section_course_id";
+					$filter->group_by        = 'p.ID';
+					$order_by['course-name'] = 'c.post_title';
 				}
 
 				// Filter unassigned
@@ -231,80 +193,13 @@ if ( ! class_exists( 'LP_Lesson_Post_Type' ) ) {
 					$filter->where[] = "AND p.ID {$in} IN({$preview_rows})";
 				}
 
-				if ( $orderby === 'course-name' ) {
-					$filter->order_by = 'c.post_title';
-				} elseif ( $orderby === 'title' ) {
-					$filter->order_by = 'p.post_title';
-				} elseif ( $orderby === 'author' ) {
-					$filter->order_by = 'p.post_author';
-				} elseif ( $orderby === 'date' ) {
-					$filter->order_by = 'p.post_date';
-				} else {
-					$filter->order_by = 'p.menu_order';
-				}
-
-				$filter->order = strtolower( $order ) === 'asc' ? 'ASC' : 'DESC';
-
-				// Get lp lessons
-				$total_rows = 0;
-				$lp_lessons = $post_db->get_posts( $filter, $total_rows );
-
-				$wp_query->post_count  = count( $lp_lessons );
-				$wp_query->found_posts = $total_rows;
-				$posts                 = $lp_lessons;
+				$posts = $this->query_list_posts( $wp_query, $filter, $order_by );
 			} catch ( Throwable $e ) {
 				LP_Debug::error_log( $e );
 			}
 
 			return $posts;
 		}
-
-		/*public function posts_where_paged( $where ): string {
-			if ( ! $this->is_page_list_posts_on_backend() ) {
-				return $where;
-			}
-
-			global $wpdb;
-
-			if ( 'yes' === LP_Request::get( 'unassigned' ) ) {
-				$where .= $wpdb->prepare(
-					"
-					AND {$wpdb->posts}.ID NOT IN(
-						SELECT si.item_id
-						FROM {$wpdb->learnpress_section_items} si
-						INNER JOIN {$wpdb->posts} p ON p.ID = si.item_id
-						WHERE p.post_type = %s
-					)
-					",
-					LP_LESSON_CPT
-				);
-			}
-
-			$preview = LP_Request::get( 'preview' );
-
-			if ( $preview ) {
-				$clause = $wpdb->prepare(
-					"
-					SELECT ID
-					FROM {$wpdb->posts} p
-					INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id AND pm.meta_key = %s
-					WHERE pm.meta_value = %s
-					AND p.post_type = %s",
-					'_lp_preview',
-					'yes',
-					LP_LESSON_CPT
-				);
-
-				$in = '';
-				if ( 'no' === $preview ) {
-					$in = 'NOT';
-				}
-
-				$where .= " AND {$wpdb->posts}.ID {$in} IN({$clause})";
-			}
-
-			return $where;
-		}*/
 
 		/**
 		 * Add filters to lesson view.

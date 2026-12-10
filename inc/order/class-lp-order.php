@@ -1578,8 +1578,10 @@ if ( ! class_exists( 'LP_Order' ) ) {
 					$post_filter->where[] = $post_db->wpdb->prepare(
 						'AND (p.ID = %d OR lpori.order_item_name like %s)',
 						$key,
-						'%' . $key . '%'
+						'%' . $post_db->wpdb->esc_like( $key ) . '%'
 					);
+					// Order can have many items match keyword.
+					$post_filter->group_by = 'p.ID';
 				}
 			}
 

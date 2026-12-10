@@ -562,9 +562,10 @@ if ( ! class_exists( 'LP_Order_Post_Type' ) ) {
 				$total_rows = 0;
 				$lp_orders  = $post_db->get_posts( $filter, $total_rows );
 
-				$wp_query->post_count  = $total_rows;
-				$wp_query->found_posts = $total_rows;
-				$posts                 = $lp_orders;
+				$wp_query->post_count    = count( $lp_orders );
+				$wp_query->found_posts   = $total_rows;
+				$wp_query->max_num_pages = (int) ceil( $total_rows / $posts_per_page );
+				$posts                   = $lp_orders;
 			} catch ( Throwable $e ) {
 				LP_Debug::error_log( $e );
 			}

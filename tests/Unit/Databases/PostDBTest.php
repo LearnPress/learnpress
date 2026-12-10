@@ -46,6 +46,10 @@ class PostDBTest extends BrainMonkeyTestCase {
 
 			public function hide_errors() {}
 
+			public function esc_like( $text ) {
+				return addcslashes( $text, '_%\\' );
+			}
+
 			public function has_cap( $cap ) {
 				return false;
 			}
@@ -151,5 +155,67 @@ class PostDBTest extends BrainMonkeyTestCase {
 		$sql = trim( preg_replace( '/\s+/', ' ', (string) $db->get_posts( $filter ) ) );
 
 		$this->assertStringNotContainsString( 'wp_term_relationships', $sql );
+	}
+
+	public function test_get_posts_post_title_escapes_like_wildcards(): void {
+		$db                          = PostDB::getInstance();
+		$filter                      = new CoursePostFilter();
+		$filter->post_title          = '100%_off';
+		$filter->return_string_query = true;
+
+		$sql = (string) $db->get_posts( $filter );
+
+		$this->assertStringContainsString( "p.post_title LIKE '%100\\%\\_off%'", $sql );
+	}
+
+	public function test_parse_wp_order_by_replaces_table_and_splits_last_direction(): void {
+		$db = PostDB::getInstance();
+
+		$this->assertSame(
+			[
+				'order_by' => 'p.menu_order ASC, p.post_date',
+				'order'    => 'DESC',
+			],
+			$db->parse_wp_order_by( 'wp_posts.menu_order ASC, wp_posts.post_date DESC' )
+		);
+	}
+
+	public function test_parse_wp_order_by_handles_backtick_and_lowercase_direction(): void {
+		$db = PostDB::getInstance();
+
+		$this->assertSame(
+			[
+				'order_by' => 'p.menu_order',
+				'order'    => 'ASC',
+			],
+			$db->parse_wp_order_by( ' `wp_posts`.menu_order asc ' )
+		);
+	}
+
+	public function test_parse_wp_order_by_without_direction_uses_asc(): void {
+		$db = PostDB::getInstance();
+
+		$this->assertSame(
+			[
+				'order_by' => 'RAND()',
+				'order'    => 'ASC',
+			],
+			$db->parse_wp_order_by( 'RAND()' )
+		);
+	}
+
+	public function test_parse_wp_order_by_empty_returns_empty_order_by(): void {
+		$db = PostDB::getInstance();
+
+		$this->assertSame( '', $db->parse_wp_order_by( '' )['order_by'] );
+	}
+
+	public function test_parse_wp_order_by_not_replace_other_tables(): void {
+		$db = PostDB::getInstance();
+
+		$this->assertSame(
+			'CAST(wp_postmeta.meta_value AS DECIMAL(19,4))',
+			$db->parse_wp_order_by( 'CAST(wp_postmeta.meta_value AS DECIMAL(19,4)) DESC' )['order_by']
+		);
 	}
 }
