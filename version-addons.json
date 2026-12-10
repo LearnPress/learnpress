@@ -291,7 +291,7 @@
     "learnpress-wpml": {
         "name": "WPML Add-on for LearnPress",
         "basename": "learnpress-wpml/learnpress-wpml.php",
-        "version": "4.0.7",
+        "version": "4.0.8",
         "require_lp": "4.3.2.7",
         "description": "Create multilingual courses, lessons, and quizzes with WPML integration.",
         "image": "https://updates.thimpress.com/images/learnpress-wpml.png",
