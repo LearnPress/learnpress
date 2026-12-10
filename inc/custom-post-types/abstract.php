@@ -1037,7 +1037,7 @@ abstract class LP_Abstract_Post_Type {
 
 		if ( empty( $status ) ) {
 			// Same as tab "All" of WP: not show trash, auto-draft.
-			$filter->post_status = array_values( get_post_stati( array( 'show_in_admin_all_list' => true ) ) );
+			$filter->post_status = array_values( array_diff( get_post_stati( array( 'show_in_admin_all_list' => true ) ), array( 'trash' ) ) );
 		} elseif ( 'any' === $status || ( is_array( $status ) && in_array( 'any', $status, true ) ) ) {
 			// Same as WP_Query 'any': all statuses not excluded from search.
 			$filter->post_status = array_values( get_post_stati( array( 'exclude_from_search' => false ) ) );
