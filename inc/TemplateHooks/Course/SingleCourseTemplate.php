@@ -758,7 +758,7 @@ class SingleCourseTemplate {
 	 *
 	 * @return string
 	 * @since 4.2.7.2
-	 * @version 1.0.2
+	 * @version 1.0.3
 	 */
 	public function html_btn_purchase_course( CourseModel $courseModel, $userModel ): string {
 		$html_btn     = '';
@@ -770,7 +770,12 @@ class SingleCourseTemplate {
 			);
 			if ( in_array( $can_purchase->get_error_code(), $error_code_show )
 				&& ! empty( $can_purchase->get_error_message() ) ) {
-				$html_btn = Template::print_message( $can_purchase->get_error_message(), 'warning', false );
+				$html_btn = Template::print_message(
+					$can_purchase->get_error_message(),
+					'warning',
+					false,
+					[ 'classes' => 'hidden-icon' ]
+				);
 			}
 		} else {
 			$html_btn = sprintf(
@@ -860,7 +865,7 @@ class SingleCourseTemplate {
 	 *
 	 * @return string
 	 * @since 4.2.7.3
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	public function html_btn_enroll_course( CourseModel $courseModel, $userModel ): string {
 		$html_btn   = '';
@@ -872,7 +877,12 @@ class SingleCourseTemplate {
 			);
 			if ( in_array( $can_enroll->get_error_code(), $error_code_show )
 				&& ! empty( $can_enroll->get_error_message() ) ) {
-				$html_btn = Template::print_message( $can_enroll->get_error_message(), 'warning', false );
+				$html_btn = Template::print_message(
+					$can_enroll->get_error_message(),
+					'warning',
+					false,
+					[ 'classes' => 'hidden-icon' ]
+				);
 			}
 		} else {
 			$html_btn = sprintf(
