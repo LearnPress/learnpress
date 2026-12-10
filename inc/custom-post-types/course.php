@@ -301,8 +301,12 @@ if ( ! class_exists( 'LP_Course_Post_Type' ) ) {
 				$lp_meta_box_course = new LP_Meta_Box_Course();
 				$ground_fields      = $lp_meta_box_course->metabox( $courseModel->ID );
 				// Save meta fields
-				foreach ( $ground_fields as $fields ) {
+				foreach ( $ground_fields as $tab_key => $fields ) {
 					if ( ! isset( $fields['content'] ) ) {
+						continue;
+					}
+					// Tab not rendered (AdminEditSettingTemplate), saving it would erase its values.
+					if ( 'author' === $tab_key && ! is_super_admin() ) {
 						continue;
 					}
 					foreach ( $fields['content'] as $meta_key => $option ) {

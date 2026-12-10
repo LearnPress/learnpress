@@ -33,7 +33,6 @@ export class BuilderEditCourse {
 		elBtnMainAction: '.cb-btn-main-action',
 		elBtnDuplicateCourse: '.cb-btn-duplicate-course',
 		elBtnTrashCourse: '.cb-btn-trash',
-		elBtnSaveSettings: '.cb-btn-save-settings',
 		elDropdownToggle: '.cb-btn-dropdown-toggle',
 		elDropdownMenu: '.cb-dropdown-menu',
 		elHeaderActionsDropdown: '.cb-header-actions-dropdown',
@@ -259,11 +258,6 @@ export class BuilderEditCourse {
 				selector: BuilderEditCourse.selectors.elBtnTrashCourse,
 				class: this,
 				callBack: this.trashCourse.name,
-			},
-			{
-				selector: BuilderEditCourse.selectors.elBtnSaveSettings,
-				class: this,
-				callBack: this.saveSettings.name,
 			},
 			{
 				selector: BuilderEditCourse.selectors.elBtnGetFinalQuiz,
@@ -2120,39 +2114,6 @@ export class BuilderEditCourse {
 				lpUtils.lpSetLoadingEl( elBtnTrashCourse, 0 );
 			},
 		};
-		window.lpAJAXG.fetchAJAX( dataSend, callBack );
-	}
-
-	saveSettings( args ) {
-		const { target } = args;
-		const elBtnSaveSettings = target.closest( BuilderEditCourse.selectors.elBtnSaveSettings );
-		lpUtils.lpSetLoadingEl( elBtnSaveSettings, 1 );
-
-		const courseData = this.getCourseDataForUpdate();
-		const dataSend = {
-			...courseData,
-			action: 'save_course_settings',
-			lp_action_nonce: getCBActionNonce(),
-			args: { id_url: 'save-course-settings' },
-		};
-
-		if ( typeof lpCourseBuilder !== 'undefined' && lpCourseBuilder.nonce ) {
-			dataSend.nonce = lpCourseBuilder.nonce;
-		}
-
-		const callBack = {
-			success: ( response ) => {
-				const { status, message } = response;
-				lpToastify.show( message, status );
-			},
-			error: ( error ) => {
-				lpToastify.show( error.message || error, 'error' );
-			},
-			completed: () => {
-				lpUtils.lpSetLoadingEl( elBtnSaveSettings, 0 );
-			},
-		};
-
 		window.lpAJAXG.fetchAJAX( dataSend, callBack );
 	}
 

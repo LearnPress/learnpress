@@ -1623,7 +1623,7 @@ class CourseModel {
 	public function check_permission() {
 		$coursePostModel = new CoursePostModel( $this );
 		if ( ! $coursePostModel->check_capabilities_update() ) {
-			throw new Exception( 'You do not have permission to update this course!' );
+			throw new Exception( __( 'You do not have permission to update this course!', 'learnpress' ) );
 		}
 	}
 

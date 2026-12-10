@@ -127,7 +127,6 @@ class CBEditCourseAjax extends AbstractAjax {
 				'post_title'        => $course_title,
 				'post_content'      => $course_description,
 				'post_status'       => $course_status,
-				'post_author'       => $userModel->get_id(),
 				'post_modified'     => $lp_date_modified->format( LP_DateTime::$format ),
 				'post_modified_gmt' => $lp_date_modified->to_gmt_string( $lp_date_modified ),
 			];
@@ -164,10 +163,11 @@ class CBEditCourseAjax extends AbstractAjax {
 			}
 
 			if ( ! $is_edit ) {
-				// Create new course
-				$coursePostModelNew = $courseService->create_info_main( $data_save );
-				$courseModel        = new CourseModel( $coursePostModelNew );
-				$course_id          = $courseModel->ID;
+				// Create new course. Only set author here, edit must keep the current one.
+				$data_save['post_author'] = $userModel->get_id();
+				$coursePostModelNew       = $courseService->create_info_main( $data_save );
+				$courseModel              = new CourseModel( $coursePostModelNew );
+				$course_id                = $courseModel->ID;
 			} else {
 				// Update course
 				$coursePostModel = new CoursePostModel( $courseModel );

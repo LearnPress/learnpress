@@ -45,8 +45,6 @@ class CourseBuilderAjax extends AbstractAjax {
 	 * @var string[]
 	 */
 	protected static $actions = [
-		'save_courses',
-		'save_course_settings',
 		'duplicate_course',
 		'move_trash_course',
 		'add_course_category',
@@ -227,363 +225,6 @@ class CourseBuilderAjax extends AbstractAjax {
 	 */
 	protected function get_item_permalink_unavailable_message(): string {
 		return __( 'Permalink is only available if the item is already assigned to a course.', 'learnpress' );
-	}
-
-	/**
-	 * Check whether a post status is public.
-	 *
-	 * @param string $status
-	 *
-	 * @return bool
-	 */
-	protected function is_public_post_status( string $status ): bool {
-		$status_object = get_post_status_object( $status );
-
-		return (bool) ( $status_object && ! empty( $status_object->public ) );
-	}
-
-	/**
-	 * Normalize target course status based on role/capability and current status.
-	 * Mirrors wp-admin behavior for instructors without publish capability.
-	 *
-	 * @param string          $requested_status
-	 * @param bool            $insert
-	 * @param CourseModel|null $courseModel
-	 *
-	 * @return string
-	 */
-	protected function normalize_course_status_for_save( string $requested_status, bool $insert, ?CourseModel $courseModel ): string {
-		$allowed_statuses = [ 'publish', 'future', 'draft', 'pending', 'private' ];
-		if ( ! in_array( $requested_status, $allowed_statuses, true ) ) {
-			$requested_status = 'draft';
-		}
-
-		$is_admin_user = current_user_can( ADMIN_ROLE );
-		if ( $is_admin_user ) {
-			return $requested_status;
-		}
-
-		$is_instructor_user = current_user_can( LP_TEACHER_ROLE );
-		$required_review    = LP_Settings::get_option( 'required_review', 'yes' ) === 'yes';
-		$can_publish_course = current_user_can( 'publish_' . LP_COURSE_CPT . 's' );
-
-		$current_status  = $insert ? 'auto-draft' : (string) ( $courseModel->post_status ?? 'draft' );
-		$is_public_state = $this->is_public_post_status( $current_status );
-
-		// Require moderation for instructors when review is enabled.
-		if ( $is_instructor_user && $required_review && ! $is_public_state && in_array( $requested_status, [ 'publish', 'private', 'future' ], true ) ) {
-			return 'pending';
-		}
-
-		// Keep wp-admin behavior: users without publish capability submit for review.
-		if ( ! $can_publish_course && ! $is_public_state && in_array( $requested_status, [ 'publish', 'private', 'future' ], true ) ) {
-			return 'pending';
-		}
-
-		return $requested_status;
-	}
-
-	/**
-	 * Normalize publish date from Course Builder UI datetime value.
-	 *
-	 * @param string $datetime_value
-	 *
-	 * @return array<string, string>|null
-	 */
-	protected function normalize_course_post_date_for_save( string $datetime_value ): ?array {
-		$datetime_value = trim( $datetime_value );
-		if ( '' === $datetime_value ) {
-			return null;
-		}
-
-		$timezone = wp_timezone();
-		$formats  = [ 'Y-m-d\TH:i', 'Y-m-d\TH:i:s', 'Y-m-d H:i:s' ];
-		$parsed   = null;
-
-		foreach ( $formats as $format ) {
-			$date_candidate = DateTimeImmutable::createFromFormat( $format, $datetime_value, $timezone );
-			if ( ! $date_candidate instanceof DateTimeImmutable ) {
-				continue;
-			}
-
-			$errors = DateTimeImmutable::getLastErrors();
-			if ( is_array( $errors ) && ( ! empty( $errors['warning_count'] ) || ! empty( $errors['error_count'] ) ) ) {
-				continue;
-			}
-
-			$parsed = $date_candidate;
-			break;
-		}
-
-		if ( ! $parsed instanceof DateTimeImmutable ) {
-			return null;
-		}
-
-		$gmt_timezone = new DateTimeZone( 'UTC' );
-
-		return [
-			'post_date'     => $parsed->format( 'Y-m-d H:i:s' ),
-			'post_date_gmt' => $parsed->setTimezone( $gmt_timezone )->format( 'Y-m-d H:i:s' ),
-		];
-	}
-
-	/**
-	 * Save Course.
-	 *
-	 * @since 4.3
-	 * @version 1.0.1
-	 */
-	public function save_courses() {
-		$response       = new LP_REST_Response();
-		$response->data = new stdClass();
-
-		try {
-			$data                    = self::check_valid_course();
-			$course_id               = $data['course_id'] ?? 0;
-			$settings                = $data['course_settings'] ?? false;
-			$insert                  = $data['insert'];
-			$course_title            = isset( $data['course_title'] ) ? trim( sanitize_text_field( wp_unslash( (string) $data['course_title'] ) ) ) : '';
-			$course_status_requested = ! empty( $data['course_status'] ) ? sanitize_text_field( $data['course_status'] ) : 'publish';
-			$course_visibility       = ! empty( $data['course_visibility'] ) ? sanitize_key( $data['course_visibility'] ) : '';
-			$course_password_raw     = isset( $data['course_password'] ) ? wp_unslash( (string) $data['course_password'] ) : '';
-			$course_password         = sanitize_text_field( $course_password_raw );
-			$course_post_date_raw    = ! empty( $data['course_post_date'] ) ? sanitize_text_field( $data['course_post_date'] ) : '';
-			$course_post_date_data   = $this->normalize_course_post_date_for_save( $course_post_date_raw );
-			$post_password_to_update = null;
-
-			if ( '' === $course_title ) {
-				throw new Exception( __( 'Course title is required.', 'learnpress' ) );
-			}
-
-			if ( $insert ) {
-				// Check user capability before insert
-				if ( ! current_user_can( 'edit_lp_courses' ) ) {
-					throw new Exception( __( 'You are not allowed to create courses', 'learnpress' ) );
-				}
-
-				$course_status = $this->normalize_course_status_for_save( $course_status_requested, true, null );
-
-				$categories = ! empty( $data['course_categories'] ) ? array_map( 'absint', explode( ',', $data['course_categories'] ) ) : array();
-				$tags       = ! empty( $data['course_tags'] ) ? array_map( 'absint', explode( ',', $data['course_tags'] ) ) : array();
-
-				$insert_post_data = array(
-					'post_type'    => LP_COURSE_CPT,
-					'post_title'   => $course_title,
-					'post_content' => Template::sanitize_html_content( $data['course_description'] ?? '' ),
-					'post_status'  => $course_status,
-					'tax_input'    => array(
-						'course_category' => $categories,
-						'course_tag'      => $tags,
-					),
-				);
-
-				if ( ! empty( $course_post_date_data['post_date'] ) ) {
-					$insert_post_data['post_date']     = $course_post_date_data['post_date'];
-					$insert_post_data['post_date_gmt'] = $course_post_date_data['post_date_gmt'];
-				}
-
-				if ( in_array( $course_visibility, [ 'public', 'private' ], true ) ) {
-					$insert_post_data['post_password'] = '';
-				} elseif ( 'password' === $course_visibility ) {
-					if ( '' === $course_password ) {
-						throw new Exception( __( 'Password is required for password protected visibility.', 'learnpress' ) );
-					}
-					$insert_post_data['post_password'] = $course_password;
-				}
-
-				$course_id = wp_insert_post( $insert_post_data, true );
-
-				if ( is_wp_error( $course_id ) ) {
-					throw new Exception( $course_id->get_error_message() );
-				}
-
-				// Load the newly created course as CourseModel
-				$courseModel = CourseModel::find( $course_id, true );
-				if ( ! $courseModel ) {
-					throw new Exception( __( 'Failed to load course model', 'learnpress' ) );
-				}
-			} else {
-				$courseModel   = $data['course_model'];
-				$course_status = $this->normalize_course_status_for_save( $course_status_requested, false, $courseModel );
-
-				$co_instructor_ids = $courseModel->get_meta_value_by_key( '_lp_co_teacher', [] );
-				if ( absint( $courseModel->post_author ) !== get_current_user_id() &&
-					! current_user_can( 'manage_options' ) &&
-					! in_array( get_current_user_id(), $co_instructor_ids ) ) {
-					throw new Exception( __( 'You are not allowed to update this course', 'learnpress' ) );
-				}
-
-				$courseModel->post_status = $course_status;
-				if ( ! empty( $course_post_date_data['post_date'] ) ) {
-					$courseModel->post_date     = $course_post_date_data['post_date'];
-					$courseModel->post_date_gmt = $course_post_date_data['post_date_gmt'];
-				}
-
-				if ( in_array( $course_visibility, [ 'public', 'private' ], true ) ) {
-					$post_password_to_update = '';
-				} elseif ( 'password' === $course_visibility ) {
-					if ( '' !== $course_password ) {
-						$post_password_to_update = $course_password;
-					} else {
-						$existing_post = get_post( $courseModel->ID );
-						if ( $existing_post && ! empty( $existing_post->post_password ) ) {
-							$post_password_to_update = (string) $existing_post->post_password;
-						} else {
-							throw new Exception( __( 'Password is required for password protected visibility.', 'learnpress' ) );
-						}
-					}
-				}
-
-				if ( '' !== $course_title ) {
-					$categories = ! empty( $data['course_categories'] ) ? array_map( 'absint', explode( ',', $data['course_categories'] ) ) : array();
-					$tags       = ! empty( $data['course_tags'] ) ? array_map( 'absint', explode( ',', $data['course_tags'] ) ) : array();
-
-					$courseModel->post_title   = $course_title;
-					$courseModel->post_content = Template::sanitize_html_content( $data['course_description'] ?? '' );
-
-					wp_set_post_terms( $courseModel->ID, $categories, 'course_category' );
-					wp_set_post_terms( $courseModel->ID, $tags, 'course_tag' );
-				}
-
-				// Update permalink/slug if provided
-				if ( ! empty( $data['course_permalink'] ) ) {
-					$new_slug = sanitize_title( $data['course_permalink'] );
-					if ( $new_slug && $new_slug !== $courseModel->post_name ) {
-						wp_update_post(
-							array(
-								'ID'        => $courseModel->ID,
-								'post_name' => $new_slug,
-							)
-						);
-						$courseModel->post_name = $new_slug;
-					}
-				}
-
-				$course_id = $courseModel->ID;
-			}
-
-			if ( $settings ) {
-				$this->save_course_settings_to_model( $courseModel, $data );
-			}
-
-			if ( ! empty( $courseModel->meta_data ) ) {
-				$coursePostModel = new CoursePostModel( $courseModel );
-				foreach ( $courseModel->meta_data as $meta_key => $meta_value ) {
-					$coursePostModel->save_meta_value_by_key( $meta_key, $meta_value );
-				}
-				$coursePostModel->save();
-			}
-
-			// Handle course thumbnail - AFTER coursePostModel->save() to avoid being overwritten
-			if ( isset( $data['course_thumbnail_id'] ) ) {
-				$thumbnail_id = absint( $data['course_thumbnail_id'] );
-
-				if ( $thumbnail_id > 0 ) {
-					$result = set_post_thumbnail( $course_id, $thumbnail_id );
-				} else {
-					$result = delete_post_thumbnail( $course_id );
-				}
-				$current_thumbnail = get_post_thumbnail_id( $course_id );
-			}
-
-			if ( null !== $post_password_to_update ) {
-				wp_update_post(
-					array(
-						'ID'            => $course_id,
-						'post_password' => $post_password_to_update,
-					)
-				);
-			}
-
-			// Use persisted status after save to avoid UI drift when WP normalizes status by capability.
-			$saved_course_status = get_post_status( $course_id );
-			if ( ! is_string( $saved_course_status ) || '' === $saved_course_status ) {
-				$saved_course_status = $course_status;
-			}
-
-			$response->status              = 'success';
-			$response->message             = $insert ? __( 'Insert course successfully!', 'learnpress' ) : __( 'Update course successfully!', 'learnpress' );
-			$response->data->status        = $saved_course_status;
-			$response->data->button_title  = 'publish' === $saved_course_status
-				? __( 'Update', 'learnpress' )
-				: ( 'pending' === $saved_course_status ? __( 'Submit for Review', 'learnpress' ) : __( 'Publish', 'learnpress' ) );
-			$response->data->course_id_new = $insert ? $course_id : '';
-
-			// Return the actual saved permalink data (important if WordPress auto-generated a unique slug)
-			$saved_post = get_post( $course_id );
-			if ( $saved_post ) {
-				$visibility = 'public';
-				if ( 'private' === $saved_post->post_status ) {
-					$visibility = 'private';
-				} elseif ( ! empty( $saved_post->post_password ) ) {
-					$visibility = 'password';
-				}
-
-				$response->data->visibility       = $visibility;
-				$response->data->course_slug      = $saved_post->post_name;
-				$response->data->course_permalink = get_permalink( $course_id );
-			}
-
-			// Return full redirect URL for new courses
-			if ( $insert && $course_id ) {
-				$response->data->redirect_url = CourseBuilder::get_link_course_builder( "courses/{$course_id}" );
-			}
-
-			wp_send_json( $response );
-		} catch ( Throwable $th ) {
-			$response->message = $th->getMessage();
-			wp_send_json( $response );
-		}
-	}
-
-	/**
-	 * Save Course Settings only (from Settings tab).
-	 *
-	 * @since 4.3
-	 * @version 1.0.0
-	 */
-	public function save_course_settings() {
-		$response       = new LP_REST_Response();
-		$response->data = new stdClass();
-
-		try {
-			$data        = self::check_valid_course();
-			$course_id   = $data['course_id'] ?? 0;
-			$insert      = $data['insert'];
-			$courseModel = $data['course_model'];
-
-			if ( $insert || empty( $courseModel ) ) {
-				throw new Exception( __( 'Course not found. Please save the course first.', 'learnpress' ) );
-			}
-
-			$co_instructor_ids = $courseModel->get_meta_value_by_key( '_lp_co_teacher', [] );
-			if ( absint( $courseModel->post_author ) !== get_current_user_id() &&
-				! current_user_can( 'manage_options' ) &&
-				! in_array( get_current_user_id(), $co_instructor_ids ) ) {
-				throw new Exception( __( 'You are not allowed to update this course', 'learnpress' ) );
-			}
-
-			// Save course settings
-			$this->save_course_settings_to_model( $courseModel, $data );
-
-			// Save meta data
-			if ( ! empty( $courseModel->meta_data ) ) {
-				$coursePostModel = new CoursePostModel( $courseModel );
-				foreach ( $courseModel->meta_data as $meta_key => $meta_value ) {
-					$coursePostModel->save_meta_value_by_key( $meta_key, $meta_value );
-				}
-				$coursePostModel->save();
-			}
-
-			$response->status  = 'success';
-			$response->message = __( 'Settings saved successfully!', 'learnpress' );
-
-			wp_send_json( $response );
-		} catch ( Throwable $th ) {
-			$response->status  = 'error';
-			$response->message = $th->getMessage();
-			wp_send_json( $response );
-		}
 	}
 
 	/**
@@ -893,6 +534,12 @@ class CourseBuilderAjax extends AbstractAjax {
 			return;
 		}
 
+		// Change author, only for user can edit others courses (same as wp-admin).
+		$post_type_object = get_post_type_object( LP_COURSE_CPT );
+		if ( ! $post_type_object || ! current_user_can( $post_type_object->cap->edit_others_posts ) ) {
+			return;
+		}
+
 		$new_author_id = absint( $data['_post_author'] );
 		if ( $new_author_id <= 0 || $new_author_id === (int) $courseModel->post_author ) {
 			return;
@@ -979,16 +626,7 @@ class CourseBuilderAjax extends AbstractAjax {
 				throw new Exception( __( 'Course is invalid', 'learnpress' ) );
 			}
 
-			$user_id           = get_current_user_id();
-			$co_instructor_ids = array_map( 'absint', (array) get_post_meta( $course_id, '_lp_co_teacher', false ) );
-
-			$can_manage = current_user_can( 'manage_options' )
-				|| absint( $courseModel->post_author ) === $user_id
-				|| in_array( $user_id, $co_instructor_ids, true );
-
-			if ( ! $can_manage || ! current_user_can( 'edit_post', $course_id ) ) {
-				throw new Exception( __( 'You are not allowed to delete this course', 'learnpress' ) );
-			}
+			$courseModel->check_permission();
 
 			if ( $status === 'delete' ) {
 				if ( ! current_user_can( 'manage_options' ) ) {
@@ -1239,14 +877,6 @@ class CourseBuilderAjax extends AbstractAjax {
 				if ( ! $course_id ) {
 					$course_id = absint( $this->get_course_by_item_id( $lesson_id ) );
 				}
-
-				// Support for co-instructor.
-				/*$co_instructor_ids = get_post_meta( $course_id, '_lp_co_teacher', false );
-				$co_instructor_ids = ! empty( $co_instructor_ids ) ? $co_instructor_ids : array();
-
-				if ( absint( $lesson_model->post_author ) !== get_current_user_id() && ! current_user_can( 'manage_options' ) && ! in_array( get_current_user_id(), $co_instructor_ids ) ) {
-					throw new Exception( __( 'You are not allowed to update this lesson', 'learnpress' ) );
-				}*/
 
 				/*$update_arg = array(
 					'ID'          => $lesson_id,

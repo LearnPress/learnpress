@@ -133,8 +133,6 @@ abstract class LP_Abstract_Post_Type {
 		// add_action( 'pre_get_posts', array( $this, 'update_default_meta' ) );
 		add_action( 'admin_footer', array( $this, 'admin_footer_scripts' ) );
 
-		add_action( 'admin_print_scripts', array( $this, 'remove_auto_save_script' ) );
-
 		// Remove wp-auth-check and heartbeat script on post type of LearnPress
 		add_action(
 			'admin_enqueue_scripts',
@@ -147,6 +145,8 @@ abstract class LP_Abstract_Post_Type {
 					return;
 				}
 
+				// autosave depends on heartbeat, so dequeue it before WP resolves dependencies.
+				wp_dequeue_script( 'autosave' );
 				wp_deregister_script( 'wp-auth-check' );
 				wp_deregister_script( 'heartbeat' );
 			},
@@ -593,17 +593,6 @@ abstract class LP_Abstract_Post_Type {
 		return 0;
 	}
 
-	public function remove_auto_save_script() {
-		global $post;
-		if ( ! $post ) {
-			return;
-		}
-
-		if ( $this->check_post( $post->ID ) ) {
-			wp_dequeue_script( 'autosave' );
-		}
-	}
-
 	/**
 	 * Maybe remove assigned item
 	 *
@@ -788,8 +777,10 @@ abstract class LP_Abstract_Post_Type {
 				return false;
 			}
 
+			// Course: also users granted edit_post, e.g. co-instructor.
 			if ( ! current_user_can( ADMIN_ROLE ) &&
-				get_current_user_id() !== (int) $post->post_author ) {
+				get_current_user_id() !== (int) $post->post_author &&
+				! ( LP_COURSE_CPT === $post->post_type && current_user_can( 'edit_post', $post->ID ) ) ) {
 				$can_save = false;
 			}
 

@@ -16,11 +16,9 @@ use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 class CourseBuilderTrashCourseTest extends BrainMonkeyTestCase {
 
 	public static array $sent = [];
-	public static array $parent_calls = [];
 
 	private function load_ajax_with_stubs(): void {
-		self::$sent         = [];
-		self::$parent_calls = [];
+		self::$sent = [];
 
 		if ( ! defined( 'LP_COURSE_CPT' ) ) {
 			define( 'LP_COURSE_CPT', 'lp_course' );
@@ -28,11 +26,7 @@ class CourseBuilderTrashCourseTest extends BrainMonkeyTestCase {
 
 		eval(
 			'namespace LearnPress\\Ajax {
-				abstract class AbstractAjax {
-					public static function catch_lp_ajax() {
-						\\LearnPress\\Tests\\Unit\\Security\\CourseBuilderTrashCourseTest::$parent_calls[] = "parent";
-					}
-				}
+				abstract class AbstractAjax {}
 			}
 			namespace LearnPress\\Models {
 				class CourseModel {
@@ -41,6 +35,11 @@ class CourseBuilderTrashCourseTest extends BrainMonkeyTestCase {
 					public $post_name = "";
 					public static function find( $id, $cache = false ) {
 						return self::$found;
+					}
+					public function check_permission() {
+						if ( ! \\current_user_can( "edit_post" ) ) {
+							throw new \\Exception( "No permission" );
+						}
 					}
 				}
 			}
@@ -202,23 +201,20 @@ class CourseBuilderTrashCourseTest extends BrainMonkeyTestCase {
 	}
 
 	/**
+	 * Guest is blocked by AbstractAjax::catch_lp_ajax (tested in AbstractAjaxTest),
+	 * only when the class declares an action nonce.
+	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 */
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	public function test_catch_lp_ajax_blocks_guest_and_allows_logged_in_user(): void {
+	public function test_course_builder_ajax_requires_action_nonce(): void {
 		$this->load_ajax_with_stubs();
 
-		$_REQUEST['lp-load-ajax'] = 'move_trash_course';
+		$property = new \ReflectionProperty( \LearnPress\Ajax\CourseBuilder\CourseBuilderAjax::class, 'action_nonce' );
+		$property->setAccessible( true );
 
-		Functions\when( 'is_user_logged_in' )->justReturn( false );
-		Functions\expect( 'wp_die' )->once()->with( 'Invalid request!', 403 );
-		\LearnPress\Ajax\CourseBuilder\CourseBuilderAjax::catch_lp_ajax();
-		$this->assertSame( [], self::$parent_calls );
-
-		Functions\when( 'is_user_logged_in' )->justReturn( true );
-		\LearnPress\Ajax\CourseBuilder\CourseBuilderAjax::catch_lp_ajax();
-		$this->assertSame( [ 'parent' ], self::$parent_calls );
+		$this->assertSame( 'lp_course_builder_nonce', $property->getValue() );
 	}
 }
