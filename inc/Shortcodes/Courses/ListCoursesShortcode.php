@@ -43,7 +43,15 @@ class ListCoursesShortcode extends AbstractShortcode {
 			}
 
 			$attrs['c_status'] = LP_Helper::sanitize_params_submitted( $attrs['c_status'] ?? 'publish' );
-			$filter            = new CourseJsonFilter();
+
+			/**
+			 * Filter attrs of shortcode before query courses (ex: Polylang add current lang).
+			 *
+			 * @param array $attrs
+			 * @since 4.5.2
+			 */
+			$attrs  = apply_filters( 'learn-press/shortcode/list-courses/attrs', $attrs );
+			$filter = new CourseJsonFilter();
 			Courses::handle_params_for_query_list_courses( $filter, $attrs );
 			$filter->only_fields = [ CourseJsonFilter::COL_ID ];
 

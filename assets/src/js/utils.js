@@ -269,7 +269,7 @@ export const mergeDataWithDatForm = ( elForm, dataHandle ) => {
 	keys.forEach( ( key ) => {
 		if ( ! dataForm.hasOwnProperty( key ) ) {
 			delete dataHandle[ key ];
-		} else if ( dataForm[ key ][ 0 ] === '' ) {
+		} else if ( dataForm[ key ] === '' ) {
 			delete dataForm[ key ];
 			delete dataHandle[ key ];
 		}

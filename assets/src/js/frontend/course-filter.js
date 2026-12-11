@@ -119,6 +119,10 @@ window.lpCourseFilter = {
 		if ( lpData.urlParams.hasOwnProperty( 'lang' ) ) {
 			paramsUrl.lang = lpData.urlParams.lang;
 		}
+		// For Polylang.
+		if ( lpData.urlParams.hasOwnProperty( 'pll-current-lang' ) ) {
+			paramsUrl[ 'pll-current-lang' ] = lpData.urlParams[ 'pll-current-lang' ];
+		}
 
 		const url = lpUtils.lpAddQueryArgs( API.apiCoursesSuggest, paramsUrl );
 

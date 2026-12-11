@@ -1012,7 +1012,7 @@ abstract class LP_Abstract_Post_Type {
 	 *
 	 * @return PostFilter
 	 * @since 4.5.2
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	protected function init_list_posts_filter( WP_Query $wp_query, PostFilter $filter ): PostFilter {
 		$post_db          = PostDB::getInstance();
@@ -1079,45 +1079,17 @@ abstract class LP_Abstract_Post_Type {
 			);
 		}
 
-		// Filter by taxonomies of post type (question_tag...).
-		foreach ( get_object_taxonomies( $this->_post_type ) as $taxonomy ) {
-			$term_slugs = $wp_query->get( $taxonomy );
-			if ( empty( $term_slugs ) || ! is_string( $term_slugs ) ) {
-				continue;
-			}
-
-			$term_ids = array();
-			foreach ( explode( ',', $term_slugs ) as $slug ) {
-				$term = get_term_by( 'slug', sanitize_title( $slug ), $taxonomy );
-				if ( $term && ! is_wp_error( $term ) ) {
-					// Same as WP: include child terms.
-					$children = get_term_children( $term->term_id, $taxonomy );
-					$term_ids = array_merge(
-						$term_ids,
-						array( (int) $term->term_id ),
-						is_array( $children ) ? array_map( 'intval', $children ) : array()
-					);
+		// Filter by taxonomies, WP parsed query vars (question_tag...) and plugins (Polylang 'language'...) to tax_query.
+		if ( $wp_query->tax_query instanceof WP_Tax_Query ) {
+			$tax_clauses = $wp_query->tax_query->get_sql( 'p', 'ID' );
+			if ( ! empty( $tax_clauses['where'] ) ) {
+				$filter->where[] = $tax_clauses['where'];
+				if ( ! empty( $tax_clauses['join'] ) ) {
+					$filter->join[] = $tax_clauses['join'];
+					// Join term_relationships can duplicate rows.
+					$filter->group_by = 'p.ID';
 				}
 			}
-
-			if ( empty( $term_ids ) ) {
-				// Term not exists: no result, not show all.
-				$filter->where[] = 'AND 1=0';
-				continue;
-			}
-
-			$term_ids_format = LP_Helper::db_format_array( $term_ids, '%d' );
-			$filter->where[] = $post_db->wpdb->prepare(
-				"AND EXISTS (
-					SELECT 1 FROM {$post_db->wpdb->term_relationships} AS r_term
-					INNER JOIN {$post_db->wpdb->term_taxonomy} AS tx
-						ON r_term.term_taxonomy_id = tx.term_taxonomy_id
-					WHERE r_term.object_id = p.ID
-						AND tx.taxonomy = %s
-						AND tx.term_id IN ($term_ids_format)
-				)",
-				array_merge( [ $taxonomy ], $term_ids )
-			);
 		}
 
 		return $filter;

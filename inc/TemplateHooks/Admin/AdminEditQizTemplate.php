@@ -469,6 +469,21 @@ class AdminEditQizTemplate {
 				$quizPostModel->ID
 			);
 
+			/**
+			 * Filter query list questions not assign to quiz.
+			 *
+			 * @param PostFilter $filter
+			 * @param array $data
+			 * @param QuizPostModel $quizPostModel
+			 * @since 4.5.2
+			 */
+			$filter = apply_filters(
+				'learn-press/filter-list-questions-not-assign-quiz',
+				$filter,
+				$data,
+				$quizPostModel
+			);
+
 			$total_rows  = 0;
 			$posts       = $lp_posts_db->get_posts( $filter, $total_rows );
 			$total_pages = LP_Database::get_total_pages( $filter->limit, $total_rows );

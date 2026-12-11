@@ -4,12 +4,15 @@
  * @class LP_Polylang
  *
  * @since 4.1.5
- * @version 1.0.1
+ * @version 1.0.2
  * @author tungnx
  */
 
 use LearnPress\Filters\Course\CourseJsonFilter;
+use LearnPress\Filters\PostFilter;
 use LearnPress\Filters\UserItemsFilter;
+use LearnPress\Models\CourseModel;
+use LearnPress\Models\QuizPostModel;
 use LearnPress\Helpers\Singleton;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -39,6 +42,47 @@ class LP_Polylang {
 		add_filter( 'lp/user/course/query/filter', [ $this, 'filter_query_user_courses' ], 10 );
 		add_filter( 'pll_the_language_link', [ $this, 'get_link_switcher' ], 10, 3 );
 		add_filter( 'learn-press/rewrite/rules', [ $this, 'pll_rewrite_rules' ] );
+		add_filter( 'learn-press/shortcode/list-courses/attrs', [ $this, 'lang_arg_query_course' ] );
+		add_filter( 'lp/api/profile/courses/purchased/filter', [ $this, 'filter_query_user_purchased_courses' ], 10, 2 );
+		add_filter( 'lp/course-builder/dashboard/recent-courses/query/filter', [ $this, 'filter_query_courses_current_lang' ] );
+		add_filter( 'learn-press/filter-list-items-not-assign-course', [ $this, 'filter_items_not_assign_by_lang' ], 10, 3 );
+		add_filter( 'learn-press/filter-list-questions-not-assign-quiz', [ $this, 'filter_items_not_assign_by_lang' ], 10, 3 );
+		add_filter( 'learn-press/course-builder/link', [ $this, 'course_builder_link' ] );
+	}
+
+	/**
+	 * Add current language to link of Course Builder.
+	 * Course Builder is not content, Polylang not filter home_url() of it, so link not has language.
+	 *
+	 * @param string $link
+	 *
+	 * @return string
+	 * @since 4.5.2
+	 * @version 1.0.0
+	 */
+	public function course_builder_link( string $link ): string {
+		$lang = pll_current_language();
+		if ( empty( $lang ) ) {
+			return $link;
+		}
+
+		$pll_options = $this->get_pll_options();
+		// Language set from content: URL not has language, Polylang detect via param lang.
+		if ( 0 === (int) ( $pll_options['force_lang'] ?? 1 ) ) {
+			if ( ! empty( $pll_options['hide_default'] ) && pll_default_language() === $lang ) {
+				return $link;
+			}
+
+			return add_query_arg( 'lang', $lang, $link );
+		}
+
+		// Directory, subdomain, domain.
+		$pll = function_exists( 'PLL' ) ? PLL() : null;
+		if ( empty( $pll->links_model ) ) {
+			return $link;
+		}
+
+		return $pll->links_model->switch_language_in_link( $link, $lang );
 	}
 
 	/**
@@ -93,31 +137,15 @@ class LP_Polylang {
 	 *
 	 * @return LP_Course_Filter
 	 * @since 4.1.4
-	 * @version 1.0.3
+	 * @version 1.0.4
 	 */
 	public function filter_query_courses( LP_Course_Filter $filter, array $param ): LP_Course_Filter {
-		$pll_current_lang = $param['pll-current-lang'] ?? '';
+		$pll_current_lang = $this->get_lang_from_params( $param );
 		if ( empty( $pll_current_lang ) ) {
-			$pll_current_lang = LP_Request::get_param( 'pll-current-lang' );
-
-			if ( empty( $pll_current_lang ) ) {
-				return $filter;
-			}
+			return $filter;
 		}
 
-		$lp_db           = LP_Database::getInstance();
-		$filter->where[] = $lp_db->wpdb->prepare(
-			"AND EXISTS (
-				SELECT 1 FROM $lp_db->tb_term_relationships AS r_term_pll
-				INNER JOIN $lp_db->tb_term_taxonomy AS pll_term_taxonomy
-					ON r_term_pll.term_taxonomy_id = pll_term_taxonomy.term_taxonomy_id
-				INNER JOIN $lp_db->tb_terms AS pll_terms
-					ON pll_term_taxonomy.term_id = pll_terms.term_id
-				WHERE r_term_pll.object_id = p.ID
-					AND pll_terms.slug = %s
-			)",
-			$pll_current_lang
-		);
+		$filter->where[] = $this->sql_where_object_has_lang( 'p.ID', $pll_current_lang );
 
 		return $filter;
 	}
@@ -131,31 +159,144 @@ class LP_Polylang {
 	 *
 	 * @return CourseJsonFilter
 	 * @since 4.5.2
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	public function filter_query_json_courses( CourseJsonFilter $filter, array $param ): CourseJsonFilter {
-		$pll_current_lang = $param['pll-current-lang'] ?? '';
+		$pll_current_lang = $this->get_lang_from_params( $param );
 		if ( empty( $pll_current_lang ) ) {
-			$pll_current_lang = LP_Request::get_param( 'pll-current-lang' );
-
-			if ( empty( $pll_current_lang ) ) {
-				return $filter;
-			}
+			return $filter;
 		}
 
-		$lp_db           = LP_Database::getInstance();
-		$filter->where[] = $lp_db->wpdb->prepare(
+		$filter->where[] = $this->sql_where_object_has_lang( 'c.ID', $pll_current_lang );
+
+		return $filter;
+	}
+
+	/**
+	 * Get language from params query, param 'lang' is sent by REST (mobile app, filter course).
+	 *
+	 * @param array $param
+	 *
+	 * @return string
+	 * @since 4.5.2
+	 * @version 1.0.0
+	 */
+	protected function get_lang_from_params( array $param ): string {
+		$lang = $param['pll-current-lang'] ?? '';
+		if ( empty( $lang ) ) {
+			$lang = $param['lang'] ?? '';
+		}
+
+		if ( empty( $lang ) ) {
+			$lang = LP_Request::get_param( 'pll-current-lang' );
+		}
+
+		return is_string( $lang ) ? $lang : '';
+	}
+
+	/**
+	 * SQL where object (post) has language.
+	 *
+	 * @param string $col_object_id column ID of object, ex: p.ID, not value from user.
+	 * @param string $lang slug of language.
+	 *
+	 * @return string
+	 * @since 4.5.2
+	 * @version 1.0.0
+	 */
+	protected function sql_where_object_has_lang( string $col_object_id, string $lang ): string {
+		$lp_db = LP_Database::getInstance();
+
+		return $lp_db->wpdb->prepare(
 			"AND EXISTS (
 				SELECT 1 FROM $lp_db->tb_term_relationships AS r_term_pll
 				INNER JOIN $lp_db->tb_term_taxonomy AS pll_term_taxonomy
 					ON r_term_pll.term_taxonomy_id = pll_term_taxonomy.term_taxonomy_id
 				INNER JOIN $lp_db->tb_terms AS pll_terms
 					ON pll_term_taxonomy.term_id = pll_terms.term_id
-				WHERE r_term_pll.object_id = c.ID
+				WHERE r_term_pll.object_id = $col_object_id
+					AND pll_term_taxonomy.taxonomy = 'language'
 					AND pll_terms.slug = %s
 			)",
-			$pll_current_lang
+			$lang
 		);
+	}
+
+	/**
+	 * Query courses by current language, for list render on load page (not via AJAX/REST).
+	 * Ex: recent courses of Course Builder dashboard.
+	 * Not use for single instructor page, it has not page/route for each language yet, will hide courses of other languages.
+	 *
+	 * @param LP_Course_Filter $filter
+	 *
+	 * @return LP_Course_Filter
+	 * @since 4.5.2
+	 * @version 1.0.0
+	 */
+	public function filter_query_courses_current_lang( LP_Course_Filter $filter ): LP_Course_Filter {
+		$pll_current_lang = pll_current_language();
+		if ( empty( $pll_current_lang ) ) {
+			return $filter;
+		}
+
+		return $this->filter_query_courses( $filter, [ 'pll-current-lang' => $pll_current_lang ] );
+	}
+
+	/**
+	 * Popup select items to add, only show items same language with course/quiz.
+	 *
+	 * @param PostFilter $filter
+	 * @param array $data
+	 * @param CourseModel|QuizPostModel $item_parent course or quiz is editing.
+	 *
+	 * @return PostFilter
+	 * @since 4.5.2
+	 * @version 1.0.0
+	 */
+	public function filter_items_not_assign_by_lang( $filter, $data, $item_parent ) {
+		if ( ! is_object( $item_parent ) || empty( $item_parent->ID ) ) {
+			return $filter;
+		}
+
+		$item_types = (array) $filter->post_type;
+		foreach ( $item_types as $item_type ) {
+			if ( ! pll_is_translated_post_type( $item_type ) ) {
+				return $filter;
+			}
+		}
+
+		$lang = pll_get_post_language( $item_parent->ID );
+		if ( empty( $lang ) ) {
+			return $filter;
+		}
+
+		$filter->where[] = $this->sql_where_object_has_lang( 'p.ID', $lang );
+
+		return $filter;
+	}
+
+	/**
+	 * Profile tab "My Courses" (purchased) query by language.
+	 * Same as filter_query_user_courses, default language show all.
+	 *
+	 * @param UserItemsFilter $filter
+	 * @param array $args
+	 *
+	 * @return UserItemsFilter
+	 * @since 4.5.2
+	 * @version 1.0.0
+	 */
+	public function filter_query_user_purchased_courses( $filter, $args ) {
+		$pll_current_lang = $args['pll-current-lang'] ?? '';
+		if ( empty( $pll_current_lang ) ) {
+			$pll_current_lang = pll_current_language();
+		}
+
+		if ( empty( $pll_current_lang ) || ! is_string( $pll_current_lang ) || pll_default_language() === $pll_current_lang ) {
+			return $filter;
+		}
+
+		$filter->where[] = $this->sql_where_object_has_lang( 'ui.item_id', $pll_current_lang );
 
 		return $filter;
 	}
@@ -181,20 +322,7 @@ class LP_Polylang {
 			return $filter;
 		}
 
-		$lp_db = LP_Database::getInstance();
-
-		$filter->where[] = $lp_db->wpdb->prepare(
-			"AND EXISTS (
-				SELECT 1 FROM $lp_db->tb_term_relationships AS r_term_pll
-				INNER JOIN $lp_db->tb_term_taxonomy AS pll_term_taxonomy
-					ON r_term_pll.term_taxonomy_id = pll_term_taxonomy.term_taxonomy_id
-				INNER JOIN $lp_db->tb_terms AS pll_terms
-					ON pll_term_taxonomy.term_id = pll_terms.term_id
-				WHERE r_term_pll.object_id = ui.item_id
-					AND pll_terms.slug = %s
-			)",
-			$pll_current_lang
-		);
+		$filter->where[] = $this->sql_where_object_has_lang( 'ui.item_id', $pll_current_lang );
 
 		return $filter;
 	}
@@ -332,100 +460,60 @@ class LP_Polylang {
 	}
 
 	/**
-	 * Rewrite url with polylang
+	 * Rewrite url with Polylang
 	 *
 	 * @param array $rules
 	 *
 	 * @return array
 	 * @since 4.2.3.3
-	 * @version 1.0.1
+	 * @version 1.0.2
 	 * @uses LP_Query::add_rewrite_rules
 	 */
 	public function pll_rewrite_rules( array $rules ): array {
-		if ( ! is_callable( 'pll_default_language' ) || ! is_callable( 'pll_current_language' ) ) {
+		if ( ! is_callable( 'pll_default_language' )
+			|| ! is_callable( 'pll_languages_list' ) ) {
 			return $rules;
 		}
-
-		$rules_old = $rules;
 
 		$lang_default  = pll_default_language();
-		$lang_current  = pll_current_language();
 		$pll_options   = $this->get_pll_options();
-		$all_lang      = pll_languages_list();
+		$all_lang      = (array) pll_languages_list();
 		$hide_default  = $pll_options['hide_default'] ?? 1;
-		$force_lang    = $pll_options['force_lang'] ?? 1;
+		$force_lang    = (int) ( $pll_options['force_lang'] ?? 1 );
 		$force_rewrite = $pll_options['rewrite'] ?? 1;
 
-		$lang_slug = '';
-		$lang      = $lang_current;
-		if ( 1 == $force_lang ) { // Pll add slug language to link
-			if ( $force_rewrite == 0 ) {
-				$lang_slug .= 'language/';
-			}
-
-			$lang_slug .= $lang . '/';
-		} else { // Pll add slug language to link
-			$lang_slug .= $lang . '/';
-		}
-
-		$lang_get_option = '';
-		if ( $lang != $lang_default ) {
-			$lang_get_option = '_' . $lang;
-		}
-		if ( $hide_default && $lang_current == $lang_default ) {
+		// Only mode "language code in URL path" (force_lang = 1) needs prefixed rules.
+		// Other modes: set from content (0), subdomain (2), domain (3) keep original rules.
+		if ( 1 !== $force_lang || empty( $all_lang ) ) {
 			return $rules;
 		}
 
-		// Add language to rewrite url exits
-		foreach ( $rules_old as $key_group => $group_rule ) {
-			foreach ( $group_rule as $key => $rule ) {
-				$new_key                     = array_key_first( $rule );
-				$value                       = $rule[ $new_key ];
-				$new_key                     = substr_replace( $new_key, '', 0, 1 );
-				$new_key                     = '^' . $lang_slug . $new_key;
-				$rules[ $key_group ][ $key ] = [ $new_key => $value ];
+		$lang_prefix = '';
+		if ( 0 == $force_rewrite ) {
+			$lang_prefix = 'language/';
+		}
+
+		// Keep original rules: hidden default language and flush context have no lang prefix on URL.
+		$rules_new = $rules;
+		foreach ( $all_lang as $lang ) {
+			if ( $hide_default && $lang === $lang_default ) {
+				continue;
+			}
+
+			$lang_slug = $lang_prefix . $lang . '/';
+
+			// Add language-prefixed variant for each rule.
+			foreach ( $rules as $key_group => $group_rule ) {
+				foreach ( $group_rule as $key => $rule ) {
+					$new_key = array_key_first( $rule );
+					$value   = $rule[ $new_key ];
+					$new_key = '^' . $lang_slug . substr( $new_key, 1 );
+					$rules_new[ $key_group ][ $key . '_' . $lang ] = [ $new_key => $value ];
+				}
 			}
 		}
 
-		// Rewrite url for courses
-		// Not use learn_press_get_page_id( 'courses' ) because it $lang_current = false with $pll_options['force_lang'] = 0
-		/*$courses_page_id_lang = LP_Settings::get_option( 'courses_page_id' . $lang_get_option, false );
-		if ( $courses_page_id_lang ) {
-			$courses_slug = get_post_field( 'post_name', $courses_page_id_lang );
-
-			$rules['courses'][ 'pll-archive-' . $lang ] = [
-				"^{$lang_slug}{$courses_slug}/?(?:page/)?([^/][0-9]*)?/?$" =>
-					'index.php?paged=$matches[1]&post_type=' . LP_COURSE_CPT,
-			];
-		}*/
-
-		// Rewrite url for instructors
-		/*$instructors_page_id_lang = LP_Settings::get_option( 'instructors_page_id' . $lang_get_option, false );
-		if ( $instructors_page_id_lang ) {
-			$instructors_slug = get_post_field( 'post_name', $instructors_page_id_lang );
-
-			$rules['instructors'][ 'pll-archive-' . $lang ] = [
-				"^{$lang_slug}{$instructors_slug}/?(?:page/)?([^/][0-9]*)?/?$" =>
-					'index.php?page_id=' . $instructors_page_id_lang,
-			];
-		}*/
-
-		// Rewrite url for instructor
-		/*$single_instructor_page_id = LP_Settings::get_option( 'single_instructor_page_id' . $lang_get_option, false );
-		if ( $single_instructor_page_id ) {
-			$instructor_slug = get_post_field( 'post_name', $single_instructor_page_id );
-
-			$rules['instructor'][ 'has_name_' . $lang ] = [
-				"^{$lang_slug}{$instructor_slug}/([^/]+)/?(?:page/)?([^/][0-9]*)?/?$" =>
-					'index.php?page_id=' . $single_instructor_page_id . '&is_single_instructor=1&instructor_name=$matches[1]&paged=$matches[2]',
-			];
-			$rules['instructor'][ 'no_name_' . $lang ]  = [
-				"^{$lang_slug}{$instructor_slug}/?$" =>
-					'index.php?page_id=' . $single_instructor_page_id . '&is_single_instructor=1&paged=$matches[2]',
-			];
-		}*/
-
-		//$this->add_rewrite_rules_profile( $rules, $lang_slug, $lang_get_option, $lang );
+		$rules = $rules_new;
 
 		return apply_filters( 'learn-press/polylang-rewrite-url', $rules );
 	}

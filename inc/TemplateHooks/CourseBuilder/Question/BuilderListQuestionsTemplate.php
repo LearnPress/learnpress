@@ -9,6 +9,7 @@
 namespace LearnPress\TemplateHooks\CourseBuilder\Question;
 
 use LearnPress\CourseBuilder\CourseBuilder;
+use LearnPress\Databases\DataBase;
 use LearnPress\Helpers\Singleton;
 use LearnPress\Helpers\Template;
 use LearnPress\Models\PostModel;
@@ -73,7 +74,11 @@ class BuilderListQuestionsTemplate {
 		$link_tab = CourseBuilder::get_tab_link( 'questions' );
 
 		$search = [
-			'wrapper'         => sprintf( '<form class="cb-search-form" method="get" action="%s">', $link_tab ),
+			'wrapper'         => sprintf(
+				'<form class="cb-search-form" method="get" action="%s">%s',
+				esc_url( $link_tab ),
+				CourseBuilder::html_hidden_inputs_query_url( $link_tab )
+			),
 			'search_question' => '<button class="lp-button cb-search-btn" type="submit"> <i class="lp-icon-search"> </i></button>',
 			'input'           => sprintf( '<input class="cb-input-search-question" type="search" placeholder="%s" name="c_search" value="%s">', __( 'Search', 'learnpress' ), esc_attr( $args['c_search'] ?? '' ) ),
 			'wrapper_end'     => '</form>',
@@ -134,12 +139,11 @@ class BuilderListQuestionsTemplate {
 
 			$html_questions = $this->list_questions( $questions );
 
-			$total_pages     = \LP_Database::get_total_pages( $query_args['posts_per_page'], $total_questions );
-			$link_tab        = CourseBuilder::get_tab_link( 'questions' );
+			$total_pages     = DataBase::get_total_pages( $query_args['posts_per_page'], $total_questions );
 			$data_pagination = [
 				'paged'       => max( 1, $query_args['paged'] ?? 1 ),
 				'total_pages' => $total_pages,
-				'base'        => trailingslashit( $link_tab ) . 'page/%#%',
+				'base'        => CourseBuilder::get_tab_link_pagination( 'questions' ),
 				'format'      => '',
 			];
 

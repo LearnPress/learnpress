@@ -62,9 +62,6 @@ class AdminListPostsFilterTest extends BrainMonkeyTestCase {
 		);
 		Functions\when( 'get_post_stati' )->justReturn( [ 'publish', 'private' ] );
 		Functions\when( 'get_current_user_id' )->justReturn( 7 );
-		Functions\when( 'get_object_taxonomies' )->justReturn( [ 'question_tag' ] );
-		Functions\when( 'sanitize_title' )->returnArg();
-		Functions\when( 'is_wp_error' )->justReturn( false );
 	}
 
 	protected function tearDown(): void {
@@ -73,9 +70,9 @@ class AdminListPostsFilterTest extends BrainMonkeyTestCase {
 	}
 
 	/**
-	 * Run init_list_posts_filter with query vars, return where clauses as one line.
+	 * Run init_list_posts_filter with query vars and tax_query (WP_Tax_Query::get_sql result or null).
 	 */
-	private function where_of( array $query_vars ): string {
+	private function filter_of( array $query_vars, ?array $tax_sql = null ) {
 		$post_type = new class() extends \LP_Abstract_Post_Type {
 			public function __construct() {}
 
@@ -86,8 +83,20 @@ class AdminListPostsFilterTest extends BrainMonkeyTestCase {
 
 		$wp_query = \Mockery::mock( 'WP_Query' );
 		$wp_query->shouldReceive( 'get' )->andReturnUsing( static fn( $key ) => $query_vars[ $key ] ?? '' );
+		$wp_query->tax_query = null;
+		if ( null !== $tax_sql ) {
+			$wp_query->tax_query = \Mockery::mock( 'WP_Tax_Query' );
+			$wp_query->tax_query->shouldReceive( 'get_sql' )->with( 'p', 'ID' )->andReturn( $tax_sql );
+		}
 
-		return preg_replace( '/\s+/', ' ', implode( ' ', $post_type->filter_of( $wp_query )->where ) );
+		return $post_type->filter_of( $wp_query );
+	}
+
+	/**
+	 * Where clauses as one line.
+	 */
+	private function where_of( array $query_vars, ?array $tax_sql = null ): string {
+		return preg_replace( '/\s+/', ' ', implode( ' ', $this->filter_of( $query_vars, $tax_sql )->where ) );
 	}
 
 	public function test_hides_private_posts_of_others_without_cap(): void {
@@ -105,18 +114,50 @@ class AdminListPostsFilterTest extends BrainMonkeyTestCase {
 		$this->assertStringNotContainsString( 'private', $this->where_of( [] ) );
 	}
 
-	public function test_term_filter_includes_child_terms(): void {
+	public function test_init_list_posts_filter_adds_tax_query_join_and_group_by(): void {
 		Functions\when( 'current_user_can' )->justReturn( true );
-		Functions\when( 'get_term_by' )->justReturn( (object) [ 'term_id' => 3 ] );
-		Functions\when( 'get_term_children' )->justReturn( [ 4, 5 ] );
 
-		$this->assertStringContainsString( 'tx.term_id IN (3,4,5)', $this->where_of( [ 'question_tag' => 'a' ] ) );
+		// Ex: Polylang add taxonomy 'language' to tax_query.
+		$filter = $this->filter_of(
+			[],
+			[
+				'join'  => ' LEFT JOIN wp_term_relationships ON (p.ID = wp_term_relationships.object_id)',
+				'where' => ' AND ( wp_term_relationships.term_taxonomy_id IN (49) )',
+			]
+		);
+
+		$this->assertContains( ' AND ( wp_term_relationships.term_taxonomy_id IN (49) )', $filter->where );
+		$this->assertContains( ' LEFT JOIN wp_term_relationships ON (p.ID = wp_term_relationships.object_id)', $filter->join );
+		$this->assertSame( 'p.ID', $filter->group_by );
 	}
 
-	public function test_unknown_term_returns_no_result(): void {
+	public function test_init_list_posts_filter_tax_query_where_only_not_group_by(): void {
 		Functions\when( 'current_user_can' )->justReturn( true );
-		Functions\when( 'get_term_by' )->justReturn( false );
 
-		$this->assertStringContainsString( 'AND 1=0', $this->where_of( [ 'question_tag' => 'x' ] ) );
+		// Term not exists, WP_Tax_Query return where 0 = 1, no join.
+		$filter = $this->filter_of( [], [ 'join' => '', 'where' => ' AND 0 = 1' ] );
+
+		$this->assertContains( ' AND 0 = 1', $filter->where );
+		$this->assertEmpty( $filter->join );
+		$this->assertEmpty( $filter->group_by );
+	}
+
+	public function test_init_list_posts_filter_empty_tax_query_adds_nothing(): void {
+		Functions\when( 'current_user_can' )->justReturn( true );
+
+		$filter = $this->filter_of( [], [ 'join' => '', 'where' => '' ] );
+
+		$this->assertSame( [], $filter->where );
+		$this->assertEmpty( $filter->join );
+		$this->assertEmpty( $filter->group_by );
+	}
+
+	public function test_init_list_posts_filter_without_tax_query(): void {
+		Functions\when( 'current_user_can' )->justReturn( true );
+
+		$filter = $this->filter_of( [] );
+
+		$this->assertSame( [], $filter->where );
+		$this->assertEmpty( $filter->group_by );
 	}
 }
