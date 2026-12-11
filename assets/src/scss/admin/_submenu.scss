@@ -152,7 +152,9 @@
 		}
 	}
 
-	.opensub {
+	// Only flyout submenu: focus (mousedown) adds .opensub to the inline current menu too, layout shift there eats the first click.
+	.wp-not-current-submenu.opensub,
+	.folded & .opensub {
 		.wp-submenu {
 			overflow: auto;
 			max-height: 800px;

@@ -239,6 +239,16 @@ document.addEventListener( 'click', ( e ) => {
 	initElsTomSelect();
 } );
 
+// Mouse focus on a partly hidden link scrolls the submenu between mousedown and mouseup, so the first click is lost.
+document.addEventListener( 'mousedown', ( e ) => {
+	if (
+		e.button === 0 &&
+		e.target.closest( '#toplevel_page_learn_press .wp-submenu a' )
+	) {
+		e.preventDefault();
+	}
+} );
+
 document.addEventListener( 'DOMContentLoaded', () => {
 	searchUserOnListPost();
 	// Sure that the TomSelect is loaded if listen can't find elements.
