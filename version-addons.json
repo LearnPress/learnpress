@@ -725,7 +725,7 @@
     "learnpress-scorm": {
         "name": "SCORM Add-on for LearnPress",
         "basename": "learnpress-scorm/learnpress-scorm.php",
-        "version": "4.0.0",
+        "version": "4.0.1",
         "require_lp": "4.4.4",
         "description": "Import and run standard SCORM packages directly within your course lessons.",
         "image": "https://updates.thimpress.com/images/learnpress-scorm.png",
