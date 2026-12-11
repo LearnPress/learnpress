@@ -115,6 +115,20 @@ class AdminInputSearchCourseSuggest extends AdminInputSearchSuggest {
 			$filter->page            = 1;
 			$filter->run_query_count = false;
 
+			/**
+			 * Filter query courses suggest, ex: co-instructor add courses shared.
+			 *
+			 * @param CourseJsonFilter $filter
+			 * @param array $data
+			 * @since 4.5.2
+			 * @version 1.0.0
+			 */
+			$filter = apply_filters(
+				'learn-press/admin/input-search-course-suggest/filter',
+				$filter,
+				$data
+			);
+
 			$courses = CourseService::get_list_courses( $filter );
 			$items   = [];
 			foreach ( $courses as $course ) {
