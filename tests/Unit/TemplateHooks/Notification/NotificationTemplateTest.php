@@ -39,6 +39,8 @@ class NotificationTemplateTest extends BrainMonkeyTestCase {
 		Functions\when( 'wp_enqueue_script' )->justReturn( null );
 		Functions\when( 'human_time_diff' )->justReturn( '5 minutes' );
 		Functions\when( 'current_time' )->justReturn( 1764600000 );
+		Functions\when( 'htmlentities2' )->returnArg( 1 );
+		Functions\when( 'lp_skeleton_animation_html' )->justReturn( null );
 
 		$this->service = Mockery::mock( NotificationService::class );
 		$this->set_singleton( NotificationService::class, 'instance', $this->service );
@@ -108,7 +110,8 @@ class NotificationTemplateTest extends BrainMonkeyTestCase {
 		$this->assertStringContainsString( 'lp-notifications__empty', $html );
 		$this->assertStringContainsString( 'lp-notifications__loading', $html );
 		$this->assertStringContainsString( 'lp-notifications__error', $html );
-		$this->assertStringContainsString( 'data-callback="LearnPress\TemplateHooks\Notification\NotificationTemplate:html_list_notifications"', $html );
+		$this->assertStringContainsString( 'class="lp-target"', $html );
+		$this->assertStringContainsString( 'html_list_notifications', $html );
 
 		// No personal data in cacheable HTML.
 		$this->assertStringNotContainsString( 'lp-notification-item', $html );
@@ -159,11 +162,12 @@ class NotificationTemplateTest extends BrainMonkeyTestCase {
 				)
 			);
 
-		// Forged args (user_id) are never forwarded; before_id is cast to int.
+		// Forged args (user_id, limit) are never forwarded; before_id is cast to int.
 		$response = NotificationTemplate::html_list_notifications(
 			array(
 				'before_id' => '50',
 				'user_id'   => 999,
+				'limit'     => 500,
 			)
 		);
 

@@ -599,7 +599,12 @@ class NotificationService {
 			? (int) $args['before_id']
 			: 0;
 
-		$rows     = NotificationUserDB::getInstance()->get_inbox_rows( $user_id, $limit + 1, $before_id, ! empty( $args['only_unread'] ) );
+		$rows     = NotificationUserDB::getInstance()->get_inbox_rows(
+			$user_id,
+			$limit + 1,
+			$before_id,
+			! empty( $args['only_unread'] )
+		);
 		$has_more = count( $rows ) > $limit;
 
 		if ( $has_more ) {

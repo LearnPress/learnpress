@@ -77,7 +77,6 @@ class ProfileNotificationsTemplate {
 					. TemplateAJAX::load_content_via_ajax(
 						array(
 							'before_id' => 0,
-							'limit'     => NotificationTemplate::CALLBACK_LIMIT,
 						),
 						array(
 							'class'  => NotificationTemplate::class,

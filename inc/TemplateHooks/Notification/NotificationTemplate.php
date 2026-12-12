@@ -17,6 +17,7 @@ use LearnPress\Helpers\Singleton;
 use LearnPress\Helpers\Template;
 use LearnPress\Models\Notification\NotificationUserModel;
 use LearnPress\Services\NotificationService;
+use LearnPress\TemplateHooks\TemplateAJAX;
 use LP_Profile;
 use stdClass;
 use Throwable;
@@ -55,15 +56,6 @@ class NotificationTemplate {
 	}
 
 	/**
-	 * Callback string registered on `lp/rest/ajax/allow_callback` and used by JS.
-	 *
-	 * @return string
-	 */
-	public static function list_callback_name(): string {
-		return self::class . ':' . self::LIST_METHOD;
-	}
-
-	/**
 	 * Bell + dropdown shell for header / shortcode / widget / block / Elementor.
 	 *
 	 * Guests render nothing by default. Every instance gets a unique
@@ -93,7 +85,14 @@ class NotificationTemplate {
 				esc_attr( $instance_id )
 			),
 			'bell'    => sprintf(
-				'<a href="#" role="button" class="lp-notifications__bell" aria-haspopup="true" aria-expanded="false" aria-controls="%1$s-list" aria-label="%2$s"><span class="lp-icon-bell-o" aria-hidden="true"></span><span class="lp-notifications__badge" hidden></span></a>',
+				'<a href="#" role="button"
+					class="lp-notifications__bell"
+					aria-haspopup="true"
+					aria-expanded="false"
+					aria-controls="%1$s-list" aria-label="%2$s">
+						<span class="lp-icon-bell-o" aria-hidden="true"></span>
+						<span class="lp-notifications__badge" hidden></span>
+				</a>',
 				esc_attr( $instance_id ),
 				esc_attr__( 'Notifications', 'learnpress' )
 			),
@@ -121,7 +120,9 @@ class NotificationTemplate {
 
 		$components = array(
 			'wrapper' => sprintf(
-				'<div id="%1$s-list" class="lp-notifications__dropdown lp-notifications__dropdown--%3$s" role="region" aria-label="%2$s" hidden>',
+				'<div id="%1$s-list"
+					class="lp-notifications__dropdown lp-notifications__dropdown--%3$s"
+					role="region" aria-label="%2$s" hidden>',
 				esc_attr( $instance_id ),
 				esc_attr__( 'Notifications', 'learnpress' ),
 				esc_attr( $position )
@@ -132,19 +133,27 @@ class NotificationTemplate {
 				self::html_header_actions(),
 				self::html_tabs()
 			),
-			'list'    => sprintf(
-				'<div class="lp-notifications__list" data-callback="%s" aria-live="polite"></div>',
-				esc_attr( self::list_callback_name() )
-			),
+			'list'    => '<div class="lp-notifications__list" aria-live="polite">'
+				. TemplateAJAX::load_content_via_ajax(
+					array( 'html_no_load_ajax_first' => '' ),
+					array(
+						'class'  => self::class,
+						'method' => self::LIST_METHOD,
+					)
+				) . '</div>',
 			'states'  => sprintf(
-				'<div class="lp-notifications__loading" hidden>%1$s</div><p class="lp-notifications__empty" hidden>%2$s</p><div class="lp-notifications__error" hidden>%3$s</div>',
+				'<div class="lp-notifications__loading lp-hidden">%1$s</div>
+					<p class="lp-notifications__empty" hidden>%2$s</p>
+					<div class="lp-notifications__error lp-hidden">%3$s</div>',
 				esc_html__( 'Loading…', 'learnpress' ),
 				esc_html__( 'You have no notifications yet.', 'learnpress' ),
 				esc_html__( 'Could not load notifications. Please try again.', 'learnpress' )
 			),
 			'footer'  => '' !== $profile_url
 				? sprintf(
-					'<div class="lp-notifications__footer"><a class="lp-notifications__view-all" href="%s">%s</a></div>',
+					'<div class="lp-notifications__footer">
+						<a class="lp-notifications__view-all" href="%s">%s</a>
+					</div>',
 					esc_url( $profile_url ),
 					esc_html__( 'View all', 'learnpress' )
 				)
@@ -163,7 +172,7 @@ class NotificationTemplate {
 	 * Personal data: user identity comes from the session, never from $args.
 	 * Cursor pagination uses the recipient row `before_id`.
 	 *
-	 * @param array<string, mixed> $args Optional: before_id, limit.
+	 * @param array<string, mixed> $args Optional: before_id, filter. Page size is server-only.
 	 *
 	 * @return stdClass { content, has_more, next_cursor, status?, message? }
 	 */
@@ -180,7 +189,7 @@ class NotificationTemplate {
 				get_current_user_id(),
 				array(
 					'before_id'   => isset( $args['before_id'] ) ? (int) $args['before_id'] : 0,
-					'limit'       => isset( $args['limit'] ) ? (int) $args['limit'] : self::CALLBACK_LIMIT,
+					'limit'       => self::CALLBACK_LIMIT,
 					'only_unread' => $only_unread,
 				)
 			);

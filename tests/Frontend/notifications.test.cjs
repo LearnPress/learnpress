@@ -6,14 +6,20 @@ const vm = require( 'node:vm' );
 const { test } = require( 'node:test' );
 const { JSDOM } = require( 'jsdom' );
 
-const source = fs
-	.readFileSync(
-		path.resolve( __dirname, '../../assets/src/js/frontend/notifications.js' ),
-		'utf8'
-	)
-	.replace( /^export /gm, '' ) // strip ESM exports for vm eval
-	.replace( /^import .*$/gm, '' ) // utils.js helpers are injected into the context
-	.replace( /\nif \( 'loading'[\s\S]*$/m, '\nglobalThis.lpNotifications = lpNotifications;' ); // strip auto-init
+const read = ( file ) => fs.readFileSync( path.resolve( __dirname, '../../', file ), 'utf8' );
+const utils = read( 'assets/src/js/utils.js' );
+// Real eventHandlers from utils.js; other utils.js helpers are stubbed in the context.
+const events = utils
+	.slice( utils.indexOf( 'export const eventHandlers =' ), utils.indexOf( '/**\n * Debounce' ) )
+	.replace( 'export const', 'const' );
+const source =
+	events +
+	'\nlpUtils.eventHandlers = eventHandlers;\n' +
+	read( 'assets/src/js/frontend/notifications.js' )
+		.replace( /^export /gm, '' ) // strip ESM exports for vm eval
+		.replace( /^import .*$/gm, '' )
+		.split( 'const lpNotifications = new Notifications();' )[ 0 ] + // strip auto-init
+	'\nglobalThis.lpNotifications = new Notifications();';
 
 const BELL_HTML = ( id ) => `
 	<div class="lp-notifications" data-notification-instance="${ id }">
@@ -31,10 +37,10 @@ const BELL_HTML = ( id ) => `
 					<a href="#" role="tab" class="lp-notifications__tab" data-filter="unread">Unread <span class="lp-notifications__tab-count" data-count="unread"></span></a>
 				</div>
 			</div>
-			<div class="lp-notifications__list" data-callback="LearnPress\\TemplateHooks\\Notification\\NotificationTemplate:html_list_notifications"></div>
-			<div class="lp-notifications__loading" hidden>Loading</div>
+			<div class="lp-notifications__list"><div class="lp-target" data-send='{"args":{},"callback":{"class":"LearnPress\\\\TemplateHooks\\\\Notification\\\\NotificationTemplate","method":"html_list_notifications"}}'></div></div>
+			<div class="lp-notifications__loading lp-hidden">Loading</div>
 			<p class="lp-notifications__empty" hidden>None</p>
-			<div class="lp-notifications__error" hidden></div>
+			<div class="lp-notifications__error lp-hidden"></div>
 		</div>
 	</div>`;
 
@@ -61,6 +67,7 @@ function setup( t, { html = '', responses = [] } ) {
 	const calls = [];
 	const queue = [ ...responses ];
 	const lpAJAXG = {
+		getDataSetCurrent: ( el ) => JSON.parse( el.dataset.send ),
 		fetchAJAX: ( params, cb ) => {
 			calls.push( params );
 			const next = queue.length ? queue.shift() : { status: 'success', data: {} };
@@ -81,8 +88,11 @@ function setup( t, { html = '', responses = [] } ) {
 		window: dom.window,
 		document: dom.window.document,
 		lpAJAXG,
-		lpClassName: { loading: 'loading' },
-		lpSetLoadingEl: ( el, status ) => el && el.classList.toggle( 'loading', !! status ),
+		lpUtils: {
+			lpClassName: { loading: 'loading' },
+			lpSetLoadingEl: ( el, status ) => el && el.classList.toggle( 'loading', !! status ),
+			lpShowHideEl: ( el, status = 0 ) => el && el.classList.toggle( 'lp-hidden', ! status ),
+		},
 		setTimeout: () => 0, // real polling interval never fires in tests
 		clearTimeout: () => {},
 		MutationObserver: dom.window.MutationObserver,
@@ -175,12 +185,12 @@ test( 'closed dropdown fires no list request; first open fetches first page', as
 
 	lpNotifications.init();
 	await flush();
-	assert.equal( calls.filter( ( c ) => c.action === 'load_content_via_ajax' ).length, 0 );
+	assert.equal( calls.filter( ( c ) => c.callback?.method === 'html_list_notifications' ).length, 0 );
 
 	click( dom.window.document.querySelector( '.lp-notifications__bell' ) );
 	await flush();
 
-	const listCalls = calls.filter( ( c ) => c.action === 'load_content_via_ajax' );
+	const listCalls = calls.filter( ( c ) => c.callback?.method === 'html_list_notifications' );
 	assert.equal( listCalls.length, 1 );
 	assert.equal( listCalls[ 0 ].callback.class, 'LearnPress\\TemplateHooks\\Notification\\NotificationTemplate' );
 	assert.equal( listCalls[ 0 ].callback.method, 'html_list_notifications' );
@@ -211,7 +221,7 @@ test( 'sentinel intersection fetches next page with before_id cursor', async ( t
 	observed[ 0 ].trigger();
 	await flush();
 
-	const listCalls = calls.filter( ( c ) => c.action === 'load_content_via_ajax' );
+	const listCalls = calls.filter( ( c ) => c.callback?.method === 'html_list_notifications' );
 	assert.equal( listCalls.length, 2 );
 	assert.equal( listCalls[ 1 ].args.before_id, 81 );
 	assert.equal(
@@ -259,7 +269,7 @@ test( 'count increase invalidates loaded list and refetches when open', async ( 
 
 	lpNotifications.refreshCount(); // count 1 → 3 while the dropdown is open
 	await flush();
-	const listCalls = calls.filter( ( c ) => c.action === 'load_content_via_ajax' );
+	const listCalls = calls.filter( ( c ) => c.callback?.method === 'html_list_notifications' );
 	assert.equal( listCalls.length, 2, 'open list refetches after count increase' );
 } );
 
@@ -279,7 +289,7 @@ test( 'error response shows error state, keeps polling with backoff', async ( t 
 	await flush();
 
 	const errorEl = dom.window.document.querySelector( '.lp-notifications__error' );
-	assert.equal( errorEl.hidden, false );
+	assert.equal( errorEl.classList.contains( 'lp-hidden' ), false );
 } );
 
 test( 'empty first page shows empty state', async ( t ) => {
@@ -544,7 +554,7 @@ test( 'sentinel sits inside the scroll list and keeps paging past page 2', async
 	observed[ 0 ].trigger();
 	await flush();
 
-	const listCalls = calls.filter( ( c ) => c.action === 'load_content_via_ajax' );
+	const listCalls = calls.filter( ( c ) => c.callback?.method === 'html_list_notifications' );
 	assert.deepEqual( listCalls.map( ( c ) => c.args.before_id ), [ undefined, 81, 61 ] );
 	assert.equal( list.querySelectorAll( '.lp-notification-item' ).length, 41 );
 	assert.equal(
@@ -570,7 +580,7 @@ test( 'profile list preloaded by loadAJAX paginates with before_id', async ( t )
 	observed[ 0 ].trigger();
 	await flush();
 
-	const listCalls = calls.filter( ( c ) => c.action === 'load_content_via_ajax' );
+	const listCalls = calls.filter( ( c ) => c.callback?.method === 'html_list_notifications' );
 	assert.equal( listCalls.length, 1 );
 	assert.equal( listCalls[ 0 ].args.before_id, 31 );
 	assert.equal( listCalls[ 0 ].callback.method, 'html_list_notifications' );
@@ -626,7 +636,7 @@ test( 'new arrival during a page fetch reloads the list once that fetch ends', a
 	await flush();
 	await flush();
 
-	const listCalls = calls.filter( ( c ) => c.action === 'load_content_via_ajax' );
+	const listCalls = calls.filter( ( c ) => c.callback?.method === 'html_list_notifications' );
 	assert.equal( listCalls.length, 3, 'list reloaded after page 2 finished' );
 	assert.equal( listCalls[ 2 ].args.before_id, undefined, 'reload starts from the first page' );
 	const ids = [ ...dom.window.document.querySelectorAll( '.lp-notification-item' ) ].map(
@@ -663,7 +673,7 @@ test( 'poll sent before a mark-read does not undo it or reload the list', async 
 
 	const badge = dom.window.document.querySelector( '.lp-notifications__badge' );
 	assert.equal( badge.textContent, '2', 'stale poll does not restore the old count' );
-	assert.equal( calls.filter( ( c ) => c.action === 'load_content_via_ajax' ).length, 1, 'no list reload' );
+	assert.equal( calls.filter( ( c ) => c.callback?.method === 'html_list_notifications' ).length, 1, 'no list reload' );
 	assert.equal( dom.window.document.querySelectorAll( '.lp-notification-item' ).length, 3 );
 } );
 
@@ -702,7 +712,7 @@ test( 'failed mutation shows the server message', async ( t ) => {
 	await flush();
 
 	const error = dom.window.document.querySelector( '.lp-notifications__error' );
-	assert.equal( error.hidden, false );
+	assert.equal( error.classList.contains( 'lp-hidden' ), false );
 	assert.equal( error.textContent, 'Could not archive the notification.' );
 } );
 
@@ -827,6 +837,22 @@ test( 'item link: new-tab click marks read without blocking; read item navigates
 	const read = clickLink( doc, 7 );
 	assert.equal( read.defaultPrevented, false );
 	assert.equal( env.calls.filter( ( c ) => c.action === 'notification_mark_read' ).length, 1, 'no request for a read item' );
+} );
+
+test( 'item link: middle click (auxclick) marks read without navigating; other buttons ignored', async ( t ) => {
+	const env = await openWithItems( t, ITEMS( [ 9 ] ), [ { status: 'success', data: { count: 1 } } ] );
+	const doc = env.dom.window.document;
+	const link = doc.querySelector( '[data-recipient-id="9"] .lp-notification-item__main' );
+	const markReads = () => env.calls.filter( ( c ) => c.action === 'notification_mark_read' ).length;
+
+	link.dispatchEvent( new doc.defaultView.MouseEvent( 'auxclick', { bubbles: true, button: 2 } ) );
+	assert.equal( markReads(), 0, 'right click does nothing' );
+
+	link.dispatchEvent( new doc.defaultView.MouseEvent( 'auxclick', { bubbles: true, button: 1 } ) );
+	assert.equal( markReads(), 1 );
+	await flush();
+	assert.equal( doc.querySelectorAll( '.lp-notification-item--unread' ).length, 0 );
+	assert.deepEqual( env.navigated, [], 'browser opens the tab itself' );
 } );
 
 test( 'item link: slow mark-read still follows the link after the timeout', async ( t ) => {

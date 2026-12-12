@@ -518,7 +518,7 @@ class LP_Assets extends LP_Abstract_Assets {
 					array( 'lp-load-ajax' ),
 					array(),
 					1,
-					1,
+					0,
 					'',
 					array( 'strategy' => 'defer' )
 				),

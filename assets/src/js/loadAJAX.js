@@ -351,7 +351,7 @@ window.lpAJAXG = lpAJAX();
 window.lpAJAXG.getElements();
 
 // Events
-document.addEventListener( 'click', function ( e ) {
+document.addEventListener( 'click', function( e ) {
 	const target = e.target;
 
 	window.lpAJAXG.clickNumberPage( e, target );
