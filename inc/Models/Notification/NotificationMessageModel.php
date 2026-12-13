@@ -3,7 +3,7 @@
 namespace LearnPress\Models\Notification;
 
 use Exception;
-use LearnPress\Databases\NotificationMessageDB;
+use LearnPress\Databases\Notification\NotificationMessageDB;
 
 defined( 'ABSPATH' ) || exit;
 

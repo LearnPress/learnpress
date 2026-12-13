@@ -6,7 +6,7 @@ namespace LearnPress\Tests\Unit\Databases;
 
 use Brain\Monkey\Functions;
 use Exception;
-use LearnPress\Databases\NotificationUserDB;
+use LearnPress\Databases\Notification\NotificationUserDB;
 use LearnPress\Tests\Helpers\BrainMonkeyTestCase;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;

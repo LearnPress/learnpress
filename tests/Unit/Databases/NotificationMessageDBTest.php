@@ -6,8 +6,8 @@ namespace LearnPress\Tests\Unit\Databases;
 
 use Brain\Monkey\Functions;
 use Exception;
-use LearnPress\Databases\NotificationMessageDB;
-use LearnPress\Filters\NotificationFilter;
+use LearnPress\Databases\Notification\NotificationMessageDB;
+use LearnPress\Filters\Notification\NotificationMessageFilter;
 use LearnPress\Tests\Helpers\BrainMonkeyTestCase;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -200,7 +200,7 @@ class NotificationMessageDBTest extends BrainMonkeyTestCase {
 	}
 
 	public function test_get_messages_applies_filter_conditions(): void {
-		$filter                   = NotificationFilter::for_messages();
+		$filter                   = new NotificationMessageFilter();
 		$filter->notification_ids = array( 1, 2 );
 		$filter->type             = 'course_finished';
 

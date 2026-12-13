@@ -65,7 +65,7 @@ CREATE TABLE IF NOT EXISTS {prefix}learnpress_notification_users (
 - [ ] Create the tables in `LP_Install::__construct()` the same way as `tb_lp_question_answer_config` (run the `tables-v5` query); confirm fresh activation and upgrade both create them before building on top
 
 ### Data layer
-- [ ] `NotificationMessageDB` / `NotificationUserDB` + `NotificationFilter` (all SQL via `$wpdb->prepare()`), following the `NoteDB` / `NoteFilter` pattern
+- [ ] `NotificationMessageDB` / `NotificationUserDB` + `NotificationMessageFilter` / `NotificationUserFilter` (all SQL via `$wpdb->prepare()`), following the `NoteDB` / `NoteFilter` pattern
 - [ ] `NotificationMessageModel` / `NotificationUserModel` with no raw `$wpdb`
 - [ ] `NotificationService`:
   - `create( string $type, array $payload, array $user_ids, array $args = [] )` — validate and sanitize the payload (including strict `http`/`https` scheme checks on `image` and `action.url`), dedupe by `event_key` (if `event_key` already exists in `learnpress_notification_messages`, reuse its `notification_id` and `INSERT IGNORE` any new `$user_ids` into `learnpress_notification_users` for idempotent batch retries), insert recipients in batches, fire `learn-press/notification/created`
@@ -123,8 +123,9 @@ CREATE TABLE IF NOT EXISTS {prefix}learnpress_notification_users (
 - `config/table/tables-v5.php` — add both tables
 - `inc/Databases/DataBase.php` — table name properties
 - `inc/class-lp-install.php` — create the tables in `__construct()`
-- `inc/Databases/NotificationMessageDB.php`, `inc/Databases/NotificationUserDB.php` — new
-- `inc/Filters/NotificationFilter.php` — new
+- `inc/Databases/Notification/NotificationMessageDB.php`, `inc/Databases/Notification/NotificationUserDB.php` — new
+- `inc/Filters/Notification/NotificationMessageFilter.php` — new
+- `inc/Filters/Notification/NotificationUserFilter.php` — new
 - `inc/Models/Notification/NotificationMessageModel.php`, `inc/Models/Notification/NotificationUserModel.php` — new
 - `inc/Services/NotificationService.php` — new
 - `inc/Ajax/NotificationAjax.php` — new

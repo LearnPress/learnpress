@@ -1,36 +1,25 @@
 <?php
 
-namespace LearnPress\Filters;
+namespace LearnPress\Filters\Notification;
+
+use LearnPress\Filters\FilterBase;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Filter query for learnpress_notification_messages and learnpress_notification_users tables.
+ * Filter query for the learnpress_notification_users table.
  *
  * @since 4.5.2
  * @version 1.0.0
  */
-class NotificationFilter extends FilterBase {
+class NotificationUserFilter extends FilterBase {
+	const COL_ID              = 'id';
 	const COL_NOTIFICATION_ID = 'notification_id';
-	const COL_TYPE            = 'type';
-	const COL_PAYLOAD         = 'payload';
-	const COL_EVENT_KEY       = 'event_key';
+	const COL_USER_ID         = 'user_id';
+	const COL_READ_AT         = 'read_at';
+	const COL_ARCHIVED_AT     = 'archived_at';
 	const COL_CREATED_AT      = 'created_at';
-
-	const COL_ID          = 'id';
-	const COL_USER_ID     = 'user_id';
-	const COL_READ_AT     = 'read_at';
-	const COL_ARCHIVED_AT = 'archived_at';
-
-	const MESSAGE_FIELDS = array(
-		self::COL_NOTIFICATION_ID,
-		self::COL_TYPE,
-		self::COL_PAYLOAD,
-		self::COL_EVENT_KEY,
-		self::COL_CREATED_AT,
-	);
-
-	const USER_FIELDS = array(
+	const ALL_FIELDS          = array(
 		self::COL_ID,
 		self::COL_NOTIFICATION_ID,
 		self::COL_USER_ID,
@@ -40,11 +29,11 @@ class NotificationFilter extends FilterBase {
 	);
 
 	/**
-	 * Whitelisted columns for the active table context.
+	 * Whitelisted columns of the table.
 	 *
 	 * @var string[]
 	 */
-	public array $all_fields = self::MESSAGE_FIELDS;
+	public array $all_fields = self::ALL_FIELDS;
 
 	/**
 	 * Recipient primary key.
@@ -89,20 +78,6 @@ class NotificationFilter extends FilterBase {
 	public array $user_ids = array();
 
 	/**
-	 * Notification type slug.
-	 *
-	 * @var string|null
-	 */
-	public $type;
-
-	/**
-	 * Unique event dedupe key.
-	 *
-	 * @var string|null
-	 */
-	public $event_key;
-
-	/**
 	 * Cursor for recipient pagination (`u.id < before_id`).
 	 *
 	 * @var int|null
@@ -142,31 +117,5 @@ class NotificationFilter extends FilterBase {
 	 *
 	 * @var string
 	 */
-	public $field_count = self::COL_NOTIFICATION_ID;
-
-	/**
-	 * Build a filter scoped to the messages table whitelist.
-	 *
-	 * @return self
-	 */
-	public static function for_messages(): self {
-		$filter              = new self();
-		$filter->all_fields  = self::MESSAGE_FIELDS;
-		$filter->field_count = self::COL_NOTIFICATION_ID;
-
-		return $filter;
-	}
-
-	/**
-	 * Build a filter scoped to the recipient users table whitelist.
-	 *
-	 * @return self
-	 */
-	public static function for_users(): self {
-		$filter              = new self();
-		$filter->all_fields  = self::USER_FIELDS;
-		$filter->field_count = self::COL_ID;
-
-		return $filter;
-	}
+	public $field_count = self::COL_ID;
 }

@@ -10,7 +10,7 @@
 
 ## Steps
 - [x] Step 1: Add both schemas, DataBase table properties and constructor initialization; preserve the exact unique/index definitions and UTC/nullability contract. Confirm fresh activation and an existing installation create both tables before proceeding — verify: PHPCS on the three changed PHP files; fresh-install and upgrade checks on a disposable WordPress database, including `SHOW INDEX` and repeated initialization without errors. Record evidence; mocked SQL tests alone do not verify MySQL DDL.
-- [x] Step 2: Add NotificationFilter, NotificationMessageDB and NotificationUserDB. Implement prepared queries for message lookup/insert, race-safe event-key reuse, batched `INSERT IGNORE` recipients, inbox joins, unread count and user-scoped read/archive updates. Keep column names whitelisted, limits bounded and archived messages excluded consistently from list/count — verify: `tests/Unit/Databases/NotificationMessageDBTest.php` and `NotificationUserDBTest.php` with fake wpdb (SQL, placeholders, NULLs, isolation, cursors, duplicate-key race and DB errors); PHPCS.
+- [x] Step 2: Add NotificationMessageFilter, NotificationUserFilter, NotificationMessageDB and NotificationUserDB. Implement prepared queries for message lookup/insert, race-safe event-key reuse, batched `INSERT IGNORE` recipients, inbox joins, unread count and user-scoped read/archive updates. Keep column names whitelisted, limits bounded and archived messages excluded consistently from list/count — verify: `tests/Unit/Databases/NotificationMessageDBTest.php` and `NotificationUserDBTest.php` with fake wpdb (SQL, placeholders, NULLs, isolation, cursors, duplicate-key race and DB errors); PHPCS.
 - [x] Step 3: Add both Models with typed normalization, JSON round trips and DB delegation only; distinguish recipient ID and message ID and preserve nullable UTC fields — verify: `tests/Unit/Models/Notification/NotificationMessageModelTest.php` and `NotificationUserModelTest.php`, including invalid data and persistence failure; PHPCS; `composer dump-autoload`.
 - [x] Step 4: Implement NotificationService create/read/mutation API. Validate version-1 payload and explicit absolute http/https URLs (do not rely on URL sanitization to reject missing/invalid schemes), render sanitized snapshot HTML, normalize recipients, dedupe safely and support partial-batch retries without resetting read/archive state. Return explicit pagination metadata using one extra row. Define and test created-hook arguments/retry semantics before wiring consumers — verify: `tests/Unit/Services/NotificationServiceTest.php` covering every public method, forged users/args, malformed payload, unsafe URLs, empty recipients, event-key retries/races, partial failures and cursor stability after insert/archive; PHPCS.
 - [x] Step 5: Initialize NotificationService and wire the three filterable core events. Resolve enrollment user_item_id from the actual user-course record (the enrollment hook arguments are order/course/user IDs); normalize both finish-hook variants; resolve paid completed orders and all valid users from `get_users()`. Catch/log event-handler failures without breaking enrollment, completion or checkout — verify: `tests/Unit/Services/NotificationEventsTest.php` for both finish variants, retakes, duplicate events, free/guest/invalid orders and per-event disable filters; PHPCS; smoke-test real enrollment, retake, finish and paid/free order flows.
@@ -26,9 +26,10 @@
 ## Files to create
 | File | Purpose |
 |------|---------|
-| `inc/Filters/NotificationFilter.php` | Whitelisted message/recipient criteria |
-| `inc/Databases/NotificationMessageDB.php` | Message persistence, dedupe and cleanup queries |
-| `inc/Databases/NotificationUserDB.php` | Batched recipients, inbox, count, mutations and cleanup |
+| `inc/Filters/Notification/NotificationMessageFilter.php` | Whitelisted message/recipient criteria |
+| `inc/Filters/Notification/NotificationUserFilter.php` | Whitelisted message/recipient criteria |
+| `inc/Databases/Notification/NotificationMessageDB.php` | Message persistence, dedupe and cleanup queries |
+| `inc/Databases/Notification/NotificationUserDB.php` | Batched recipients, inbox, count, mutations and cleanup |
 | `inc/Models/Notification/NotificationMessageModel.php` | Message snapshot model |
 | `inc/Models/Notification/NotificationUserModel.php` | Recipient state model |
 | `inc/Services/NotificationService.php` | API, event adapters and maintenance hooks |

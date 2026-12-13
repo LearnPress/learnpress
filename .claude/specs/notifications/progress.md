@@ -3,13 +3,13 @@
 **Status:** 🟢 Code complete — all 13 steps done; pending real-WordPress/browser smoke verification
 **Branch:** `noti`
 **Started:** 2026-12-02
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-13
 
 ## Resume here
 <!-- Rewritten at the end of every session. Read this first. -->
 - **Next action:** Remaining review items: revert `UserCourseModel::find` static-cache comment-out (#3, now unneeded); decide bell in `SingleCourseModernLayout` (#5); delete ~250 lines of unused Model/DB/Filter methods (#6); drop unused `KEY type`/`KEY created_at` (#8). Then real-WordPress/browser acceptance.
 - **Half-done work:** Nothing half-done.
-- **Uncommitted / unverified:** review fixes #1/#2/#4/#7 + admin order notification + dropdown position + item link/mark-unread/tooltips (uncommitted). Not browser-tested.
+- **Uncommitted / unverified:** review fixes #1/#2/#4/#7 + admin order notification + dropdown position + item link/mark-unread/tooltips (uncommitted). Not browser-tested. Also uncommitted: DB classes moved to `inc/Databases/Notification/`, NotificationFilter to `inc/Filters/Notification/` and split per table.
 
 ## Decisions
 - The spec's decisions are authoritative and all open questions were resolved with user confirmation on 2026-12-02.
@@ -25,6 +25,9 @@
 
 ## Log
 <!-- Newest first. One entry per session or step: what was done + how it was verified. Keep each entry ≤ 5 lines. -->
+- 2026-12-13 — Split NotificationFilter into NotificationMessageFilter / NotificationUserFilter (factories `for_messages()`/`for_users()` -> `new`). Verified: PHPCS, 12 notification PHPUnit files.
+- 2026-12-13 — Moved NotificationMessageDB/NotificationUserDB to `inc/Databases/Notification/` (namespace `LearnPress\Databases\Notification`), updated imports. Verified: PHPCS, 12 notification PHPUnit files.
+- 2026-12-13 — Moved NotificationFilter to `inc/Filters/Notification/` (namespace `LearnPress\Filters\Notification`). Verified: PHPCS, 12 notification PHPUnit files.
 - 2026-12-04 — All notification `<button>` -> `<a href="#">` (same classes; bell/actions `role="button"`, tabs `role="tab"`) so themes do not restyle them: JS preventDefault on `a[href="#"]` in an instance, Space activates, mark-all uses `aria-disabled` (markAllRead already guards on count). notifications.scss compacted (mixin icon reset, vars, merged rules, nested media). Verified: compiled CSS compared per (media, selector) -> identical except the redundant `.is-active:hover`; 12 PHPUnit files, `node --test` 33/33, PHPCS, eslint, builds, screenshot unchanged.
 - 2026-12-04 — Item hover actions moved from row 1 to the time row (absolute, right, `bottom: 9px`); unread dot no longer hidden on hover. Verified: gulp styles/mincss, headless Chrome screenshot.
 - 2026-12-04 — Time on its own row under the description. Tabs "All (n)" / "Unread (n)" (`NotificationTemplate::html_tabs()`, dropdown under heading, Profile left of the icons): `NotificationUserDB::count_inbox()` (one index-only query, total + unread), `NotificationService::count_inbox()`, Ajax count/read/unread/archive responses add `total`; list `filter=unread` -> `get_list( only_unread )` -> `get_inbox_rows( ..., $only_unread )` (existing Filter `only_unread`). JS per-instance `filter`, `setFilter()`, tab counts in `syncBadges()`. Verified: all 12 notification PHPUnit files, `node --test` 32/32, PHPCS, eslint, build (min + non-min), gulp, headless Chrome screenshot.

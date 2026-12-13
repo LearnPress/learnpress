@@ -3,8 +3,8 @@
 namespace LearnPress\Services;
 
 use Exception;
-use LearnPress\Databases\NotificationMessageDB;
-use LearnPress\Databases\NotificationUserDB;
+use LearnPress\Databases\Notification\NotificationMessageDB;
+use LearnPress\Databases\Notification\NotificationUserDB;
 use LearnPress\Helpers\Singleton;
 use LearnPress\Models\CourseModel;
 use LearnPress\Models\Notification\NotificationMessageModel;

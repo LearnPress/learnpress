@@ -5,7 +5,7 @@ declare( strict_types=1 );
 namespace LearnPress\Tests\Unit\Models\Notification;
 
 use Brain\Monkey\Functions;
-use LearnPress\Databases\NotificationUserDB;
+use LearnPress\Databases\Notification\NotificationUserDB;
 use LearnPress\Models\Notification\NotificationMessageModel;
 use LearnPress\Models\Notification\NotificationUserModel;
 use LearnPress\Tests\Helpers\BrainMonkeyTestCase;

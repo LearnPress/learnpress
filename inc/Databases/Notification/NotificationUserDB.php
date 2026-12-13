@@ -1,9 +1,10 @@
 <?php
 
-namespace LearnPress\Databases;
+namespace LearnPress\Databases\Notification;
 
 use Exception;
-use LearnPress\Filters\NotificationFilter;
+use LearnPress\Databases\DataBase;
+use LearnPress\Filters\Notification\NotificationUserFilter;
 use LP_Helper;
 
 defined( 'ABSPATH' ) || exit;
@@ -39,14 +40,14 @@ class NotificationUserDB extends DataBase {
 	/**
 	 * Query notification recipient rows.
 	 *
-	 * @param NotificationFilter $filter     Recipient query filter.
+	 * @param NotificationUserFilter $filter     Recipient query filter.
 	 * @param int                $total_rows Total matching rows when count is requested.
 	 *
 	 * @return array|int|string|null
 	 * @throws Exception
 	 */
-	public function get_user_notifications( NotificationFilter $filter, int &$total_rows = 0 ) {
-		$filter->all_fields = NotificationFilter::USER_FIELDS;
+	public function get_user_notifications( NotificationUserFilter $filter, int &$total_rows = 0 ) {
+		$filter->all_fields = NotificationUserFilter::ALL_FIELDS;
 
 		if ( empty( $filter->collection ) ) {
 			$filter->collection = $this->tb_lp_notification_users;
@@ -87,7 +88,7 @@ class NotificationUserDB extends DataBase {
 			return null;
 		}
 
-		$filter                  = NotificationFilter::for_users();
+		$filter                  = new NotificationUserFilter();
 		$filter->id              = $id;
 		$filter->limit           = 1;
 		$filter->run_query_count = false;
@@ -110,7 +111,7 @@ class NotificationUserDB extends DataBase {
 			return null;
 		}
 
-		$filter                  = NotificationFilter::for_users();
+		$filter                  = new NotificationUserFilter();
 		$filter->user_id         = $user_id;
 		$filter->notification_id = $notification_id;
 		$filter->limit           = 1;
@@ -247,7 +248,7 @@ class NotificationUserDB extends DataBase {
 
 		$limit = $this->clamp_inbox_limit( $limit );
 
-		$filter                   = NotificationFilter::for_users();
+		$filter                   = new NotificationUserFilter();
 		$filter->collection       = $this->tb_lp_notification_users;
 		$filter->collection_alias = 'u';
 		$filter->join_message     = true;
@@ -272,7 +273,7 @@ class NotificationUserDB extends DataBase {
 		}
 
 		$filter->order_by        = 'u.id';
-		$filter->order           = NotificationFilter::ORDER_DESC;
+		$filter->order           = NotificationUserFilter::ORDER_DESC;
 		$filter->limit           = $limit;
 		$filter->page            = 1;
 		$filter->run_query_count = false;
@@ -362,7 +363,7 @@ class NotificationUserDB extends DataBase {
 
 		$read_at = '' !== trim( $read_at ) ? trim( $read_at ) : gmdate( 'Y-m-d H:i:s' );
 
-		$filter             = NotificationFilter::for_users();
+		$filter             = new NotificationUserFilter();
 		$filter->collection = $this->tb_lp_notification_users;
 		$filter->set[]      = $this->wpdb->prepare( 'read_at = %s', $read_at );
 		$filter->where[]    = $this->wpdb->prepare( 'AND user_id = %d', $user_id );
@@ -389,7 +390,7 @@ class NotificationUserDB extends DataBase {
 			return 0;
 		}
 
-		$filter             = NotificationFilter::for_users();
+		$filter             = new NotificationUserFilter();
 		$filter->collection = $this->tb_lp_notification_users;
 		$filter->set[]      = 'read_at = NULL';
 		$filter->where[]    = $this->wpdb->prepare( 'AND user_id = %d', $user_id );
@@ -418,7 +419,7 @@ class NotificationUserDB extends DataBase {
 
 		$read_at = '' !== trim( $read_at ) ? trim( $read_at ) : gmdate( 'Y-m-d H:i:s' );
 
-		$filter             = NotificationFilter::for_users();
+		$filter             = new NotificationUserFilter();
 		$filter->collection = $this->tb_lp_notification_users;
 		$filter->set[]      = $this->wpdb->prepare( 'read_at = %s', $read_at );
 		$filter->where[]    = $this->wpdb->prepare( 'AND user_id = %d', $user_id );
@@ -447,7 +448,7 @@ class NotificationUserDB extends DataBase {
 
 		$archived_at = '' !== trim( $archived_at ) ? trim( $archived_at ) : gmdate( 'Y-m-d H:i:s' );
 
-		$filter             = NotificationFilter::for_users();
+		$filter             = new NotificationUserFilter();
 		$filter->collection = $this->tb_lp_notification_users;
 		$filter->set[]      = $this->wpdb->prepare( 'archived_at = %s', $archived_at );
 		$filter->where[]    = $this->wpdb->prepare( 'AND user_id = %d', $user_id );
@@ -507,7 +508,7 @@ class NotificationUserDB extends DataBase {
 
 		$total_deleted = 0;
 		foreach ( array_chunk( $ids, self::MAX_BATCH_LIMIT ) as $chunk ) {
-			$filter             = NotificationFilter::for_users();
+			$filter             = new NotificationUserFilter();
 			$filter->collection = $this->tb_lp_notification_users;
 			$ids_format         = LP_Helper::db_format_array( $chunk, '%d' );
 			// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Dynamic %d placeholders generated from sanitized integer IDs.
@@ -559,11 +560,11 @@ class NotificationUserDB extends DataBase {
 	/**
 	 * Append WHERE/JOIN clauses from filter properties.
 	 *
-	 * @param NotificationFilter $filter Recipient query filter.
+	 * @param NotificationUserFilter $filter Recipient query filter.
 	 *
 	 * @return void
 	 */
-	protected function add_where_conditions( NotificationFilter $filter ): void {
+	protected function add_where_conditions( NotificationUserFilter $filter ): void {
 		$alias = $filter->collection_alias;
 
 		if ( $filter->join_message ) {

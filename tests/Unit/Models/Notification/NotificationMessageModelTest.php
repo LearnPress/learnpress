@@ -6,7 +6,7 @@ namespace LearnPress\Tests\Unit\Models\Notification;
 
 use Brain\Monkey\Functions;
 use Exception;
-use LearnPress\Databases\NotificationMessageDB;
+use LearnPress\Databases\Notification\NotificationMessageDB;
 use LearnPress\Models\Notification\NotificationMessageModel;
 use LearnPress\Tests\Helpers\BrainMonkeyTestCase;
 use Mockery;

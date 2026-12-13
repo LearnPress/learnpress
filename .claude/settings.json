@@ -16,5 +16,6 @@
       "Read(./.env)",
       "Read(./.env.*)"
     ]
-  }
+  },
+  "enabledPlugins": {}
 }

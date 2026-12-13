@@ -1,9 +1,10 @@
 <?php
 
-namespace LearnPress\Databases;
+namespace LearnPress\Databases\Notification;
 
 use Exception;
-use LearnPress\Filters\NotificationFilter;
+use LearnPress\Databases\DataBase;
+use LearnPress\Filters\Notification\NotificationMessageFilter;
 use LP_Helper;
 
 defined( 'ABSPATH' ) || exit;
@@ -38,14 +39,14 @@ class NotificationMessageDB extends DataBase {
 	/**
 	 * Query notification message rows.
 	 *
-	 * @param NotificationFilter $filter     Message query filter.
+	 * @param NotificationMessageFilter $filter     Message query filter.
 	 * @param int                $total_rows Total matching rows when count is requested.
 	 *
 	 * @return array|int|string|null
 	 * @throws Exception
 	 */
-	public function get_messages( NotificationFilter $filter, int &$total_rows = 0 ) {
-		$filter->all_fields = NotificationFilter::MESSAGE_FIELDS;
+	public function get_messages( NotificationMessageFilter $filter, int &$total_rows = 0 ) {
+		$filter->all_fields = NotificationMessageFilter::ALL_FIELDS;
 		$filter->fields     = array_merge( $filter->all_fields, $filter->fields );
 
 		if ( empty( $filter->collection ) ) {
@@ -84,7 +85,7 @@ class NotificationMessageDB extends DataBase {
 			return null;
 		}
 
-		$filter                  = NotificationFilter::for_messages();
+		$filter                  = new NotificationMessageFilter();
 		$filter->notification_id = $notification_id;
 		$filter->limit           = 1;
 		$filter->run_query_count = false;
@@ -107,7 +108,7 @@ class NotificationMessageDB extends DataBase {
 			return null;
 		}
 
-		$filter                  = NotificationFilter::for_messages();
+		$filter                  = new NotificationMessageFilter();
 		$filter->event_key       = $event_key;
 		$filter->limit           = 1;
 		$filter->run_query_count = false;
@@ -126,10 +127,10 @@ class NotificationMessageDB extends DataBase {
 	 * @throws Exception
 	 */
 	public function insert_message( array $data ): int {
-		$type       = isset( $data[ NotificationFilter::COL_TYPE ] ) ? trim( (string) $data[ NotificationFilter::COL_TYPE ] ) : '';
-		$payload    = isset( $data[ NotificationFilter::COL_PAYLOAD ] ) ? (string) $data[ NotificationFilter::COL_PAYLOAD ] : '';
-		$created_at = isset( $data[ NotificationFilter::COL_CREATED_AT ] ) && '' !== trim( (string) $data[ NotificationFilter::COL_CREATED_AT ] )
-			? trim( (string) $data[ NotificationFilter::COL_CREATED_AT ] )
+		$type       = isset( $data[ NotificationMessageFilter::COL_TYPE ] ) ? trim( (string) $data[ NotificationMessageFilter::COL_TYPE ] ) : '';
+		$payload    = isset( $data[ NotificationMessageFilter::COL_PAYLOAD ] ) ? (string) $data[ NotificationMessageFilter::COL_PAYLOAD ] : '';
+		$created_at = isset( $data[ NotificationMessageFilter::COL_CREATED_AT ] ) && '' !== trim( (string) $data[ NotificationMessageFilter::COL_CREATED_AT ] )
+			? trim( (string) $data[ NotificationMessageFilter::COL_CREATED_AT ] )
 			: gmdate( 'Y-m-d H:i:s' );
 
 		if ( '' === $type || '' === $payload ) {
@@ -137,8 +138,8 @@ class NotificationMessageDB extends DataBase {
 		}
 
 		$event_key = null;
-		if ( isset( $data[ NotificationFilter::COL_EVENT_KEY ] ) && '' !== trim( (string) $data[ NotificationFilter::COL_EVENT_KEY ] ) ) {
-			$event_key = trim( (string) $data[ NotificationFilter::COL_EVENT_KEY ] );
+		if ( isset( $data[ NotificationMessageFilter::COL_EVENT_KEY ] ) && '' !== trim( (string) $data[ NotificationMessageFilter::COL_EVENT_KEY ] ) ) {
+			$event_key = trim( (string) $data[ NotificationMessageFilter::COL_EVENT_KEY ] );
 		}
 
 		if ( null !== $event_key ) {
@@ -149,15 +150,15 @@ class NotificationMessageDB extends DataBase {
 		}
 
 		$columns      = array(
-			NotificationFilter::COL_TYPE,
-			NotificationFilter::COL_PAYLOAD,
-			NotificationFilter::COL_CREATED_AT,
+			NotificationMessageFilter::COL_TYPE,
+			NotificationMessageFilter::COL_PAYLOAD,
+			NotificationMessageFilter::COL_CREATED_AT,
 		);
 		$placeholders = array( '%s', '%s', '%s' );
 		$values       = array( $type, $payload, $created_at );
 
 		if ( null !== $event_key ) {
-			$columns[]      = NotificationFilter::COL_EVENT_KEY;
+			$columns[]      = NotificationMessageFilter::COL_EVENT_KEY;
 			$placeholders[] = '%s';
 			$values[]       = $event_key;
 		}
@@ -272,7 +273,7 @@ class NotificationMessageDB extends DataBase {
 
 		$total_deleted = 0;
 		foreach ( array_chunk( $ids, self::MAX_BATCH_LIMIT ) as $chunk ) {
-			$filter             = NotificationFilter::for_messages();
+			$filter             = new NotificationMessageFilter();
 			$filter->collection = $this->tb_lp_notification_messages;
 			$ids_format         = LP_Helper::db_format_array( $chunk, '%d' );
 			// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Dynamic %d placeholders generated from sanitized integer IDs.
@@ -289,11 +290,11 @@ class NotificationMessageDB extends DataBase {
 	/**
 	 * Append WHERE clauses from filter properties.
 	 *
-	 * @param NotificationFilter $filter Message query filter.
+	 * @param NotificationMessageFilter $filter Message query filter.
 	 *
 	 * @return void
 	 */
-	protected function add_where_conditions( NotificationFilter $filter ): void {
+	protected function add_where_conditions( NotificationMessageFilter $filter ): void {
 		$alias = $filter->collection_alias;
 
 		if ( isset( $filter->notification_id ) ) {
