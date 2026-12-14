@@ -92,6 +92,18 @@ class PaypalSubscriptionWebhookTest extends BrainMonkeyTestCase {
 			$this->markTestSkipped( 'A stub LP_Gateway_Paypal was loaded by another test.' );
 		}
 
+		Functions\when( 'absint' )->alias( 'intval' );
+		$GLOBALS['wpdb'] = new class() {
+			public $prefix = 'wp_';
+			public $lock   = '1';
+			public function prepare( $query, ...$args ) {
+				return $query;
+			}
+			public function get_var( $query ) {
+				return $this->lock;
+			}
+		};
+
 		$this->processed_meta = '';
 		$self                 = $this;
 
@@ -334,5 +346,13 @@ class PaypalSubscriptionWebhookTest extends BrainMonkeyTestCase {
 		$this->expectExceptionCode( 200 );
 
 		$this->gateway()->capture_payment_setup_fee_or_renewal( $order, $data );
+	}
+
+	public function test_webhook_answers_500_while_order_is_locked(): void {
+		$GLOBALS['wpdb']->lock = '0';
+		Functions\expect( 'learn_press_get_order' )->never();
+
+		$this->expectExceptionCode( 500 );
+		$this->verified_gateway()->capture_subscription_webhook( $this->request( $this->renewal_event() ) );
 	}
 }

@@ -10,8 +10,20 @@ declare( strict_types=1 );
 // ── Composer autoloader (PSR-4: LearnPress\ → inc/) ─────────────────────────
 require_once dirname( __DIR__ ) . '/vendor/autoload.php';
 
+// Strauss-prefixed deps (firebase/php-jwt as LearnPress\Vendor\Firebase\JWT)
+$lp_prefixed = dirname( __DIR__ ) . '/vendor/prefixed/autoload.php';
+if ( file_exists( $lp_prefixed ) ) {
+	require_once $lp_prefixed;
+}
+
 // ── Normalise timezone so LP_Datetime calculations are deterministic ──────────
 date_default_timezone_set( 'UTC' );
+
+// Suppress PHP 8.4/8.5 deprecation notices from vendor libs (e.g. firebase/php-jwt
+// implicit nullable params). They pollute child-process output and break PHPUnit
+// process isolation; they are not LP code.
+error_reporting( E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED );
+ini_set( 'display_errors', 'stderr' );
 
 // ── WordPress constants expected by LP classes ───────────────────────────────
 defined( 'ABSPATH' )          || define( 'ABSPATH', '/fake/wp/' );

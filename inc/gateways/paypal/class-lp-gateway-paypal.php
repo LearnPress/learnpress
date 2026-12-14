@@ -8,6 +8,7 @@
  * @version 3.0.3
  */
 
+use LearnPress\Databases\LockDB;
 use LearnPress\Databases\PostDB;
 use LearnPress\Filters\OrderPostFilter;
 use LearnPress\Helpers\Config;
@@ -554,6 +555,16 @@ if ( ! class_exists( 'LP_Gateway_Paypal' ) ) {
 
 			if ( $lp_order->has_status( LP_ORDER_COMPLETED ) ) {
 				return true;
+			}
+
+			// Do not take money for an order which payment_complete() would not complete (cancelled, failed…).
+			$payable_statuses = apply_filters(
+				'learn-press/valid-order-statuses-for-payment-complete',
+				array( 'pending', 'processing' ),
+				$lp_order
+			);
+			if ( ! $lp_order->has_status( $payable_statuses ) ) {
+				return false;
 			}
 
 			$data_token = $this->get_access_token();
@@ -1725,10 +1736,35 @@ if ( ! class_exists( 'LP_Gateway_Paypal' ) ) {
 			];
 			$this->verify_data_from_webhook_subscription( $webhook_data_verify );
 
-			// Check lp order exists
 			// SUBSCRIPTION return 'custom_id', PAYMENT.SALE return 'custom'
 			$lp_order_id = $webhook_data['resource']['custom'] ?? $webhook_data['resource']['custom_id'] ?? '';
-			$lp_order    = learn_press_get_order( $lp_order_id );
+
+			// One event of an order at a time, else duplicates pass the "processed" check together.
+			$lock_key = 'paypal_webhook_' . absint( $lp_order_id );
+			if ( ! LockDB::acquire( $lock_key ) ) {
+				// Code 500: PayPal sends it again later.
+				throw new Exception( __( 'PayPal webhook is busy.', 'learnpress' ), 500 );
+			}
+
+			try {
+				$this->process_subscription_webhook_data( $lp_order_id, $webhook_data );
+			} finally {
+				LockDB::release( $lock_key );
+			}
+		}
+
+		/**
+		 * Process a verified webhook event, caller holds the lock of the order.
+		 *
+		 * @param int|string $lp_order_id
+		 * @param array $webhook_data
+		 *
+		 * @throws Exception
+		 * @since 4.5.2
+		 */
+		protected function process_subscription_webhook_data( $lp_order_id, array $webhook_data ) {
+			// Check lp order exists
+			$lp_order = learn_press_get_order( $lp_order_id );
 			if ( ! $lp_order ) {
 				//error_log( 'LearnPress order is invalid: ' . json_encode( $webhook_data, JSON_UNESCAPED_UNICODE ) );
 				return;

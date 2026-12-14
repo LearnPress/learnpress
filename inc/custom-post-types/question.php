@@ -11,7 +11,6 @@ use LearnPress\Databases\PostDB;
 use LearnPress\Databases\QuizQuestionsDB;
 use LearnPress\Filters\QuestionPostFilter;
 use LearnPress\Filters\QuizQuestionsFilter;
-use LearnPress\Models\PostModel;
 use LearnPress\Models\Question\QuestionPostModel;
 use LearnPress\Models\Quiz\QuizQuestionModel;
 use LearnPress\Models\WPTables\QuestionsTable;
@@ -52,7 +51,6 @@ if ( ! class_exists( 'LP_Question_Post_Type' ) ) {
 
 			add_filter( 'views_edit-' . LP_QUESTION_CPT, array( $this, 'views_pages' ), 11 );
 			add_action( 'posts_pre_query', array( $this, 'posts_pre_query' ), 999, 2 );
-			// add_filter( 'posts_where_paged', array( $this, 'posts_where_paged' ), 10 );
 
 			// $this->add_map_method( 'before_delete', 'before_delete_question' );
 
@@ -395,13 +393,14 @@ if ( ! class_exists( 'LP_Question_Post_Type' ) ) {
 		 * @param array    $posts
 		 * @param WP_Query $wp_query
 		 *
-		 * @return array|WP_Query
+		 * @return array
 		 * @since 4.4.8
-		 * @version 1.0.0
+		 * @version 1.0.1
 		 */
 		public function posts_pre_query( $posts, $wp_query ) {
 			try {
-				if ( ! is_admin() ) {
+				// Only replace main query, not other queries (get_posts...) on this screen.
+				if ( ! is_admin() || ! $wp_query->is_main_query() ) {
 					return $posts;
 				}
 
@@ -421,64 +420,28 @@ if ( ! class_exists( 'LP_Question_Post_Type' ) ) {
 					return $posts;
 				}
 
-				$posts_per_page = get_user_option( "edit_{$post_type}_per_page", get_current_user_id() );
-				if ( empty( $posts_per_page ) ) {
-					$posts_per_page = 20;
-				}
-
-				$paged   = max( 1, get_query_var( 'paged' ) );
-				$author  = $wp_query->get( 'author' );
-				$status  = $wp_query->get( 'post_status' );
-				$search  = $wp_query->get( 's' );
-				$month   = $wp_query->get( 'm' );
-				$orderby = LP_Request::get_param( 'orderby', '', 'key' );
-				$order   = LP_Request::get_param( 'order', '', 'key' );
-				$quiz_id = LP_Request::get_param( 'filter_quiz' );
-
-				$filter              = new QuestionPostFilter();
-				$filter->page        = $paged;
-				$filter->limit       = $posts_per_page;
-				$filter->only_fields = array_map(
-					function ( $field ) {
-						return "p.{$field}";
-					},
-					$filter->all_fields
-				);
-				$filter->field_count = 'p.ID';
-				$post_db             = PostDB::getInstance();
-
-				if ( ! empty( $status ) ) {
-					$filter->post_status = array( $status );
-				}
-
-				if ( ! empty( $author ) ) {
-					$filter->post_author = absint( $author );
-				}
-
-				if ( ! empty( $search ) ) {
-					$filter->post_title = sanitize_text_field( wp_unslash( $search ) );
-				}
-
-				if ( ! empty( $month ) && is_numeric( $month ) && strlen( (string) $month ) === 6 ) {
-					$filter->where[] = $post_db->wpdb->prepare(
-						'AND YEAR(p.post_date) = %d AND MONTH(p.post_date) = %d',
-						substr( $month, 0, 4 ),
-						substr( $month, 4, 2 )
-					);
-				}
-
-				// Exclude status auto-draft
-				$filter->where[] = $post_db->wpdb->prepare( 'AND p.post_status != %s', PostModel::STATUS_AUTO_DRAFT );
-
-				// Join quiz questions when needed
-				if ( $quiz_id || $orderby === 'quiz-name' ) {
-					$filter->join[] = "LEFT JOIN {$post_db->wpdb->prefix}learnpress_quiz_questions qq ON p.ID = qq.question_id";
-					$filter->join[] = "LEFT JOIN {$post_db->wpdb->posts} qz ON qz.ID = qq.quiz_id";
-				}
+				$post_db  = PostDB::getInstance();
+				$filter   = $this->init_list_posts_filter( $wp_query, new QuestionPostFilter() );
+				$quiz_id  = LP_Request::get_param( 'filter_quiz', 0, 'int' );
+				$order_by = array();
 
 				// Filter by quiz
 				if ( $quiz_id ) {
-					$filter->where[] = $post_db->wpdb->prepare( 'AND qz.ID = %d', $quiz_id );
+					$filter->where[] = $post_db->wpdb->prepare(
+						"AND EXISTS (
+							SELECT 1 FROM {$post_db->tb_lp_quiz_questions} qq_quiz
+							WHERE qq_quiz.question_id = p.ID AND qq_quiz.quiz_id = %d
+						)",
+						$quiz_id
+					);
+				}
+
+				// Join quizzes when sorting by quiz-name
+				if ( $wp_query->get( 'orderby' ) === 'quiz-name' ) {
+					$filter->join[]        = "LEFT JOIN {$post_db->tb_lp_quiz_questions} qq ON p.ID = qq.question_id";
+					$filter->join[]        = "LEFT JOIN {$post_db->wpdb->posts} qz ON qz.ID = qq.quiz_id";
+					$filter->group_by      = 'p.ID';
+					$order_by['quiz-name'] = 'qz.post_title';
 				}
 
 				// Filter unassigned
@@ -489,103 +452,12 @@ if ( ! class_exists( 'LP_Question_Post_Type' ) ) {
 					)";
 				}
 
-				if ( $orderby === 'quiz-name' ) {
-					$filter->order_by = 'qz.post_title';
-				} elseif ( $orderby === 'title' ) {
-					$filter->order_by = 'p.post_title';
-				} elseif ( $orderby === 'author' ) {
-					$filter->order_by = 'p.post_author';
-				} elseif ( $orderby === 'date' ) {
-					$filter->order_by = 'p.post_date';
-				} else {
-					$filter->order_by = 'p.menu_order';
-				}
-
-				$filter->order = strtolower( $order ) === 'asc' ? 'ASC' : 'DESC';
-
-				// Get lp questions
-				$total_rows   = 0;
-				$lp_questions = $post_db->get_posts( $filter, $total_rows );
-
-				$wp_query->post_count  = count( $lp_questions );
-				$wp_query->found_posts = $total_rows;
-				$posts                 = $lp_questions;
+				$posts = $this->query_list_posts( $wp_query, $filter, $order_by );
 			} catch ( Throwable $e ) {
 				LP_Debug::error_log( $e );
 			}
 
 			return $posts;
-		}
-
-		/*public function posts_join_paged( $join ): string {
-			if ( ! $this->is_page_list_posts_on_backend() ) {
-				return $join;
-			}
-
-			global $wpdb;
-
-			$quiz_id = $this->_filter_quiz();
-			if ( $quiz_id || $this->get_order_by() == 'quiz-name' ) {
-				$join .= " LEFT JOIN {$wpdb->prefix}learnpress_quiz_questions qq ON {$wpdb->posts}.ID = qq.question_id";
-				$join .= " LEFT JOIN {$wpdb->posts} q ON q.ID = qq.quiz_id";
-			}
-
-			return $join;
-		}
-
-		public function posts_where_paged( $where ) {
-			static $posts_where_paged = false;
-
-			if ( $posts_where_paged || ! $this->is_page_list_posts_on_backend() ) {
-				return $where;
-			}
-
-			global $wpdb;
-			$quiz_id = $this->_filter_quiz();
-
-			if ( $quiz_id ) {
-				$where .= $wpdb->prepare( ' AND (q.ID = %d)', $quiz_id );
-			}
-
-			if ( 'yes' === LP_Request::get( 'unassigned' ) ) {
-				global $wpdb;
-				$where .= " AND {$wpdb->posts}.ID NOT IN(
-						SELECT qq.question_id
-						FROM {$wpdb->learnpress_quiz_questions} qq
-					)
-				";
-			}
-
-			return $where;
-		}
-
-		public function posts_orderby( $order_by_statement ): string {
-			if ( ! $this->is_page_list_posts_on_backend() ) {
-				return $order_by_statement;
-			}
-
-			$orderby = $this->get_order_by();
-			$order   = $this->get_order_sort();
-
-			if ( $orderby && $order ) {
-				switch ( $orderby ) {
-					case 'quiz-name':
-						$order_by_statement = "q.post_title {$order}";
-						break;
-					case 'date':
-						$order_by_statement = "post_date {$order}";
-						break;
-				}
-			}
-
-			return $order_by_statement;
-		}*/
-
-		/**
-		 * @return bool|int
-		 */
-		private function _filter_quiz() {
-			return LP_Request::get_int( 'filter_quiz' );
 		}
 
 		/**

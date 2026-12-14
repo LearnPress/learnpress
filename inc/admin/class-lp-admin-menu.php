@@ -225,13 +225,24 @@ class LP_Admin_Menu {
 		}
 
 		// Reorder menus
-		$menus_new = [];
-		$i         = 0;
-		$count     = count( $group_menus_default );
+		$menus_new  = [];
+		$prev_group = '';
 		foreach ( $group_menus_default as $group => $menus ) {
-			if ( ! isset( $group_menus[ $group ] ) ) {
+			if ( empty( $group_menus[ $group ] ) ) {
 				continue;
 			}
+
+			// Divider only between rendered groups, so no trailing one when the user can't see the last groups.
+			if ( $prev_group ) {
+				$menus_new[] = array(
+					'',
+					$this->get_capability(),
+					'#',
+					'',
+					'lp-menu-divider lp-menu-divider-' . $prev_group,
+				);
+			}
+			$prev_group = $group;
 
 			// Order items by the default slug order, then append leftovers.
 			$items_by_slug = [];
@@ -252,18 +263,6 @@ class LP_Admin_Menu {
 
 			foreach ( $items_by_slug as $item ) {
 				$menus_new[] = $item;
-			}
-
-			++$i;
-			if ( $i < $count ) {
-				// Add divider between groups
-				$menus_new[] = array(
-					'',
-					$this->get_capability(),
-					'#',
-					'',
-					'lp-menu-divider lp-menu-divider-' . $group,
-				);
 			}
 		}
 

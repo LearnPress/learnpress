@@ -1,5 +1,6 @@
 <?php
 
+use LearnPress\Ajax\SendEmailAjax;
 use LearnPress\Background\LPBackgroundAjax;
 use LearnPress\Databases\UserItemsDB;
 use LearnPress\Filters\UserItemsFilter;
@@ -227,7 +228,7 @@ class LP_User_Factory {
 				'user_course_ids' => $userCourseIds,
 				'lp-load-ajax'    => 'send_mail_users_enrolled_courses',
 			];
-			LPBackgroundAjax::handle( $data_send );
+			LPBackgroundAjax::handle( $data_send, [], SendEmailAjax::class );
 		}
 	}
 

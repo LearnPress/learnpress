@@ -28,6 +28,7 @@ class AdminOrderListFilterTest extends BrainMonkeyTestCase {
 					public array $join = array();
 					public array $post_status = array();
 					public string $order_by = "";
+					public string $group_by = "";
 					public string $order = "";
 					public int $limit = 20;
 					public int $page = 1;
@@ -40,12 +41,16 @@ class AdminOrderListFilterTest extends BrainMonkeyTestCase {
 				'namespace LearnPress\Databases;
 				class PostDB {
 					public string $tb_postmeta = "wp_postmeta";
+					public string $tb_lp_order_items = "wp_learnpress_order_items";
 					public $wpdb;
 					public static $instance;
 					public function __construct() {
 						$this->wpdb = new class() {
 							public function prepare( string $query, ...$args ): string {
 								return $query . " [" . implode( ",", $args ) . "]";
+							}
+							public function esc_like( $text ): string {
+								return addcslashes( $text, "_%" . chr( 92 ) );
 							}
 						};
 					}
@@ -68,6 +73,13 @@ class AdminOrderListFilterTest extends BrainMonkeyTestCase {
 		}
 	}
 
+	/**
+	 * Annotations for PHPUnit 9, which ignores attributes.
+	 *
+	 * @test
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
 	#[Test]
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
@@ -88,5 +100,25 @@ class AdminOrderListFilterTest extends BrainMonkeyTestCase {
 		$this->assertStringContainsString( 'EXISTS', $where );
 		$this->assertStringContainsString( '_lp_refund_request', $where );
 		$this->assertStringContainsString( 'pendingscript', $where );
+	}
+
+	/**
+	 * Annotations for PHPUnit 9, which ignores attributes.
+	 *
+	 * @test
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[Test]
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function search_by_item_name_groups_by_order_and_escapes_like(): void {
+		$this->load_order_with_stubs();
+
+		$filter = new \LearnPress\Filters\PostFilter();
+		\LP_Order::handle_params_query_list_orders( $filter, array( 's' => '50%' ) );
+
+		$this->assertSame( 'p.ID', $filter->group_by );
+		$this->assertStringContainsString( '%50\%%', implode( ' ', $filter->where ) );
 	}
 }

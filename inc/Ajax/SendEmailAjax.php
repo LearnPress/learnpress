@@ -65,6 +65,16 @@ class SendEmailAjax extends AbstractAjax {
 	];
 
 	/**
+	 * Nonce required for all actions of class, see AbstractAjax::$action_nonce.
+	 * Actions are only triggered on background via LPBackgroundAjax::handle(),
+	 * which creates the nonce server-side - it is never printed in HTML,
+	 * so an outside request cannot call send_mail_* actions with a 'wp_rest' nonce.
+	 *
+	 * @var string
+	 */
+	protected static $action_nonce = 'lp_send_email_nonce';
+
+	/**
 	 * Send mail when order status update to complete
 	 *
 	 * @since 4.2.9.1

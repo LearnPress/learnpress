@@ -763,6 +763,15 @@ class BuilderDashboardTemplate {
 				$filter->post_author = $user->get_id();
 			}
 
+			/**
+			 * Filter query recent courses on dashboard Course Builder.
+			 *
+			 * @param LP_Course_Filter $filter
+			 * @param UserModel $user
+			 * @since 4.5.2
+			 */
+			$filter = apply_filters( 'lp/course-builder/dashboard/recent-courses/query/filter', $filter, $user );
+
 			$total_courses = 0;
 			$courses       = \LearnPress\Models\Courses::get_courses( $filter, $total_courses );
 

@@ -71,7 +71,11 @@ class BuilderListQuizzesTemplate {
 		$link_tab = CourseBuilder::get_tab_link( 'quizzes' );
 
 		$search = [
-			'wrapper'     => sprintf( '<form class="cb-search-form" method="get" action="%s">', $link_tab ),
+			'wrapper'     => sprintf(
+				'<form class="cb-search-form" method="get" action="%s">%s',
+				esc_url( $link_tab ),
+				CourseBuilder::html_hidden_inputs_query_url( $link_tab )
+			),
 			'search_quiz' => '<button class="lp-button cb-search-btn" type="submit"> <i class="lp-icon-search"> </i></button>',
 			'input'       => sprintf( '<input class="cb-input-search-quiz" type="search" placeholder="%s" name="c_search" value="%s">', __( 'Search', 'learnpress' ), esc_attr( $args['c_search'] ?? '' ) ),
 			'wrapper_end' => '</form>',
@@ -132,11 +136,10 @@ class BuilderListQuizzesTemplate {
 			$html_quizzes = $this->list_quizzes( $quizzes );
 
 			$total_pages     = \LP_Database::get_total_pages( $query_args['posts_per_page'], $total_quizzes );
-			$link_tab        = CourseBuilder::get_tab_link( 'quizzes' );
 			$data_pagination = [
 				'paged'       => max( 1, $query_args['paged'] ?? 1 ),
 				'total_pages' => $total_pages,
-				'base'        => trailingslashit( $link_tab ) . 'page/%#%',
+				'base'        => CourseBuilder::get_tab_link_pagination( 'quizzes' ),
 				'format'      => '',
 			];
 

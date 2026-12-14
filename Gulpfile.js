@@ -43,6 +43,8 @@ const releasesFiles = [
 	'!tools/**',
 	'!node_modules/**',
 	//'!vendor/**',
+	'!vendor/bin', // Build tools only (strauss.phar, phpunit, phpcs).
+	'!vendor/bin/**',
 	'!*.json',
 	'!*.js',
 	'!*.map',

@@ -619,7 +619,7 @@ export class UserQuiz {
 		if ( window.wp?.hooks ) {
 			// Hook old of React app, used by add-ons.
 			window.wp.hooks.doAction( 'lp-js-quiz-answer', this.getAnswered(), this.elWrap.dataset.status );
-			window.wp.hooks.doAction( 'lp-user-quiz/screen-rendered', this.elWrap, this.elWrap.dataset.status );
+			window.wp.hooks.doAction( 'lp-user-quiz-screen-rendered', this.elWrap, this.elWrap.dataset.status );
 		}
 	}
 
@@ -662,13 +662,10 @@ export class UserQuiz {
 	 * @param {Object} data response of submit
 	 */
 	afterSubmit( data ) {
-		const graduation = data.graduation || '';
-		document.querySelectorAll( `.course-curriculum .course-item.course-item-${ this.quizId }` ).forEach( ( elItem ) => {
-			elItem.classList.remove( 'status-started', 'passed', 'failed' );
-			elItem.classList.add( 'has-status', 'status-completed' );
-			if ( graduation ) {
-				elItem.classList.add( graduation );
-			}
+		// Same class of icon as SingleCourseTemplate renders when page load.
+		const iconClass = [ 'course-item-ico', data.graduation, 'completed' ].filter( Boolean ).join( ' ' );
+		document.querySelectorAll( `.course-curriculum .course-item[data-item-id="${ this.quizId }"] .course-item__status .course-item-ico` ).forEach( ( elIcon ) => {
+			elIcon.className = iconClass;
 		} );
 
 		this.updateItemsProgress();

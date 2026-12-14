@@ -651,7 +651,7 @@ class LP_Page_Controller {
 	 * @return WP_Query
 	 * @editor tungnx
 	 * @throws Exception
-	 * @version 4.1.3
+	 * @version 4.1.4
 	 * @since 3.0.0
 	 */
 	public function pre_get_posts( WP_Query $q ): WP_Query {
@@ -661,6 +661,14 @@ class LP_Page_Controller {
 		}
 
 		try {
+			// Handle 404 if user are viewing course item directly.
+			// Must run before every other branch, so no branch can skip it.
+			$this->set_link_item_course_default_wp_to_page_404( $q );
+			// Stop here, the Courses branch below would override post__in set by the 404 guard.
+			if ( $q->is_404() ) {
+				return $q;
+			}
+
 			if ( LP_Page_Controller::is_page_courses() ) {
 				if ( LP_Settings_Courses::is_ajax_load_courses() && ! LP_Settings_Courses::is_no_load_ajax_first_courses()
 					&& ! LP_Settings::theme_no_support_load_courses_ajax() ) {
@@ -671,7 +679,10 @@ class LP_Page_Controller {
 					 * Current, apply only for LP, not apply for theme Thimpress, because theme override
 					 */
 					$q->set( 'posts_per_page', 1 );
-					$q->set( 'suppress_filters', true );
+					// Feeds need posts_where to hide course items, see exclude_course_items_from_feed().
+					if ( ! $q->is_feed() ) {
+						$q->set( 'suppress_filters', true );
+					}
 					//$q->set( 'posts_per_archive_page', 1 );
 					//$q->set( 'nopaging', true );
 				} else {
@@ -830,10 +841,6 @@ class LP_Page_Controller {
 				return $q;
 			}
 
-			// Handle 404 if user are viewing course item directly.
-			// Must run for search queries too, e.g. /?s=&post_type=lp_lesson.
-			$this->set_link_item_course_default_wp_to_page_404( $q );
-
 			if ( $q->is_search() ) {
 				return $q;
 			}
@@ -883,6 +890,7 @@ class LP_Page_Controller {
 
 		try {
 			$flag_load_404 = true;
+			$own_items     = false;
 			$user          = wp_get_current_user();
 			$post_author   = 0;
 
@@ -904,11 +912,19 @@ class LP_Page_Controller {
 					$flag_load_404 = false;
 				} elseif ( $user->has_cap( LP_TEACHER_ROLE ) && $post_author && $post_author === (int) $user->ID ) {
 					$flag_load_404 = false;
+					$own_items     = true;
 				}
 			}
 
 			$flag_load_404 = apply_filters( 'learnpress/page/set-link-item-course-404', $flag_load_404, $post_author, $user );
 			if ( ! $flag_load_404 ) {
+				// $post_author may come from preview_id/p, which need not be the queried item.
+				// So limit the query itself to the instructor's own items.
+				if ( $own_items ) {
+					$q->set( 'author', $user->ID );
+					$q->set( 'author__not_in', array() ); // It would take priority over author.
+				}
+
 				return;
 			}
 
@@ -1031,33 +1047,15 @@ class LP_Page_Controller {
 	 * @return bool
 	 */
 	public static function is_page_courses(): bool {
-		/*static $flag;
-		if ( ! is_null( $flag ) ) {
-			return $flag;
-		}*/
-
-		$is_tag      = is_tax( LP_COURSE_TAXONOMY_TAG );
-		$is_category = is_tax( LP_COURSE_CATEGORY_TAX );
-
-		if ( $is_category || $is_tag || is_post_type_archive( 'lp_course' ) ) {
-			$flag = true;
-		} else {
-			$page_courses_id  = learn_press_get_page_id( 'courses' );
-			$page_courses_url = untrailingslashit( get_the_permalink( $page_courses_id ) );
-			if ( empty( $page_courses_url ) ) {
-				$page_courses_url = home_url( 'courses' );
-			}
-
-			$page_courses_regex = str_replace( '/', '\/', $page_courses_url );
-			$pattern            = '/' . $page_courses_regex . '\/?(page\/[0-9]*)?$/';
-			if ( preg_match( $pattern, LP_Helper::getUrlCurrent() ) ) {
-				$flag = true;
-			} else {
-				$flag = false;
-			}
+		if ( is_tax( LP_COURSE_CATEGORY_TAX ) || is_tax( LP_COURSE_TAXONOMY_TAG ) || is_post_type_archive( 'lp_course' ) ) {
+			return true;
 		}
 
-		return $flag;
+		// Decide from the parsed query, never from the request URL, which the visitor controls.
+		$page_courses_id = learn_press_get_page_id( 'courses' );
+
+		// is_page( 0 ) is true for any page, so only call it with a real page ID.
+		return $page_courses_id && is_page( $page_courses_id );
 	}
 
 	/**

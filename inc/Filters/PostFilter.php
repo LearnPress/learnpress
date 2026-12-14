@@ -9,7 +9,7 @@ defined( 'ABSPATH' ) || exit();
  *
  * Filter post type of LP
  *
- * @version 1.0.0
+ * @version 1.0.1
  * @since 4.2.9.3
  */
 class PostFilter extends FilterBase {
@@ -108,6 +108,10 @@ class PostFilter extends FilterBase {
 	 * @var string
 	 */
 	public $taxonomy;
+	/**
+	 * @var string
+	 */
+	public $tag_taxonomy;
 	/**
 	 * @var int @since 4.3.9
 	 */

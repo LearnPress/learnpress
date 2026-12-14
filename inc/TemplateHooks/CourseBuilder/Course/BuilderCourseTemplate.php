@@ -49,10 +49,8 @@ class BuilderCourseTemplate {
 			return '';
 		}
 
-		$section  = CourseBuilder::get_current_section( '', 'courses' );
-		$link_tab = CourseBuilder::get_tab_link( 'courses' );
-		$link     = $link_tab . $course_id . '/' . $section;
+		$section = CourseBuilder::get_current_section( '', 'courses' );
 
-		return $link;
+		return CourseBuilder::get_tab_link( 'courses', $course_id, $section );
 	}
 }

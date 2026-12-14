@@ -3,6 +3,7 @@
 namespace LearnPress\Models\UserItems;
 
 use Exception;
+use LearnPress\Databases\LockDB;
 use LP_Helper;
 use LearnPress\Databases\UserItemsDB;
 use LearnPress\Filters\UserItemsFilter;
@@ -159,17 +160,27 @@ class UserQuizModel extends UserItemModel {
 	 * @version 1.0.1
 	 */
 	public function handle_start() {
-		$can_start = $this->can_start();
-		if ( is_wp_error( $can_start ) ) {
-			/**
-			 * @var WP_Error $can_start
-			 */
-			throw new Exception( $can_start->get_error_message() );
+		// Parallel requests must not both pass can_start() and insert two rows.
+		$lock_key = "quiz_start_{$this->user_id}_{$this->ref_id}_{$this->item_id}";
+		if ( ! LockDB::acquire( $lock_key ) ) {
+			throw new Exception( __( 'The quiz is starting, please try again.', 'learnpress' ) );
 		}
 
-		$this->status     = self::STATUS_STARTED;
-		$this->graduation = LP_COURSE_GRADUATION_IN_PROGRESS;
-		$this->save();
+		try {
+			$can_start = $this->can_start();
+			if ( is_wp_error( $can_start ) ) {
+				/**
+				 * @var WP_Error $can_start
+				 */
+				throw new Exception( $can_start->get_error_message() );
+			}
+
+			$this->status     = self::STATUS_STARTED;
+			$this->graduation = LP_COURSE_GRADUATION_IN_PROGRESS;
+			$this->save();
+		} finally {
+			LockDB::release( $lock_key );
+		}
 
 		// Hook old - random quiz using.
 		do_action( 'learn-press/user/quiz-started', $this->item_id, $this->ref_id, $this->user_id );

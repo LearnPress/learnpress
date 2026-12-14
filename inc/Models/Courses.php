@@ -364,6 +364,12 @@ class Courses {
 			if ( 'all' !== $post_status ) {
 				$filter->post_status = explode( ',', $post_status );
 			}
+		} else {
+			$filter->post_status = [ 'publish' ];
+		}
+
+		if ( [ 'publish' ] !== array_values( (array) $filter->post_status ) && ! current_user_can( 'edit_lp_courses' ) ) {
+			$filter->post_status = [ 'publish' ];
 		}
 
 		// Type price
@@ -372,13 +378,44 @@ class Courses {
 		}
 
 		// On sale
-		if ( isset( $param['on_sale'] ) ) {
+		if ( ! empty( $param['on_sale'] ) ) {
 			$filter->is_sale = 1;
 		}
 
 		// On feature
-		if ( isset( $param['on_feature'] ) ) {
+		if ( ! empty( $param['on_feature'] ) ) {
 			$filter->is_feature = 1;
+		}
+
+		// Sort by (frontend filter compatibility)
+		if ( ! empty( $param['sort_by'] ) ) {
+			$sort_by_raw    = is_array( $param['sort_by'] ) ? implode( ',', $param['sort_by'] ) : (string) $param['sort_by'];
+			$sort_by_values = array_filter(
+				array_map(
+					'trim',
+					explode( ',', LP_Helper::sanitize_params_submitted( urldecode( $sort_by_raw ) ) )
+				)
+			);
+			foreach ( $sort_by_values as $sort_val ) {
+				switch ( $sort_val ) {
+					case 'on_free':
+						$filter->type_price[] = 'free';
+						break;
+					case 'on_paid':
+						$filter->type_price[] = 'paid';
+						break;
+					case 'on_sale':
+						$filter->is_sale = 1;
+						break;
+					case 'on_feature':
+						$filter->is_feature = 1;
+						break;
+					default:
+						$filter->sort_by[] = $sort_val;
+						break;
+				}
+			}
+			$filter->type_price = array_values( array_unique( $filter->type_price ) );
 		}
 
 		// Sort by level
@@ -425,7 +462,11 @@ class Courses {
 		}
 
 		// Order by
-		$filter->order_by = LP_Helper::sanitize_params_submitted( ! empty( $param['order_by'] ) ? $param['order_by'] : 'post_date_gmt', 'key' );
+		$order_by = LP_Helper::sanitize_params_submitted( ! empty( $param['order_by'] ) ? $param['order_by'] : 'post_date_gmt', 'key' );
+		if ( 'post_date' === $order_by ) {
+			$order_by = 'post_date_gmt';
+		}
+		$filter->order_by = $order_by;
 		$filter->order    = LP_Helper::sanitize_params_submitted( ! empty( $param['order'] ) ? $param['order'] : 'DESC', 'key' );
 		$filter->limit    = $param['limit'] ?? LP_Settings::get_option( 'archive_course_limit', 10 );
 

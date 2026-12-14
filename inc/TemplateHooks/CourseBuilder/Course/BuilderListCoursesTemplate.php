@@ -134,7 +134,11 @@ class BuilderListCoursesTemplate {
 
 		// Row 2: Filter toolbar
 		$filter = [
-			'wrapper'     => sprintf( '<form class="cb-tab-filter-bar" method="get" action="%s">', esc_url( $link_tab ) ),
+			'wrapper'     => sprintf(
+				'<form class="cb-tab-filter-bar" method="get" action="%s">%s',
+				esc_url( $link_tab ),
+				CourseBuilder::html_hidden_inputs_query_url( $link_tab )
+			),
 			'fields'      => '<div class="cb-filter-fields">',
 			'search'      => sprintf(
 				'<div class="cb-filter-group">

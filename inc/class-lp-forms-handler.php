@@ -1,5 +1,6 @@
 <?php
 
+use LearnPress\Ajax\SendEmailAjax;
 use LearnPress\Background\LPBackgroundAjax;
 
 /**
@@ -65,7 +66,7 @@ class LP_Forms_Handler {
 				'params'       => [ $args ],
 				'lp-load-ajax' => 'send_mail_become_a_teacher_request',
 			];
-			LPBackgroundAjax::handle( $data_send );
+			LPBackgroundAjax::handle( $data_send, [], SendEmailAjax::class );
 
 			do_action( 'learn-press/become-a-teacher-sent', $args );
 		}

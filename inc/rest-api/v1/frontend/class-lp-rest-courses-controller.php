@@ -4,6 +4,7 @@
  * Class LP_REST_Courses_Controller
  */
 
+use LearnPress\Ajax\SendEmailAjax;
 use LearnPress\Background\LPBackgroundAjax;
 use LearnPress\ExternalPlugin\Elementor\Widgets\Course\ListCoursesByPageElementor;
 use LearnPress\Filters\Course\CourseJsonFilter;
@@ -551,7 +552,9 @@ class LP_REST_Courses_Controller extends LP_Abstract_REST_Controller {
 					[
 						'params'       => $data_send,
 						'lp-load-ajax' => 'send_mail_user_enrolled_course',
-					]
+					],
+					[],
+					SendEmailAjax::class
 				);
 			} else { // Case enroll course free
 				$cart     = LearnPress::instance()->cart;
