@@ -1,4 +1,5 @@
 import { lpAddQueryArgs, lpFetchAPI } from '../../utils.js';
+import { messageElement, pickProfileArgs } from './safe-args.js';
 
 // Rest API load content course enrolled, created - Nhamdv.
 const courseTab = () => {
@@ -6,7 +7,7 @@ const courseTab = () => {
 
 	const getResponse = ( ele, dataset, append = false, viewMoreEle = false ) => {
 		let url = lpData.lp_rest_url + 'lp/v1/profile/course-tab';
-		url = lpAddQueryArgs( url, dataset );
+		url = lpAddQueryArgs( url, pickProfileArgs( dataset ) );
 
 		const callBack = {
 			success: ( response ) => {
@@ -20,9 +21,9 @@ const courseTab = () => {
 						ele.innerHTML = response.data;
 					}
 				} else if ( append ) {
-					ele.innerHTML += `<div class="lp-ajax-message" style="display:block">${ response.message && response.message }</div>`;
+					ele.appendChild( messageElement( response.message ) );
 				} else {
-					ele.innerHTML = `<div class="lp-ajax-message" style="display:block">${ response.message && response.message }</div>`;
+					ele.replaceChildren( messageElement( response.message ) );
 				}
 
 				if ( viewMoreEle ) {

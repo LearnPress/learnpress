@@ -1,4 +1,5 @@
 import { lpAddQueryArgs, lpFetchAPI, lpOnElementReady } from '../../utils.js';
+import { messageElement, pickProfileArgs } from './safe-args.js';
 
 // Rest API load content course progress - Nhamdv.
 const courseStatistics = () => {
@@ -18,14 +19,14 @@ const courseStatistics = () => {
 			return;
 		}
 
-		const data = JSON.parse( elArgStatistic.value );
+		const args = pickProfileArgs( JSON.parse( elArgStatistic.value ) );
 
 		const callBack = {
 			success: ( response ) => {
 				if ( response.status === 'success' && response.data ) {
 					elCourseStatistic.innerHTML = response.data;
 				} else {
-					elCourseStatistic.innerHTML = `<div class="lp-ajax-message error" style="display:block">${ response.message && response.message }</div>`;
+					elCourseStatistic.replaceChildren( messageElement( response.message, 'lp-ajax-message error' ) );
 				}
 			},
 			error: ( error ) => {
@@ -36,14 +37,16 @@ const courseStatistics = () => {
 			},
 		};
 
-		apiUrl = lpAddQueryArgs( lpData.lp_rest_url + apiUrl, data );
+		apiUrl = lpAddQueryArgs( lpData.lp_rest_url + apiUrl, args );
 
+		// Options of fetch are separate from args, args must not set method, body...
+		const options = {};
 		if ( 0 !== parseInt( lpData.user_id ) ) {
-			data.headers = {
+			options.headers = {
 				'X-WP-Nonce': lpData.nonce,
 			};
 		}
-		lpFetchAPI( apiUrl, data, callBack );
+		lpFetchAPI( apiUrl, options, callBack );
 	};
 
 	lpOnElementReady( '.learn-press-profile-course__statistic', ( elCourseStatistic ) => {

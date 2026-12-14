@@ -72,7 +72,6 @@ if ( ! class_exists( 'LP_Shortcode_Profile' ) ) {
 		 */
 		public function output() {
 			wp_enqueue_style( 'learnpress' );
-			wp_enqueue_script( 'lp-profile' );
 			ob_start();
 
 			try {
@@ -87,6 +86,8 @@ if ( ! class_exists( 'LP_Shortcode_Profile' ) ) {
 					);
 				}
 
+				// Only on profile page, the script must not run on any post has this shortcode.
+				wp_enqueue_script( 'lp-profile' );
 				learn_press_show_message();
 				Template::instance()->get_frontend_template(
 					'pages/profile.php',
