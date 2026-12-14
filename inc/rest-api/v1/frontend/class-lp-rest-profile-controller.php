@@ -130,6 +130,7 @@ class LP_REST_Profile_Controller extends LP_Abstract_REST_Controller {
 	public function upload_avatar( WP_REST_Request $request ) {
 		$file_base64 = $request->get_param( 'file' );
 		$response    = new LP_REST_Response();
+		$tmp_file    = null;
 
 		try {
 			$user_id = get_current_user_id();
@@ -158,24 +159,10 @@ class LP_REST_Profile_Controller extends LP_Abstract_REST_Controller {
 				throw new Exception( __( 'The upload directory is not writable', 'learnpress' ) );
 			}
 
-			// Delete old image if exists
-			$path_img = $userModel->get_meta_value_by_key( UserModel::META_KEY_IMAGE );
-			if ( $path_img ) {
-				if ( 0 === strpos( $path_img, '/' ) ) {
-					$path = $upload_dir['basedir'] . $path_img;
-				} else {
-					$path = trailingslashit( $upload_dir['path'] ) . basename( $path_img );
-				}
-
-				if ( file_exists( $path ) ) {
-					LP_WP_Filesystem::instance()->unlink( $path );
-				}
-			}
-
 			$file_name = md5( $user_id . microtime( true ) ) . '.png';
 
 			$file_base64 = str_replace( 'data:image/png;base64,', '', $file_base64 );
-			$file_base64 = base64_decode( $file_base64 );
+			$file_base64 = base64_decode( $file_base64, true );
 			if ( false === $file_base64 ) {
 				throw new Exception( __( 'Invalid avatar image data', 'learnpress' ) );
 			}
@@ -194,41 +181,51 @@ class LP_REST_Profile_Controller extends LP_Abstract_REST_Controller {
 
 			$write_tmp = LP_WP_Filesystem::instance()->put_contents( $tmp_file, $file_base64 );
 			if ( false === $write_tmp ) {
-				LP_WP_Filesystem::instance()->unlink( $tmp_file );
 				throw new Exception( __( 'Cannot write temporary file', 'learnpress' ) );
 			}
 
-			$allowed_mimes = array(
-				'png'   => 'image/png',
-			);
-			$check         = wp_check_filetype_and_ext( $write_tmp, $file_name, $allowed_mimes );
-
-			if ( empty( $check['type'] ) ) {
+			$mime = wp_get_image_mime( $tmp_file );
+			if ( ! in_array( $mime, array( 'image/png', 'image/jpeg' ), true ) ) {
 				throw new Exception( __( 'Invalid avatar image type', 'learnpress' ) );
 			}
 
-			if ( ! empty( $check['proper_filename'] ) ) {
-				$file_name = $check['proper_filename'];
-			}
-
-			// Re-encode the image to strip embedded scripts or malicious metadata.
 			$editor = wp_get_image_editor( $tmp_file );
 			if ( is_wp_error( $editor ) ) {
-				LP_WP_Filesystem::instance()->unlink( $write_tmp );
 				throw new Exception( __( 'Cannot create image editor', 'learnpress' ) );
 			}
 
-			$editor->set_quality( 100 );
-			$editor->save( $upload_dir['path'] . '/' . $file_name );
+			$saved = $editor->save( trailingslashit( $upload_dir['path'] ) . $file_name, 'image/png' );
+			if ( is_wp_error( $saved ) ) {
+				throw new Exception( __( 'Cannot save avatar image', 'learnpress' ) );
+			}
 
+			$path_img = $userModel->get_meta_value_by_key( UserModel::META_KEY_IMAGE );
 			$path_save = trailingslashit( $upload_dir['subdir'] ) . $file_name;
 			$userModel->set_meta_value_by_key( UserModel::META_KEY_IMAGE, $path_save );
+
+			// Delete old image if exists
+			if ( $path_img ) {
+				if ( 0 === strpos( $path_img, '/' ) ) {
+					$path = $upload_dir['basedir'] . $path_img;
+				} else {
+					$path = trailingslashit( $upload_dir['path'] ) . basename( $path_img );
+				}
+
+				if ( file_exists( $path ) ) {
+					LP_WP_Filesystem::instance()->unlink( $path );
+				}
+			}
+
 			do_action( 'learnpress/rest/frontend/profile/upload_avatar', $user_id );
 
 			$response->status  = 'success';
 			$response->message = __( 'Avatar updated', 'learnpress' );
 		} catch ( Throwable $th ) {
 			$response->message = $th->getMessage();
+		} finally {
+			if ( $tmp_file && file_exists( $tmp_file ) ) {
+				LP_WP_Filesystem::instance()->unlink( $tmp_file );
+			}
 		}
 
 		return rest_ensure_response( $response );
