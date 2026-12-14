@@ -86,4 +86,32 @@ class PostModelTest extends BrainMonkeyTestCase {
 
 		$this->assertSame( [], (array) $post->meta_data );
 	}
+
+	/**
+	 * Regression: quiz viewed inside course, Elementor read global post (course) and printed course content.
+	 */
+	public function test_get_the_content_runs_the_content_filters_with_own_post_as_global(): void {
+		$course          = (object) [ 'ID' => 1 ];
+		$quiz            = (object) [ 'ID' => 2 ];
+		$GLOBALS['post'] = $course;
+
+		Functions\when( 'get_post' )->justReturn( $quiz );
+		Functions\when( 'setup_postdata' )->justReturn( true );
+		Functions\when( 'get_the_content' )->justReturn( 'quiz content' );
+		$id_in_filter = 0;
+		\Brain\Monkey\Filters\expectApplied( 'the_content' )->once()->andReturnUsing(
+			static function ( $content ) use ( &$id_in_filter ) {
+				$id_in_filter = $GLOBALS['post']->ID;
+
+				return $content;
+			}
+		);
+
+		$model     = new PostModel();
+		$model->ID = 2;
+
+		$this->assertSame( 'quiz content', $model->get_the_content() );
+		$this->assertSame( 2, $id_in_filter );
+		$this->assertSame( $course, $GLOBALS['post'] );
+	}
 }
