@@ -589,9 +589,24 @@ class PostModel {
 	 * @return string
 	 */
 	public function get_the_content(): string {
-		$content = get_the_content( null, false, $this );
-		$content = apply_filters( 'the_content', $content );
-		$content = str_replace( ']]>', ']]&gt;', $content );
+		global $post;
+		$post_origin = $post;
+		// Filters of the_content (Elementor...) read the global post, it can be another one, e.g. course of the quiz.
+		$post = get_post( $this->get_id() );
+		if ( $post ) {
+			setup_postdata( $post );
+		}
+
+		try {
+			$content = get_the_content( null, false, $this );
+			$content = apply_filters( 'the_content', $content );
+			$content = str_replace( ']]>', ']]&gt;', $content );
+		} finally {
+			$post = $post_origin;
+			if ( $post ) {
+				setup_postdata( $post );
+			}
+		}
 
 		return $content;
 	}
