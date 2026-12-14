@@ -4,7 +4,7 @@
  * Plugin URI: https://thimpress.com/learnpress
  * Description: LearnPress is a WordPress complete solution for creating a Learning Management System (LMS). It can help you to create courses, lessons and quizzes.
  * Author: ThimPress
- * Version: 4.5.2-beta-1
+ * Version: 4.5.2-beta-2
  * Author URI: http://thimpress.com
  * Requires at least: 6.0
  * Requires PHP: 7.4
@@ -14,6 +14,7 @@
  * @package LearnPress
  */
 
+use LearnPress\RestApi\RestApi;
 use LearnPress\TemplateHooks\CourseBuilder\Course\BuilderListCoursesTemplate;
 use LearnPress\TemplateHooks\CourseBuilder\Course\BuilderCourseTemplate;
 use LearnPress\TemplateHooks\CourseBuilder\Course\BuilderEditCourseTemplate;
@@ -596,7 +597,7 @@ if ( ! class_exists( 'LearnPress' ) ) {
 			include_once 'inc/jwt/class-jwt-auth.php';
 
 			// REST API v2 (namespace lp/v2) — autoloaded via Composer PSR-4.
-			\LearnPress\REST\RestApi::instance();
+			RestApi::instance();
 
 			LPRegisterWidget::instance();
 			include_once 'inc/class-lp-widget.php';
