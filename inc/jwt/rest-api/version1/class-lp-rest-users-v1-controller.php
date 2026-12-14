@@ -310,12 +310,12 @@ class LP_Jwt_Users_V1_Controller extends LP_REST_Jwt_Controller {
 	}
 
 	public function delete_account( $request ) {
-		$user_id  = $request['id'];
+		$user_id  = (int) $request['id'];
 		$password = $request['password'];
 
 		$user = wp_get_current_user();
 
-		if ( ! $user || $user_id !== $user->ID ) {
+		if ( ! $user || $user_id <= 0 || $user_id !== (int) $user->ID ) {
 			return new WP_Error(
 				'rest_user_invalid_id',
 				__( 'Invalid user ID.', 'learnpress' ),
@@ -339,14 +339,22 @@ class LP_Jwt_Users_V1_Controller extends LP_REST_Jwt_Controller {
 
 		if ( is_wp_error( $delete ) ) {
 			return $delete;
-		} else {
-			return rest_ensure_response(
-				array(
-					'code'    => 'success',
-					'message' => esc_html__( 'Your account has been deleted.', 'learnpress' ),
-				)
+		}
+
+		if ( ! $delete ) {
+			return new WP_Error(
+				'rest_user_delete_failed',
+				__( 'Could not delete the account.', 'learnpress' ),
+				array( 'status' => 500 )
 			);
 		}
+
+		return rest_ensure_response(
+			array(
+				'code'    => 'success',
+				'message' => esc_html__( 'Your account has been deleted.', 'learnpress' ),
+			)
+		);
 	}
 
 	public function change_password( $request ) {

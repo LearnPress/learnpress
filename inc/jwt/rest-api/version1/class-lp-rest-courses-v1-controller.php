@@ -664,6 +664,15 @@ class LP_Jwt_Courses_V1_Controller extends LP_REST_Jwt_Posts_Controller {
 			// All settings of the course metabox, same as the single course response.
 			$courseObjPrepare->meta_data = (object) $this->get_course_meta( $courseObj->ID );
 
+			if ( ! empty( $params['c_author'] ) ) {
+				$courseObjPrepare->level        = (string) $course->get_meta_value_by_key( CoursePostModel::META_KEY_LEVEL, '' );
+				$courseObjPrepare->lesson_count = $course->count_items( LP_LESSON_CPT );
+
+				if ( false !== $courseObjPrepare->rating ) {
+					$courseObjPrepare->rating_score = $courseObjPrepare->rating;
+				}
+			}
+
 			// Add more fields
 			if ( ! empty( $params['learned'] ) ) {
 				$courseObjPrepare->course_data               = new stdClass();
@@ -1318,7 +1327,7 @@ class LP_Jwt_Courses_V1_Controller extends LP_REST_Jwt_Posts_Controller {
 								$can_view_item           = $user->can_view_item( $item->get_id(), $can_view_content_course );
 							}
 
-							$data_item[] = array(
+							$item_data = array(
 								'id'         => $item->get_id(),
 								'type'       => $item->get_item_type(),
 								'slug'       => $post->post_name,
@@ -1329,6 +1338,13 @@ class LP_Jwt_Courses_V1_Controller extends LP_REST_Jwt_Posts_Controller {
 								'status'     => $user_item ? $user_item->get_status() : '',
 								'locked'     => ! isset( $can_view_item->flag ) || ! $can_view_item->flag,
 							);
+							if ( LP_QUIZ_CPT === $item->get_item_type() ) {
+								$quiz = learn_press_get_quiz( $item->get_id() );
+								if ( $quiz instanceof LP_Quiz ) {
+									$item_data['question_count'] = count( $quiz->get_question_ids() );
+								}
+							}
+							$data_item[] = $item_data;
 						}
 					}
 
@@ -1806,6 +1822,11 @@ class LP_Jwt_Courses_V1_Controller extends LP_REST_Jwt_Posts_Controller {
 									'status'     => array(
 										'description' => __( 'Status.', 'learnpress' ),
 										'type'        => 'string',
+										'context'     => array( 'view', 'edit' ),
+									),
+									'question_count' => array(
+										'description' => __( 'Number of quiz questions.', 'learnpress' ),
+										'type'        => 'integer',
 										'context'     => array( 'view', 'edit' ),
 									),
 									'locked'     => array(

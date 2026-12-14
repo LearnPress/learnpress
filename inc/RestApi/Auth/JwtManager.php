@@ -22,6 +22,7 @@ use WP_Error;
 defined( 'ABSPATH' ) || exit();
 
 class JwtManager {
+	const PASSWORD_RESET_AT = '_lp_password_reset_at';
 	const ALG = 'HS256';
 	// HS256 needs a key of at least 256 bits.
 	const MIN_KEY_BYTES = 32;
@@ -194,13 +195,16 @@ class JwtManager {
 	 * @return bool
 	 */
 	public static function is_revoked( $payload ): bool {
-		// shortcut: tokens issued before this claim stay valid until they expire, reject them to force re-login.
-		if ( ! isset( $payload->data->user->pwd ) ) {
-			return false;
+		$user = get_user_by( 'id', absint( $payload->data->user->id ?? 0 ) );
+		if ( ! $user ) {
+			return true;
 		}
 
-		$user = get_user_by( 'id', absint( $payload->data->user->id ) );
+		if ( isset( $payload->data->user->pwd ) ) {
+			return ! hash_equals( self::password_fingerprint( $user ), (string) $payload->data->user->pwd );
+		}
 
-		return $user && ! hash_equals( self::password_fingerprint( $user ), (string) $payload->data->user->pwd );
+		$reset_at = (int) get_user_meta( $user->ID, self::PASSWORD_RESET_AT, true );
+		return $reset_at > 0 && (int) ( $payload->iat ?? 0 ) <= $reset_at;
 	}
 }
