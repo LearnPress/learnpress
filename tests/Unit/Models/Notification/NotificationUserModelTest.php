@@ -56,7 +56,6 @@ class NotificationUserModelTest extends BrainMonkeyTestCase {
 				'notification_id'    => '42',
 				'user_id'            => '7',
 				'read_at'            => null,
-				'archived_at'        => '',
 				'created_at'         => '2026-12-02 10:05:00',
 				'type'               => 'course_enrolled',
 				'payload'            => '{"version":1,"title":"Course"}',
@@ -73,9 +72,7 @@ class NotificationUserModelTest extends BrainMonkeyTestCase {
 		$this->assertFalse( $model->is_owner( 0 ) );
 		$this->assertTrue( $model->is_unread() );
 		$this->assertFalse( $model->is_read() );
-		$this->assertFalse( $model->is_archived() );
 		$this->assertNull( $model->read_at );
-		$this->assertNull( $model->archived_at );
 
 		$this->assertInstanceOf( NotificationMessageModel::class, $model->message );
 		$this->assertSame( 42, $model->message->get_notification_id() );
@@ -102,7 +99,6 @@ class NotificationUserModelTest extends BrainMonkeyTestCase {
 					'notification_id' => 42,
 					'user_id'         => 7,
 					'read_at'         => '2026-12-02 11:00:00',
-					'archived_at'     => null,
 					'created_at'      => '2026-12-02 10:05:00',
 				)
 			);
@@ -113,7 +109,7 @@ class NotificationUserModelTest extends BrainMonkeyTestCase {
 		$this->assertNull( $found->message );
 	}
 
-	public function test_mark_read_and_archive_handle_invalid_state_and_persistence_failure(): void {
+	public function test_mark_read_handles_invalid_state_and_persistence_failure(): void {
 		$invalid = new NotificationUserModel(
 			array(
 				'id'              => -1,
@@ -124,7 +120,6 @@ class NotificationUserModelTest extends BrainMonkeyTestCase {
 		$this->assertSame( 0, $invalid->get_id() );
 		$this->assertSame( 0, $invalid->notification_id );
 		$this->assertFalse( $invalid->mark_read() );
-		$this->assertFalse( $invalid->archive() );
 
 		$model = new NotificationUserModel(
 			array(
@@ -135,7 +130,7 @@ class NotificationUserModelTest extends BrainMonkeyTestCase {
 			)
 		);
 
-		// DB update affects 0 rows (e.g. concurrently archived / failure) -> returns false, read_at stays null.
+		// DB update affects 0 rows (e.g. concurrently deleted / failure) -> returns false, read_at stays null.
 		$this->db_mock->shouldReceive( 'mark_read' )
 			->once()
 			->with( 7, 42, '2026-12-02 12:00:00' )
@@ -152,15 +147,5 @@ class NotificationUserModelTest extends BrainMonkeyTestCase {
 		$this->assertSame( '2026-12-02 12:01:00', $model->read_at );
 		$this->assertTrue( $model->mark_read( '2026-12-02 12:02:00' ) );
 		$this->assertSame( '2026-12-02 12:01:00', $model->read_at );
-
-		// Successful archive -> subsequent mark_read returns false, subsequent archive is idempotent.
-		$this->db_mock->shouldReceive( 'archive' )
-			->once()
-			->with( 7, 42, '2026-12-02 12:05:00' )
-			->andReturn( 1 );
-		$this->assertTrue( $model->archive( '2026-12-02 12:05:00' ) );
-		$this->assertTrue( $model->is_archived() );
-		$this->assertFalse( $model->mark_read() );
-		$this->assertTrue( $model->archive() );
 	}
 }

@@ -17,14 +17,12 @@ class NotificationUserFilter extends FilterBase {
 	const COL_NOTIFICATION_ID = 'notification_id';
 	const COL_USER_ID         = 'user_id';
 	const COL_READ_AT         = 'read_at';
-	const COL_ARCHIVED_AT     = 'archived_at';
 	const COL_CREATED_AT      = 'created_at';
 	const ALL_FIELDS          = array(
 		self::COL_ID,
 		self::COL_NOTIFICATION_ID,
 		self::COL_USER_ID,
 		self::COL_READ_AT,
-		self::COL_ARCHIVED_AT,
 		self::COL_CREATED_AT,
 	);
 
@@ -99,13 +97,6 @@ class NotificationUserFilter extends FilterBase {
 	public bool $only_read = false;
 
 	/**
-	 * Search term for the course name. Needs `join_message`.
-	 *
-	 * @var string
-	 */
-	public string $search = '';
-
-	/**
 	 * Message type. Needs `join_message`.
 	 *
 	 * @var string
@@ -120,11 +111,11 @@ class NotificationUserFilter extends FilterBase {
 	public int $course_id = 0;
 
 	/**
-	 * Exclude archived recipient rows (`archived_at IS NULL`).
+	 * Course name or order item name contains this text. Needs `join_message`.
 	 *
-	 * @var bool
+	 * @var string
 	 */
-	public bool $exclude_archived = false;
+	public string $course_search = '';
 
 	/**
 	 * Join message table onto recipient queries.

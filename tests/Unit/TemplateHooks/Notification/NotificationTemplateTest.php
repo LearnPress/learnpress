@@ -80,7 +80,6 @@ class NotificationTemplateTest extends BrainMonkeyTestCase {
 				'notification_id' => $notification_id,
 				'user_id'         => 7,
 				'read_at'         => $unread ? null : '2026-12-02 10:00:00',
-				'archived_at'     => null,
 				'created_at'      => '2026-12-02 09:00:00',
 				'type'            => 'course_enrolled',
 				'payload'         => '{"user_id":7}',
@@ -126,8 +125,10 @@ class NotificationTemplateTest extends BrainMonkeyTestCase {
 		$this->assertStringContainsString( 'aria-expanded="false"', $html );
 		$this->assertStringContainsString( 'aria-haspopup="true"', $html );
 		$this->assertStringContainsString( 'lp-notifications__dropdown', $html );
-		$this->assertStringContainsString( 'class="lp-notifications__mark-all lp-button lp-tooltip" data-tip="Mark all as read" data-pos="bottom"', $html );
-		$this->assertStringContainsString( 'class="lp-notifications__refresh lp-button lp-tooltip" data-tip="Refresh" data-pos="bottom"', $html );
+		// Whitespace between attributes is template formatting only.
+		$flat = preg_replace( '/\s+/', ' ', $html );
+		$this->assertStringContainsString( 'class="lp-notifications__mark-all lp-button lp-tooltip" data-tip="Mark all as read" data-pos="bottom"', $flat );
+		$this->assertStringContainsString( 'class="lp-notifications__refresh lp-button lp-tooltip" data-tip="Refresh" data-pos="bottom"', $flat );
 		$this->assertStringContainsString( 'lp-icon-refresh', $html );
 		$this->assertStringNotContainsString( 'lp-notifications__empty', $html );
 		$this->assertStringContainsString( 'lp-notifications__loading', $html );
@@ -201,7 +202,7 @@ class NotificationTemplateTest extends BrainMonkeyTestCase {
 		// Both read toggles render on every item (CSS picks one), each action has an lp-tooltip.
 		$this->assertSame( 2, substr_count( $response->content, 'lp-notification-item__mark-read lp-button lp-tooltip' ) );
 		$this->assertSame( 2, substr_count( $response->content, 'lp-notification-item__mark-unread lp-button lp-tooltip' ) );
-		$this->assertSame( 2, substr_count( $response->content, 'lp-notification-item__archive lp-button lp-tooltip' ) );
+		$this->assertSame( 2, substr_count( $response->content, 'lp-notification-item__delete lp-button lp-tooltip' ) );
 		$this->assertStringContainsString( 'data-tip="Mark as unread" aria-label', $response->content );
 		$this->assertStringNotContainsString( 'data-pos=', $response->content );
 	}
@@ -225,7 +226,7 @@ class NotificationTemplateTest extends BrainMonkeyTestCase {
 		$this->assertStringContainsString(
 			'<a class="lp-notification-item__main" href="https://example.com/c/">'
 			. '<div class="lp-notification-item__thumb"><img src="https://example.com/c.jpg" alt="" width="40" height="40" loading="lazy" /></div>'
-			. '<div class="lp-notification-item__info"><div class="lp-notification-item__title">T x</div>'
+			. '<div class="lp-notification-item__info" title="D more"><div class="lp-notification-item__title">T x</div>'
 			. '<div class="lp-notification-item__desc">D more</div>'
 			. '<time class="lp-notification-item__time" datetime="2026-12-02 09:00:00">5 minutes ago</time></div></a>'
 			. '<div class="lp-notification-item__actions">',
@@ -344,13 +345,13 @@ class NotificationTemplateTest extends BrainMonkeyTestCase {
 
 		$display         = NotificationTemplate::get_item_content( $message, 42 );
 		$this->assertSame( 'Student Completed Course', $display['title'] );
-		$this->assertSame( 'Student #7 has completed your course: PHP &amp; &lt;b&gt;MySQL&lt;/b&gt;', $display['description'] );
+		$this->assertSame( 'Student #7 has completed course: PHP &amp; &lt;b&gt;MySQL&lt;/b&gt;', $display['description'] );
 		$this->assertSame( 'https://example.com/courses/php-mysql/', $display['url'] );
 		$this->assertSame( 'https://example.com/avatar/7.png', $display['image'] );
 
 		// Deleted course: fallback name, no link.
 		$display         = NotificationTemplate::get_item_content( $message, 42 );
-		$this->assertSame( 'Student #7 has completed your course: #30', $display['description'] );
+		$this->assertSame( 'Student #7 has completed course: #30', $display['description'] );
 		$this->assertSame( '', $display['url'] );
 
 		// Order link targets the recipient; guest buyer has no avatar.
@@ -390,6 +391,6 @@ class NotificationTemplateTest extends BrainMonkeyTestCase {
 
 		$this->assertStringContainsString( 'data-notification-id="40"', $html );
 		$this->assertStringContainsString( 'Course Enrolled', $html );
-		$this->assertStringContainsString( 'lp-notification-item__archive', $html );
+		$this->assertStringContainsString( 'lp-notification-item__delete', $html );
 	}
 }

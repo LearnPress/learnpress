@@ -13,7 +13,7 @@
 @import "../formFilter";
 @import "../buttons";
 @import "../input_search_suggest"; // Course filter of the admin screen in Course Builder.
-@include lp-button-styles(); // `.lp-button.loading` spinner for action buttons
+
 
 // Solid (not translucent): the hover actions use `background: inherit`.
 $lp-notification-unread: var(--lp-notification-unread-bg, #E3F1FE);
@@ -31,6 +31,8 @@ $lp-noti-pad: 16px;
 .lp-notifications {
 	position: relative;
 	display: inline;
+
+	@include lp-button-styles(); // `.lp-button.loading` spinner for action buttons
 
 	// Open: lift the wrapper too, the dropdown's own z-index cannot escape a lower parent.
 	&:has(> .lp-notifications__bell[aria-expanded="true"]) {
@@ -292,7 +294,12 @@ $lp-noti-pad: 16px;
 
 	// Unread: tinted background + dot at the right of row 1.
 	&--unread {
-		//background: $lp-notification-unread;
+		background: $lp-notification-unread;
+
+		// Inside lp-list-table the table's own striping/hover owns the background.
+		.lp-list-table & {
+			background: none;
+		}
 
 		&::after {
 			content: "";
@@ -445,7 +452,7 @@ $lp-noti-pad: 16px;
 		margin: 0 0 24px;
 	}
 
-	.lp-form-filter {
+	/*.lp-form-filter {
 		.lp-form-filter__fields {
 			flex: 1 1 600px; // Filter / Reset stay on the same row when there is room.
 		}
@@ -465,10 +472,9 @@ $lp-noti-pad: 16px;
 			border: 1px solid $border-color;
 			border-radius: 12px;
 		}
-	}
+	}*/
 
 	// Filter / Reset / bulk / row buttons: flat, so themes do not restyle them.
-	&__submit,
 	&__bulk button {
 		padding: 8px 16px;
 		border: 0;
@@ -483,13 +489,6 @@ $lp-noti-pad: 16px;
 			background: #712DB3;
 			color: $color-white;
 		}
-	}
-
-	&__reset {
-		border: 0;
-		background: none;
-		color: #712DB3;
-		text-decoration: none;
 	}
 
 	&__count {

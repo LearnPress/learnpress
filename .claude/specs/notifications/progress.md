@@ -1,23 +1,28 @@
 # Progress — notifications
 
-**Status:** 🟢 Code complete — all 13 steps done; pending real-WordPress/browser smoke verification
+**Status:** 🟡 In progress — coded through Step 29; browser checks (Steps 22, 23, 25, 30) and Step 17 open
 **Branch:** `noti`
 **Started:** 2026-12-02
-**Last updated:** 2026-12-13
+**Last updated:** 2026-12-15
 
 ## Resume here
 <!-- Rewritten at the end of every session. Read this first. -->
-- **Next action:** Remaining review items: revert `UserCourseModel::find` static-cache comment-out (#3, now unneeded); decide bell in `SingleCourseModernLayout` (#5); delete ~250 lines of unused Model/DB/Filter methods (#6); drop unused `KEY type`/`KEY created_at` (#8). Then real-WordPress/browser acceptance.
-- **Half-done work:** Nothing half-done.
-- **Uncommitted / unverified:** review fixes #1/#2/#4/#7 + admin order notification + dropdown position + item link/mark-unread/tooltips (uncommitted). Not browser-tested. Also uncommitted: DB classes moved to `inc/Databases/Notification/`, NotificationFilter to `inc/Filters/Notification/` and split per table.
+- **Next action:** Step 30 with Step 25 (needs an admin login on lp.local). Then Step 17 and review items #3, #5, #6, #8.
+- **Half-done work:** Steps 22-23 coded, unticked until checked in a browser.
+- **Uncommitted / unverified:** everything since `35debea94` is uncommitted (`git status`); new files `NotificationsShortcode.php`, `notifications-admin-bar.scss` must be committed. No logged-in browser check yet. `languages/learnpress.pot` not regenerated for the latest strings. `vendor/` has no dev tools: PHPUnit/PHPCS run in a temp copy; after new classes run `composer dump-autoload --no-dev --classmap-authoritative --no-scripts`.
 
 ## Decisions
+- 2026-12-15 — Archive removed completely (user): `Delete` removes the recipient row for good (`notification_delete`); no `archived_at` column/indexes, no Archived filter, no 30-day archive cleanup. Supersedes every archive mention in spec.md/plan.md. Existing dev tables keep the old column (unused); recreate the table to match `config/table/tables-v5.php`.
+- 2026-12-15 — Notification search (`noti_search`) removed from the list filter (user).
+- 2026-12-15 — OS notification via the Notification API in the open tab (no push/service worker); asked for permission on first bell click; text comes from `data-msg` on the bell wrapper.
+- 2026-12-15 — Admin screen: own notifications; view, filter, mark read/unread, delete (user requests; replaces "delete only").
+- 2026-12-15 — Active dropdown tab keeps its yellow underline (user); only the focus underline/ring on click is removed.
 - The spec's decisions are authoritative and all open questions were resolved with user confirmation on 2026-12-02.
 - Reuse existing Note layers, Template helpers, explicit bootstrap registration and AbstractAjax dispatch conventions.
 - Reuse `window.lpAJAXG` and its existing nonce-refresh/retry; closed dropdowns must not use automatic TemplateAJAX loading.
 - Frontend user identity is session-derived; personal content/counts are AJAX-only. Cursor is recipient `id`, mutations use `notification_id`.
 - `lp-notifications` CSS depends on `learnpress-widgets` for `@font-face` (`lp-icon-bell-o`) on non-LP pages; Gutenberg block uses full `apiVersion: 3` files under `assets/src/apps/js/blocks/notifications`; Elementor widget reuses `NotificationTemplate:html_list_notifications` without a separate `loadAjax` callback.
-- `learn-press/notification/created` passes `( int $notification_id, int[] $inserted_user_ids, array $payload, string $type )` after recipient attachment; expired messages are immediately excluded from inbox/unread queries; daily WP-Cron cleans expired, 30-day archived, and orphan rows in bounded 500-row batches.
+- `learn-press/notification/created` passes `( int $notification_id, int[] $inserted_user_ids, array $payload, string $type )` after recipient attachment; expired messages are immediately excluded from inbox/unread queries; daily WP-Cron cleans expired and orphan rows in bounded 500-row batches.
 
 ## Blockers / Notes
 - Local MySQL 8.4 (`~/Library/Application Support/Local/run/aj_073cNd/mysql/mysqld.sock`, port `10004`) is available for real MySQL DDL and integration checks.
@@ -25,6 +30,30 @@
 
 ## Log
 <!-- Newest first. One entry per session or step: what was done + how it was verified. Keep each entry ≤ 5 lines. -->
+- 2026-12-15 — Archive removed; row/bulk/bell action is Delete (trash icon, `notification_delete`); search filter removed; OS notifications; tooltip SCSS simplified. Verified: PHPCS clean on changed PHP, PHPUnit 13 notification files OK except 3 old failures in `NotificationTemplateTest` (header markup newlines, item `title` attr, "completed course" text), `node --test` 35/35, `npm run build`. Not tried in a browser.
+- 2026-12-15 — Step 34: review findings 1, 2, 3, 6. Verified: 14 PHPUnit files, `node --test` 35/35, PHPCS, Playwright 375px static page.
+- 2026-12-15 — Step 32: widget "List position". Verified: PHPUnit, PHPCS. Not tried on the Widgets screen.
+- 2026-12-15 — Step 31: block "List position". Verified: PHPUnit, PHPCS, `npm run build`. Not tried in the editor.
+- 2026-12-15 — Docs synced (spec, plan, progress); removed duplicate `LP_Shortcodes::notifications`. Verification in Step 29 re-run.
+- 2026-12-15 — Open bell wrapper gets `z-index: 9999` (dropdown already had it). Verified: compiled CSS only.
+- 2026-12-15 — Admin bar bell matched to front end (icon 20px, badge offset, hover + text colour). Verified: Playwright positions/sizes identical on static pages before the text colour swap.
+- 2026-12-15 — Bell in a nav menu: reset theme link padding/display, centered with menu text. Verified: Playwright boxes icon/badge equal to non-menu bell (static page, Twenty Twenty-One CSS).
+- 2026-12-15 — Added `NotificationsShortcode` + nav menu box/item (`NotificationTemplate`). Menu-item styles reset in SCSS. Verified: PHPUnit 9/9, PHPCS, wp-cli render, Playwright static page with Twenty Twenty-One CSS. Not clicked on the live Menus screen.
+- 2026-12-15 — Link underline on focus came from Twenty Twenty-One `.site a:focus:not():not()`; `text-decoration: none !important` under `.lp-notifications`. Verified: Playwright click with theme CSS + `.site` wrapper (static page).
+- 2026-12-15 — No dashed ring on mouse click for dropdown links/buttons; active-tab underline kept (user). Verified: Playwright click with injected `a:focus{outline:dashed}` on static pages.
+- 2026-12-15 — Tabs: no ring/border after mouse click, keyboard focus ring kept. Verified: Playwright click + Tab on static front and admin-bar pages.
+- 2026-12-15 — Admin bar: no hover box; dropdown inherits sizes (base 20px/1.7 copied from lp.local theme). Verified: Playwright, 9 elements same height/font as a page using lp.local theme CSS. Not on a live logged-in page.
+- 2026-12-15 — Admin bar hover fixes: no `a:hover` reset, explicit class names instead of `& &__x` (broke under the wrapper), line-height 1.4. Verified: Playwright real hover on static page, front CSS byte-identical.
+- 2026-12-15 — Bell in Course Builder header + wp-admin bar (`notifications-admin-bar.scss` recompiles bell styles under the node id). Verified: PHPUnit, PHPCS, gulp, Playwright screenshots of static pages built from real markup/CSS. Not clicked on a live logged-in page.
+- 2026-12-15 — Removed name sort (Profile + admin + DB); Profile has the type filter. Verified: PHPUnit, `node --test`, build, PHPCS, wp-cli render. Playwright pending login.
+- 2026-12-15 — Admin screen: type filter + `get_types()` / `learn-press/notification/types`. Verified: PHPUnit, `node --test`, PHPCS, wp-cli render. Playwright pending login.
+- 2026-12-15 — Admin screen: row actions read/unread. Verified: PHPCS, template test, wp-cli render. Playwright pending login.
+- 2026-12-15 — Admin screen: bulk "Mark as read" restored (row button still absent). Verified: PHPCS, template test. Playwright pending login.
+- 2026-12-15 — Fixed fatal (classmap-authoritative: run `composer dump-autoload` after new classes). Admin screen now own notifications only. Verified: PHPUnit, `node --test` 34/34, wp-cli render (6 rows, no SQL error). Playwright pending login.
+- 2026-12-15 — Phase 3 (Steps 18-23): admin notifications screen, delete only. Verified: 14 notification PHPUnit files, `node --test` 35/35, build, gulp, PHPCS (only old `LP()` naming error in learnpress.php). Not browser-checked.
+- 2026-12-15 — Planned Phase 3 (Steps 18-23): admin notifications screen. No code changed.
+- 2026-12-15 — Spec only: admin screen for all users' notifications (menu, `AdminNotificationsTemplate`, course/user filters, Course Builder). plan.md and code unchanged.
+- 2026-12-14 — `course_enrolled` / `course_finished`: new title + description; `course_finished` now goes to the instructor, not the student. Verified: NotificationEventsTest, PHPCS. Not browser-tested.
 - 2026-12-13 — Split NotificationFilter into NotificationMessageFilter / NotificationUserFilter (factories `for_messages()`/`for_users()` -> `new`). Verified: PHPCS, 12 notification PHPUnit files.
 - 2026-12-13 — Moved NotificationMessageDB/NotificationUserDB to `inc/Databases/Notification/` (namespace `LearnPress\Databases\Notification`), updated imports. Verified: PHPCS, 12 notification PHPUnit files.
 - 2026-12-13 — Moved NotificationFilter to `inc/Filters/Notification/` (namespace `LearnPress\Filters\Notification`). Verified: PHPCS, 12 notification PHPUnit files.
@@ -59,3 +88,7 @@
 - 2026-12-02 — Completed Step 1: added `learnpress_notification_messages` and `learnpress_notification_users` schemas to `config/table/tables-v5.php`, table properties to `inc/Databases/DataBase.php`, and constructor creation to `inc/class-lp-install.php`. Verified PHPCS (0 errors on changed lines) and disposable MySQL 8.4 fresh-install, upgrade, idempotency, `SHOW INDEX`, and nullable `event_key` checks.
 - 2026-12-02 — Updated Step 8 & Step 11 in `plan.md` (plus `spec.md`): added `learnpress-widgets` CSS dependency for `lp-icon-bell-o` on non-LP pages, added full Gutenberg `apiVersion: 3` file set (`block.json`, `index.js`, `edit.js`, `save.js`) under `assets/src/apps/js/blocks/notifications`, and removed redundant Elementor `loadAjax` callback.
 - 2026-12-02 — Plan created with 13 ordered steps, per-step verification and file inventories.
+- 2026-12-14: Profile tab rebuilt to the new design (filter via `AdminTemplate::html_form_filter`, table, numbered pages, bulk read/delete) — `ProfileNotificationsTemplate::html_table_notifications`, `NotificationUserDB::get_inbox_page`. Also removed a bare `Template::print_message()` parse error in `NotificationTemplate::html_dropdown`. PHPUnit + node tests pass; layout checked on a static preview only, not in real WordPress. Uncommitted. Filter submit/reset now go through AJAX (`assets/src/js/frontend/profile/notifications.js`).
+- 2026-12-14: spec.md updated — `payload` stores only IDs, display built at render time. No code changed for this yet.
+- 2026-12-14: decided — Profile search/sort by course name. Spec updated, not implemented.
+- 2026-12-14: Phase 2 built — ID-only `payload`, `get_display()`, search/sort by course name. PHPUnit and PHPCS pass; SQL not run on real MySQL. Uncommitted. Review fixes 1, 5, 6 done (no hidden rows, separate `profile-notifications` bundle, shared action button).

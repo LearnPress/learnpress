@@ -113,21 +113,22 @@ class NotificationAjaxTest extends BrainMonkeyTestCase {
 		$this->assertTrue( NotificationAjax::is_action_allowed( 'notification_mark_unread' ) );
 		$this->assertFalse( NotificationAjax::is_action_allowed( 'send_read_state' ) );
 		$this->assertTrue( NotificationAjax::is_action_allowed( 'notification_mark_all_read' ) );
-		$this->assertTrue( NotificationAjax::is_action_allowed( 'notification_archive' ) );
+		$this->assertFalse( NotificationAjax::is_action_allowed( 'notification_archive' ) );
+		$this->assertTrue( NotificationAjax::is_action_allowed( 'notification_delete' ) );
 
 		$this->assertFalse( NotificationAjax::is_action_allowed( 'get_params' ) );
 		$this->assertFalse( NotificationAjax::is_action_allowed( 'check_logged_in' ) );
 		$this->assertFalse( NotificationAjax::is_action_allowed( 'catch_lp_ajax' ) );
-		$this->assertFalse( NotificationAjax::is_action_allowed( 'notification_delete' ) );
+		$this->assertFalse( NotificationAjax::is_action_allowed( 'notification_destroy' ) );
 	}
 
 	public function test_guests_get_error_for_every_action(): void {
 		Functions\when( 'is_user_logged_in' )->justReturn( false );
 		Functions\when( 'get_current_user_id' )->justReturn( 0 );
-		$this->service->shouldNotReceive( 'count_inbox', 'mark_read', 'mark_unread', 'mark_all_read', 'archive' );
+		$this->service->shouldNotReceive( 'count_inbox', 'mark_read', 'mark_unread', 'mark_all_read', 'delete' );
 
 		$ajax = new NotificationAjax();
-		foreach ( array( 'notification_count', 'notification_mark_read', 'notification_mark_unread', 'notification_mark_all_read', 'notification_archive' ) as $action ) {
+		foreach ( array( 'notification_count', 'notification_mark_read', 'notification_mark_unread', 'notification_mark_all_read', 'notification_delete' ) as $action ) {
 			$this->set_data( array( 'notification_id' => 100 ) );
 			$ajax->{$action}();
 			$this->assertSame( 'error', $this->sent->status, $action );
@@ -218,23 +219,23 @@ class NotificationAjaxTest extends BrainMonkeyTestCase {
 		$this->assertSame( 0, $this->sent->data['count'] );
 	}
 
-	public function test_notification_archive_success_and_failure(): void {
-		$this->service->shouldReceive( 'archive' )->once()->with( 7, 100 )->andReturn( true );
+	public function test_notification_delete_success_and_failure(): void {
+		$this->service->shouldReceive( 'delete' )->once()->with( 7, 100 )->andReturn( true );
 		$this->service->shouldReceive( 'count_inbox' )->once()->with( 7 )->andReturn( array( 'total' => 10, 'unread' => 1 ) );
 
 		$this->set_data( array( 'notification_id' => 100 ) );
-		( new NotificationAjax() )->notification_archive();
+		( new NotificationAjax() )->notification_delete();
 
 		$this->assertSame( 'success', $this->sent->status );
 		$this->assertSame( 100, $this->sent->data['notification_id'] );
 		$this->assertSame( 1, $this->sent->data['count'] );
 
 		$service2 = Mockery::mock( NotificationService::class );
-		$service2->shouldReceive( 'archive' )->once()->with( 7, 999 )->andReturn( false );
+		$service2->shouldReceive( 'delete' )->once()->with( 7, 999 )->andReturn( false );
 		$this->set_singleton( NotificationService::class, 'instance', $service2 );
 
 		$this->set_data( array( 'notification_id' => 999 ) );
-		( new NotificationAjax() )->notification_archive();
+		( new NotificationAjax() )->notification_delete();
 
 		$this->assertSame( 'error', $this->sent->status );
 	}

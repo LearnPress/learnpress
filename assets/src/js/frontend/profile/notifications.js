@@ -1,6 +1,6 @@
 /**
- * Profile "Notifications" tab: AJAX filter, bulk actions and delete confirm.
- * Row actions (view, mark read, archive) come from the store of ../notifications.js,
+ * Profile "Notifications" tab: AJAX filter, bulk actions and bulk delete confirm.
+ * Row actions (view, mark read, delete) come from the store of ../notifications.js,
  * loaded first as `window.lpNotifications` (script dependency).
  */
 import * as lpUtils from 'lpAssetsJsPath/utils.js';
@@ -11,13 +11,14 @@ export class ProfileNotifications {
 		elWrap: '.lp-profile-notifications',
 		elFilter: '.lp-profile-notifications__filter',
 		elSubmit: '.lp-profile-notifications__submit',
-		elReset: '.lp-profile-notifications__reset',
+		elCourse: '#noti_course_text', // course field: its typed text is the filter (digits = ID, text = name)
+		elReset: '.lp-profile-notifications .lp-btn-reset', // class of the shared filter form, scoped to this tab
 		elCheckbox: '.lp-profile-notifications input[type="checkbox"]',
 		elCheckAll: 'lp-profile-notifications__check-all',
 		elCheck: '.lp-profile-notifications__check',
 		elBulk: '.lp-profile-notifications__bulk',
 		elBulkRead: '.lp-profile-notifications__bulk-read',
-		elBulkArchive: '.lp-profile-notifications__bulk-archive',
+		elBulkDelete: '.lp-profile-notifications__bulk-delete',
 		elTableBody: '.lp-profile-notifications__table tbody',
 		elTarget: '.lp-target[data-send]',
 		elItem: '.lp-notification-item',
@@ -37,16 +38,8 @@ export class ProfileNotifications {
 			return;
 		}
 
-		this.store.beforeArchive = ( btn, run ) => {
-			const el = btn.closest( selectors.elWrap );
-			if ( el ) {
-				this.confirmDelete( el, run );
-			} else {
-				run(); // The dropdown only archives.
-			}
-		};
 		// Refetch so the count, the pages and the rows below stay right.
-		this.store.afterArchive = () => {
+		this.store.afterDelete = () => {
 			const body = document.querySelector( selectors.elTableBody );
 			// Bulk delete: refetch once, after the last request.
 			if ( ! body || body.querySelector( '[data-pending]' ) ) {
@@ -68,7 +61,7 @@ export class ProfileNotifications {
 		lpUtils.eventHandlers( 'submit', [ { selector: selectors.elFilter, callBack: this.onFilterSubmit.bind( this ) } ] );
 		lpUtils.eventHandlers( 'click', [
 			{ selector: selectors.elReset, callBack: this.onFilterReset.bind( this ) },
-			{ selector: `${ selectors.elBulkRead }, ${ selectors.elBulkArchive }`, callBack: this.clickBulk.bind( this ) },
+			{ selector: `${ selectors.elBulkRead }, ${ selectors.elBulkDelete }`, callBack: this.clickBulk.bind( this ) },
 		] );
 	}
 
@@ -76,17 +69,34 @@ export class ProfileNotifications {
 		const { selectors } = ProfileNotifications;
 		args.e.preventDefault();
 		const form = args.target.closest( selectors.elFilter );
+		this.loadTable( form.closest( selectors.elWrap ), this.getFilters( form ), form.querySelector( selectors.elSubmit ) );
+	}
+
+	/**
+	 * noti_* fields of the filter form, plus the course text field (no name).
+	 *
+	 * @param {Element} form
+	 * @return {Object}
+	 */
+	getFilters( form ) {
 		const filters = {};
 		form.querySelectorAll( '[name^="noti_"]' ).forEach( ( field ) => ( filters[ field.name ] = field.value ) );
-		this.loadTable( form.closest( selectors.elWrap ), filters, form.querySelector( selectors.elSubmit ) );
+		const elCourse = form.querySelector( ProfileNotifications.selectors.elCourse );
+		if ( elCourse ) {
+			filters.noti_course = elCourse.value.trim();
+		}
+		return filters;
 	}
 
 	onFilterReset( args ) {
 		const { selectors } = ProfileNotifications;
 		args.e.preventDefault();
 		const btn = args.target.closest( selectors.elReset );
-		const filters = { noti_search: '', noti_status: '', noti_per_page: 0, noti_course: 0, noti_type: '' };
-		this.loadTable( btn.closest( selectors.elWrap ), filters, btn );
+		const wrap = btn.closest( selectors.elWrap );
+		const form = wrap.querySelector( selectors.elFilter );
+		lpUtils.resetForm( form );
+		// resetForm picks the first option (10 per page), the default of the server is 0 = its own default.
+		this.loadTable( wrap, { ...this.getFilters( form ), noti_per_page: 0 }, btn );
 	}
 
 	/**
@@ -151,15 +161,15 @@ export class ProfileNotifications {
 		const items = [ ...el.querySelectorAll( `${ selectors.elCheck }:checked` ) ].map( ( box ) =>
 			box.closest( selectors.elItem )
 		);
-		if ( args.target.closest( selectors.elBulkArchive ) ) {
-			this.confirmDelete( el, () => items.forEach( ( item ) => this.store.archive( item ) ) );
+		if ( args.target.closest( selectors.elBulkDelete ) ) {
+			this.confirmDelete( el, () => items.forEach( ( item ) => this.store.deleteItem( item ) ) );
 		} else {
 			items.forEach( ( item ) => this.store.setReadState( item, true ) );
 		}
 	}
 
 	/**
-	 * Ask before deleting. Texts come from the data attributes of the wrapper.
+	 * Ask before a bulk delete. Texts come from the data attributes of the wrapper.
 	 *
 	 * @param {Element}  el        profile instance
 	 * @param {Function} onConfirm runs only when confirmed

@@ -164,7 +164,7 @@ class NotificationUserDB extends DataBase {
 	}
 
 	/**
-	 * Attach recipients in bounded batches using INSERT IGNORE so existing read/archive state
+	 * Attach recipients in bounded batches using INSERT IGNORE so existing read state
 	 * is never reset on retries, returning only the newly inserted user IDs.
 	 *
 	 * @param int    $notification_id Notification ID.
@@ -231,7 +231,7 @@ class NotificationUserDB extends DataBase {
 	}
 
 	/**
-	 * Fetch inbox rows for a user (non-archived), ordered newest-first by recipient ID
+	 * Fetch inbox rows for a user, ordered newest-first by recipient ID
 	 * with cursor pagination (`u.id < before_id`).
 	 *
 	 * @param int  $user_id     User ID.
@@ -254,14 +254,12 @@ class NotificationUserDB extends DataBase {
 		$filter->collection_alias = 'u';
 		$filter->join_message     = true;
 		$filter->user_id          = $user_id;
-		$filter->exclude_archived = true;
 		$filter->only_unread      = $only_unread;
 		$filter->only_fields      = array(
 			'u.id',
 			'u.notification_id',
 			'u.user_id',
 			'u.read_at',
-			'u.archived_at',
 			'u.created_at',
 			'm.type',
 			'm.payload',
@@ -288,7 +286,7 @@ class NotificationUserDB extends DataBase {
 	 * One numbered page of a user's inbox with status, search and type (Profile table).
 	 *
 	 * @param int    $user_id    User ID.
-	 * @param array  $args       status: all|unread|read, search, type, paged, per_page.
+	 * @param array  $args       status: all|unread|read, type, course_id, course_search (name contains), paged, per_page.
 	 * @param int    $total_rows Total matching rows.
 	 *
 	 * @return object[]
@@ -305,17 +303,15 @@ class NotificationUserDB extends DataBase {
 		$filter->join_message     = true;
 		$filter->user_id          = $user_id;
 		$filter->course_id        = max( 0, (int) ( $args['course_id'] ?? 0 ) );
-		$filter->exclude_archived = true;
+		$filter->course_search    = (string) ( $args['course_search'] ?? '' );
 		$filter->type             = (string) ( $args['type'] ?? '' );
 		$filter->only_unread      = 'unread' === ( $args['status'] ?? '' );
 		$filter->only_read        = 'read' === ( $args['status'] ?? '' );
-		$filter->search           = (string) ( $args['search'] ?? '' );
 		$filter->only_fields      = array(
 			'u.id',
 			'u.notification_id',
 			'u.user_id',
 			'u.read_at',
-			'u.archived_at',
 			'u.created_at',
 			'm.type',
 			'm.payload',
@@ -336,8 +332,8 @@ class NotificationUserDB extends DataBase {
 	}
 
 	/**
-	 * Count non-archived notifications of a user: all and unread, in one index-only
-	 * query on `user_unread_count` (user_id, archived_at, read_at).
+	 * Count notifications of a user: all and unread, in one index-only
+	 * query on `user_unread_count` (user_id, read_at).
 	 *
 	 * @param int $user_id User ID.
 	 *
@@ -355,8 +351,7 @@ class NotificationUserDB extends DataBase {
 		$query = $this->wpdb->prepare(
 			"SELECT COUNT(*) AS total, COALESCE(SUM(read_at IS NULL), 0) AS unread
 			FROM {$this->tb_lp_notification_users}
-			WHERE user_id = %d
-				AND archived_at IS NULL",
+			WHERE user_id = %d",
 			$user_id
 		);
 
@@ -370,7 +365,7 @@ class NotificationUserDB extends DataBase {
 	}
 
 	/**
-	 * Count unread, non-archived notifications for a user.
+	 * Count unread notifications for a user.
 	 * Index-only on `user_unread_count`: no join to the messages table.
 	 *
 	 * @param int $user_id User ID.
@@ -387,7 +382,6 @@ class NotificationUserDB extends DataBase {
 			"SELECT COUNT(*)
 			FROM {$this->tb_lp_notification_users}
 			WHERE user_id = %d
-				AND archived_at IS NULL
 				AND read_at IS NULL",
 			$user_id
 		);
@@ -420,7 +414,6 @@ class NotificationUserDB extends DataBase {
 		$filter->set[]      = $this->wpdb->prepare( 'read_at = %s', $read_at );
 		$filter->where[]    = $this->wpdb->prepare( 'AND user_id = %d', $user_id );
 		$filter->where[]    = $this->wpdb->prepare( 'AND notification_id = %d', $notification_id );
-		$filter->where[]    = 'AND archived_at IS NULL';
 		$filter->where[]    = 'AND read_at IS NULL';
 
 		$updated = $this->update_execute( $filter );
@@ -429,7 +422,7 @@ class NotificationUserDB extends DataBase {
 	}
 
 	/**
-	 * Mark one read, non-archived notification as unread again for $user_id.
+	 * Mark one read notification as unread again for $user_id.
 	 *
 	 * @param int $user_id         User ID.
 	 * @param int $notification_id Notification ID.
@@ -447,7 +440,6 @@ class NotificationUserDB extends DataBase {
 		$filter->set[]      = 'read_at = NULL';
 		$filter->where[]    = $this->wpdb->prepare( 'AND user_id = %d', $user_id );
 		$filter->where[]    = $this->wpdb->prepare( 'AND notification_id = %d', $notification_id );
-		$filter->where[]    = 'AND archived_at IS NULL';
 		$filter->where[]    = 'AND read_at IS NOT NULL';
 
 		$updated = $this->update_execute( $filter );
@@ -456,7 +448,7 @@ class NotificationUserDB extends DataBase {
 	}
 
 	/**
-	 * Mark all unread, non-archived notifications as read for $user_id.
+	 * Mark all unread notifications as read for $user_id.
 	 *
 	 * @param int    $user_id User ID.
 	 * @param string $read_at UTC datetime (`Y-m-d H:i:s`).
@@ -475,7 +467,6 @@ class NotificationUserDB extends DataBase {
 		$filter->collection = $this->tb_lp_notification_users;
 		$filter->set[]      = $this->wpdb->prepare( 'read_at = %s', $read_at );
 		$filter->where[]    = $this->wpdb->prepare( 'AND user_id = %d', $user_id );
-		$filter->where[]    = 'AND archived_at IS NULL';
 		$filter->where[]    = 'AND read_at IS NULL';
 
 		$updated = $this->update_execute( $filter );
@@ -484,32 +475,27 @@ class NotificationUserDB extends DataBase {
 	}
 
 	/**
-	 * Archive a single inbox notification, strictly scoped to $user_id.
+	 * Delete one notification of $user_id, strictly scoped to the user.
 	 *
-	 * @param int    $user_id         User ID.
-	 * @param int    $notification_id Notification ID.
-	 * @param string $archived_at     UTC datetime (`Y-m-d H:i:s`).
+	 * @param int $user_id         User ID.
+	 * @param int $notification_id Notification ID.
 	 *
-	 * @return int Number of updated rows (0 or 1).
+	 * @return int Number of deleted rows (0 or 1).
 	 * @throws Exception
 	 */
-	public function archive( int $user_id, int $notification_id, string $archived_at = '' ): int {
+	public function delete( int $user_id, int $notification_id ): int {
 		if ( $user_id <= 0 || $notification_id <= 0 ) {
 			return 0;
 		}
 
-		$archived_at = '' !== trim( $archived_at ) ? trim( $archived_at ) : gmdate( 'Y-m-d H:i:s' );
-
 		$filter             = new NotificationUserFilter();
 		$filter->collection = $this->tb_lp_notification_users;
-		$filter->set[]      = $this->wpdb->prepare( 'archived_at = %s', $archived_at );
 		$filter->where[]    = $this->wpdb->prepare( 'AND user_id = %d', $user_id );
 		$filter->where[]    = $this->wpdb->prepare( 'AND notification_id = %d', $notification_id );
-		$filter->where[]    = 'AND archived_at IS NULL';
 
-		$updated = $this->update_execute( $filter );
+		$deleted = $this->delete_execute( $filter );
 
-		return $updated > 0 ? (int) $updated : 0;
+		return $deleted > 0 ? (int) $deleted : 0;
 	}
 
 	/**
@@ -575,41 +561,6 @@ class NotificationUserDB extends DataBase {
 	}
 
 	/**
-	 * Delete archived recipient rows older than $cutoff_gmt in a single bounded batch.
-	 * ORDER BY archived_at, id follows KEY archived_at (InnoDB appends the PK), so
-	 * MySQL reads only $limit rows, and the order is deterministic for
-	 * statement-based replication (LIMIT without ORDER BY is "unsafe").
-	 *
-	 * @param string $cutoff_gmt UTC datetime (`Y-m-d H:i:s`); rows with archived_at <= cutoff are removed.
-	 * @param int    $limit      Batch limit (clamped to 1..500).
-	 *
-	 * @return int Deleted rows.
-	 * @throws Exception
-	 */
-	public function delete_old_archived_batch( string $cutoff_gmt, int $limit = self::MAX_BATCH_LIMIT ): int {
-		$cutoff_gmt = trim( $cutoff_gmt );
-		if ( '' === $cutoff_gmt ) {
-			return 0;
-		}
-
-		$limit = $this->clamp_batch_limit( $limit );
-
-		$query = $this->wpdb->prepare(
-			"DELETE FROM {$this->tb_lp_notification_users}
-			WHERE archived_at IS NOT NULL AND archived_at <= %s
-			ORDER BY archived_at, id
-			LIMIT %d",
-			$cutoff_gmt,
-			$limit
-		);
-
-		$deleted = $this->wpdb->query( $query );
-		$this->check_execute_has_error();
-
-		return $deleted > 0 ? (int) $deleted : 0;
-	}
-
-	/**
 	 * Append WHERE/JOIN clauses from filter properties.
 	 *
 	 * @param NotificationUserFilter $filter Recipient query filter.
@@ -666,10 +617,6 @@ class NotificationUserDB extends DataBase {
 			$filter->where[] = $this->wpdb->prepare( "AND {$alias}.id < %d", (int) $filter->before_id );
 		}
 
-		if ( $filter->exclude_archived ) {
-			$filter->where[] = "AND {$alias}.archived_at IS NULL";
-		}
-
 		if ( $filter->only_unread ) {
 			$filter->where[] = "AND {$alias}.read_at IS NULL";
 		}
@@ -695,9 +642,9 @@ class NotificationUserDB extends DataBase {
 			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		}
 
-		if ( '' !== $filter->search && $filter->join_message ) {
+		if ( '' !== $filter->course_search && $filter->join_message ) {
 			// shortcut: parses JSON per row of the user, add indexed ID columns if inboxes get large.
-			$like      = '%' . $this->wpdb->esc_like( $filter->search ) . '%';
+			$like      = '%' . $this->wpdb->esc_like( $filter->course_search ) . '%';
 			$course_id = $this->payload_id_sql( 'course_id' );
 			$order_id  = $this->payload_id_sql( 'order_id' );
 			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed SQL fragments, values are placeholders.

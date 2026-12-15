@@ -84,7 +84,7 @@ class ProfileNotificationsTemplate {
 	/**
 	 * AJAX callback: filter form, result count, table and pagination of the current user.
 	 *
-	 * @param array<string, mixed> $args noti_type, noti_search, noti_status, noti_per_page, paged.
+	 * @param array<string, mixed> $args noti_type, noti_status, noti_per_page, paged.
 	 *
 	 * @return stdClass { content, status?, message? }
 	 */

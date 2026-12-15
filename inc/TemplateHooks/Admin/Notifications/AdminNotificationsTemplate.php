@@ -16,7 +16,6 @@ use LearnPress\CourseBuilder\CourseBuilder;
 use LearnPress\Helpers\LPDateTime;
 use LearnPress\Helpers\Singleton;
 use LearnPress\Helpers\Template;
-use LearnPress\Models\CourseModel;
 use LearnPress\Models\Notification\NotificationUserModel;
 use LearnPress\Models\UserModel;
 use LearnPress\Services\NotificationService;
@@ -122,7 +121,7 @@ class AdminNotificationsTemplate {
 				'wrapper' => sprintf(
 					'<div class="lp-notifications lp-profile-notifications" data-notification-instance="%1$s" data-confirm-title="%2$s" data-confirm-yes="%3$s" data-confirm-cancel="%4$s">',
 					esc_attr( 'lp-notifications-' . uniqid() ),
-					esc_attr__( 'Are you sure you want to delete?', 'learnpress' ),
+					esc_attr__( 'Are you sure?', 'learnpress' ),
 					esc_attr__( 'Yes', 'learnpress' ),
 					esc_attr__( 'Cancel', 'learnpress' )
 				),
@@ -148,7 +147,7 @@ class AdminNotificationsTemplate {
 	/**
 	 * AJAX callback: filter form, result count, table and pagination. Administrator only.
 	 *
-	 * @param array<string, mixed> $args noti_search, noti_status, noti_per_page, noti_course,
+	 * @param array<string, mixed> $args noti_status, noti_per_page, noti_course (ID or text),
 	 *                                   noti_type, noti_screen, paged.
 	 *
 	 * @return stdClass { content, status?, message? }
@@ -161,9 +160,16 @@ class AdminNotificationsTemplate {
 				throw new Exception( __( 'You do not have permission to manage notifications.', 'learnpress' ) );
 			}
 
-			$query              = self::get_query( $args );
-			$query['course_id'] = max( 0, (int) ( $args['noti_course'] ?? 0 ) );
-			$url                = self::CB_SLUG === ( $args['noti_screen'] ?? '' )
+			$query = self::get_query( $args );
+
+			// The course field sends a course ID once a suggestion is picked, otherwise the typed text.
+			// Digits only = exact course ID, anything else = course name (LIKE).
+			$course                 = trim( sanitize_text_field( (string) ( $args['noti_course'] ?? '' ) ) );
+			$is_digits              = ctype_digit( $course );
+			$query['course_id']     = $is_digits ? (int) $course : 0;
+			$query['course_search'] = $is_digits ? '' : $course;
+
+			$url = self::CB_SLUG === ( $args['noti_screen'] ?? '' )
 				? CourseBuilder::get_tab_link( self::CB_SLUG )
 				: admin_url( 'admin.php?page=' . self::PAGE_SLUG );
 
@@ -181,9 +187,9 @@ class AdminNotificationsTemplate {
 	/**
 	 * Sanitized filter of a request. Shared with the Profile tab.
 	 *
-	 * @param array<string, mixed> $args noti_type, noti_search, noti_status, noti_per_page, paged.
+	 * @param array<string, mixed> $args noti_type, noti_status, noti_per_page, paged.
 	 *
-	 * @return array{type:string, search:string, status:string, per_page:int, paged:int}
+	 * @return array{type:string, status:string, per_page:int, paged:int}
 	 */
 	public static function get_query( array $args ): array {
 		$status = (string) ( $args['noti_status'] ?? '' );
@@ -192,7 +198,6 @@ class AdminNotificationsTemplate {
 
 		return array(
 			'type'     => array_key_exists( $type, NotificationService::get_types() ) ? $type : '',
-			'search'   => trim( sanitize_text_field( (string) ( $args['noti_search'] ?? '' ) ) ),
 			'status'   => in_array( $status, array( 'unread', 'read' ), true ) ? $status : '',
 			'per_page' => in_array( $per, self::PER_PAGE_OPTIONS, true ) ? $per : self::PER_PAGE,
 			'paged'    => max( 1, (int) ( $args['paged'] ?? 1 ) ),
@@ -220,22 +225,20 @@ class AdminNotificationsTemplate {
 	/**
 	 * Course filter, admin screen only.
 	 *
-	 * @param int $course_id Selected course, 0 for none.
+	 * @param int    $course_id Course ID typed or picked, 0 for none.
+	 * @param string $text      Typed course name, when no ID.
 	 *
 	 * @return string
 	 */
-	public static function html_course_field( int $course_id ): string {
-		$course = $course_id ? CourseModel::find( $course_id, true ) : false;
-
+	public static function html_course_field( int $course_id, string $text = '' ): string {
 		return sprintf(
 			'<div class="filter-field"><label for="noti_course_text">%1$s</label>%2$s</div>',
 			esc_html__( 'Course', 'learnpress' ),
 			AdminInputSearchCourseSuggest::instance()->layout(
 				array(
-					'id'    => 'noti_course_text',
-					'name'  => 'noti_course',
-					'value' => $course ? $course_id : '',
-					'text'  => $course ? $course->get_title() : '',
+					'id'   => 'noti_course_text',
+					// No name: the JS sends the typed text as `noti_course` (digits = ID, text = name).
+					'text' => $course_id ? (string) $course_id : $text,
 				)
 			)
 		);
@@ -273,16 +276,7 @@ class AdminNotificationsTemplate {
 			return $field( $name, $label, sprintf( '<select id="%1$s" name="%1$s">%2$s</select>', esc_attr( $name ), $html ) );
 		};
 
-		$fields = $field(
-			'noti_search',
-			__( 'Search', 'learnpress' ),
-			sprintf(
-				'<input id="noti_search" type="search" name="noti_search" value="%1$s" placeholder="%2$s">',
-				esc_attr( $query['search'] ),
-				esc_attr__( 'Search by course name', 'learnpress' )
-			)
-		)
-			. ( isset( $query['course_id'] ) ? self::html_course_field( $query['course_id'] ) : '' )
+		$fields = ( isset( $query['course_id'] ) ? self::html_course_field( $query['course_id'], (string) ( $query['course_search'] ?? '' ) ) : '' )
 			. $select(
 				'noti_type',
 				__( 'Type', 'learnpress' ),
@@ -301,7 +295,7 @@ class AdminNotificationsTemplate {
 			)
 			. $select(
 				'noti_per_page',
-				__( 'Items per page', 'learnpress' ),
+				__( 'Per Page', 'learnpress' ),
 				array_combine( self::PER_PAGE_OPTIONS, self::PER_PAGE_OPTIONS ),
 				(string) $query['per_page']
 			);
@@ -311,7 +305,8 @@ class AdminNotificationsTemplate {
 				'form_classes' => 'lp-profile-notifications__filter',
 				'fields'       => $fields,
 				'btn_actions'  => sprintf(
-					'<button type="submit" class="lp-button lp-profile-notifications__submit">%1$s</button><a class="lp-button lp-profile-notifications__reset" href="%2$s">%3$s</a>',
+					'<button type="submit" class="lp-button lp-profile-notifications__submit">%1$s</button>
+						<button class="lp-button lp-btn-reset" href="%2$s">%3$s</button>',
 					esc_html__( 'Filter', 'learnpress' ),
 					esc_url( $url ),
 					esc_html__( 'Reset', 'learnpress' )
@@ -355,7 +350,7 @@ class AdminNotificationsTemplate {
 				'bulk'       => sprintf(
 					'<div class="lp-profile-notifications__bulk" hidden>
 						<button type="button" class="lp-profile-notifications__bulk-read">%1$s</button>
-						<button type="button" class="lp-profile-notifications__bulk-archive">%2$s</button>
+						<button type="button" class="lp-profile-notifications__bulk-delete">%2$s</button>
 					</div>',
 					esc_html__( 'Mark as read', 'learnpress' ),
 					esc_html__( 'Delete', 'learnpress' )
@@ -463,7 +458,7 @@ class AdminNotificationsTemplate {
 					. $view
 					. NotificationTemplate::html_action_button( 'mark-read', 'lp-icon-check', __( 'Mark as read', 'learnpress' ) )
 					. NotificationTemplate::html_action_button( 'mark-unread', 'lp-icon-envelope-o', __( 'Mark as unread', 'learnpress' ) )
-					. NotificationTemplate::html_action_button( 'archive', 'lp-icon-trash-o', __( 'Delete', 'learnpress' ) )
+					. NotificationTemplate::html_action_button( 'delete', 'lp-icon-trash-o', __( 'Delete', 'learnpress' ) )
 					. '</div></td>',
 				'tr_end'  => '</tr>',
 			)

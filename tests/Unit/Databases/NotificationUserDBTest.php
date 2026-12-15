@@ -110,7 +110,7 @@ class NotificationUserDBTest extends BrainMonkeyTestCase {
 		$this->assertCount( 2, $this->wpdb->queries );
 	}
 
-	public function test_get_inbox_rows_joins_messages_excludes_archived_and_applies_cursor(): void {
+	public function test_get_inbox_rows_joins_messages_and_applies_cursor(): void {
 		$db = NotificationUserDB::getInstance();
 
 		$this->assertSame( array(), $db->get_inbox_rows( 0 ) );
@@ -123,7 +123,7 @@ class NotificationUserDBTest extends BrainMonkeyTestCase {
 		$this->assertStringContainsString( 'FROM wp_learnpress_notification_users AS u', $first_sql );
 		$this->assertStringContainsString( 'INNER JOIN wp_learnpress_notification_messages AS m ON m.notification_id = u.notification_id', $first_sql );
 		$this->assertStringContainsString( 'AND u.user_id = 7', $first_sql );
-		$this->assertStringContainsString( 'AND u.archived_at IS NULL', $first_sql );
+		$this->assertStringNotContainsString( 'archived_at', $first_sql );
 		$this->assertStringNotContainsString( 'expires_at', $first_sql );
 		$this->assertStringNotContainsString( 'u.id <', $first_sql );
 		$this->assertStringContainsString( 'ORDER BY u.id DESC', $first_sql );
@@ -146,7 +146,7 @@ class NotificationUserDBTest extends BrainMonkeyTestCase {
 		$this->assertStringContainsString( 'AND u.read_at IS NULL', $this->last_query() );
 	}
 
-	public function test_get_inbox_page_filters_searches_and_paginates(): void {
+	public function test_get_inbox_page_filters_and_paginates(): void {
 		$db    = NotificationUserDB::getInstance();
 		$total = 0;
 
@@ -158,7 +158,6 @@ class NotificationUserDBTest extends BrainMonkeyTestCase {
 			7,
 			array(
 				'status'   => 'read',
-				'search'   => 'Web_%',
 				'paged'    => 3,
 				'per_page' => 10,
 			),
@@ -168,11 +167,7 @@ class NotificationUserDBTest extends BrainMonkeyTestCase {
 
 		$this->assertSame( 24, $total );
 		$this->assertStringContainsString( 'AND u.user_id = 7', $sql );
-		$this->assertStringContainsString( 'AND u.archived_at IS NULL', $sql );
 		$this->assertStringContainsString( 'AND u.read_at IS NOT NULL', $sql );
-		$this->assertStringContainsString( "p.post_title LIKE '%Web\\_\\%%'", $sql );
-		$this->assertStringContainsString( "oi.order_item_name LIKE '%Web\\_\\%%'", $sql );
-		$this->assertStringContainsString( "'$.course_id'", $sql );
 		$this->assertStringContainsString( 'ORDER BY u.id DESC', $sql );
 		$this->assertStringNotContainsString( '$.title', $sql );
 		$this->assertStringContainsString( 'LIMIT 20, 10', $sql );
@@ -202,7 +197,7 @@ class NotificationUserDBTest extends BrainMonkeyTestCase {
 			$db->count_inbox( 9 )
 		);
 		$this->assertSame(
-			'SELECT COUNT(*) AS total, COALESCE(SUM(read_at IS NULL), 0) AS unread FROM wp_learnpress_notification_users WHERE user_id = 9 AND archived_at IS NULL',
+			'SELECT COUNT(*) AS total, COALESCE(SUM(read_at IS NULL), 0) AS unread FROM wp_learnpress_notification_users WHERE user_id = 9',
 			$this->last_query()
 		);
 	}
@@ -218,23 +213,23 @@ class NotificationUserDBTest extends BrainMonkeyTestCase {
 
 		$this->assertSame( 5, $count );
 		$sql = $this->last_query();
-		$this->assertStringContainsString( 'SELECT COUNT(*) FROM wp_learnpress_notification_users WHERE user_id = 9 AND archived_at IS NULL AND read_at IS NULL', $sql );
+		$this->assertStringContainsString( 'SELECT COUNT(*) FROM wp_learnpress_notification_users WHERE user_id = 9 AND read_at IS NULL', $sql );
 		$this->assertStringNotContainsString( 'JOIN', $sql );
 	}
 
-	public function test_mark_read_mark_all_read_and_archive_enforce_user_isolation(): void {
+	public function test_mark_read_mark_all_read_and_delete_enforce_user_isolation(): void {
 		$db = NotificationUserDB::getInstance();
 
 		$this->assertSame( 0, $db->mark_read( 0, 10 ) );
 		$this->assertSame( 0, $db->mark_read( 5, 0 ) );
 		$this->assertSame( 0, $db->mark_all_read( 0 ) );
-		$this->assertSame( 0, $db->archive( 0, 10 ) );
+		$this->assertSame( 0, $db->delete( 0, 10 ) );
 		$this->assertSame( array(), $this->wpdb->queries );
 
 		$this->wpdb->affected = 1;
 		$this->assertSame( 1, $db->mark_read( 5, 101, '2026-12-02 12:00:00' ) );
 		$this->assertSame(
-			"UPDATE wp_learnpress_notification_users SET read_at = '2026-12-02 12:00:00' WHERE 1=1 AND user_id = 5 AND notification_id = 101 AND archived_at IS NULL AND read_at IS NULL",
+			"UPDATE wp_learnpress_notification_users SET read_at = '2026-12-02 12:00:00' WHERE 1=1 AND user_id = 5 AND notification_id = 101 AND read_at IS NULL",
 			$this->last_query()
 		);
 
@@ -242,21 +237,21 @@ class NotificationUserDBTest extends BrainMonkeyTestCase {
 		$this->wpdb->affected = 1;
 		$this->assertSame( 1, $db->mark_unread( 5, 101 ) );
 		$this->assertSame(
-			'UPDATE wp_learnpress_notification_users SET read_at = NULL WHERE 1=1 AND user_id = 5 AND notification_id = 101 AND archived_at IS NULL AND read_at IS NOT NULL',
+			'UPDATE wp_learnpress_notification_users SET read_at = NULL WHERE 1=1 AND user_id = 5 AND notification_id = 101 AND read_at IS NOT NULL',
 			$this->last_query()
 		);
 
 		$this->wpdb->affected = 4;
 		$this->assertSame( 4, $db->mark_all_read( 5, '2026-12-02 12:05:00' ) );
 		$this->assertSame(
-			"UPDATE wp_learnpress_notification_users SET read_at = '2026-12-02 12:05:00' WHERE 1=1 AND user_id = 5 AND archived_at IS NULL AND read_at IS NULL",
+			"UPDATE wp_learnpress_notification_users SET read_at = '2026-12-02 12:05:00' WHERE 1=1 AND user_id = 5 AND read_at IS NULL",
 			$this->last_query()
 		);
 
 		$this->wpdb->affected = 1;
-		$this->assertSame( 1, $db->archive( 5, 101, '2026-12-02 12:10:00' ) );
+		$this->assertSame( 1, $db->delete( 5, 101 ) );
 		$this->assertSame(
-			"UPDATE wp_learnpress_notification_users SET archived_at = '2026-12-02 12:10:00' WHERE 1=1 AND user_id = 5 AND notification_id = 101 AND archived_at IS NULL",
+			'DELETE FROM wp_learnpress_notification_users WHERE 1=1 AND user_id = 5 AND notification_id = 101',
 			$this->last_query()
 		);
 	}
@@ -272,6 +267,18 @@ class NotificationUserDBTest extends BrainMonkeyTestCase {
 		$this->assertStringContainsString( 'oi.item_id = 30', $sql );
 	}
 
+	public function test_get_inbox_page_searches_course_and_order_item_names_with_like(): void {
+		$total = 0;
+
+		NotificationUserDB::getInstance()->get_inbox_page( 7, array( 'course_search' => 'Web_%' ), $total );
+		$sql = $this->normalize_sql( $this->wpdb->queries[0] );
+
+		$this->assertStringContainsString( 'AND u.user_id = 7', $sql );
+		$this->assertStringContainsString( "p.post_title LIKE '%Web\\_\\%%'", $sql );
+		$this->assertStringContainsString( "oi.order_item_name LIKE '%Web\\_\\%%'", $sql );
+		$this->assertStringNotContainsString( 'oi.item_id =', $sql, 'Text search is not the exact ID filter.' );
+	}
+
 	public function test_get_inbox_page_filters_by_type(): void {
 		$total = 0;
 
@@ -285,7 +292,6 @@ class NotificationUserDBTest extends BrainMonkeyTestCase {
 
 		$this->assertSame( array(), $db->get_user_rows_batch( 0 ) );
 		$this->assertSame( 0, $db->delete_by_ids( array() ) );
-		$this->assertSame( 0, $db->delete_old_archived_batch( '   ' ) );
 		$this->assertSame( array(), $this->wpdb->queries );
 
 		$db->get_user_rows_batch( 44, 999 );
@@ -294,9 +300,6 @@ class NotificationUserDBTest extends BrainMonkeyTestCase {
 		$this->wpdb->affected = 2;
 		$this->assertSame( 2, $db->delete_by_ids( array( 1, 2 ) ) );
 		$this->assertStringContainsString( 'DELETE FROM wp_learnpress_notification_users WHERE 1=1 AND id IN (1,2)', $this->last_query() );
-
-		$this->assertSame( 2, $db->delete_old_archived_batch( '2026-11-01 00:00:00', 500 ) );
-		$this->assertStringContainsString( "DELETE FROM wp_learnpress_notification_users WHERE archived_at IS NOT NULL AND archived_at <= '2026-11-01 00:00:00' ORDER BY archived_at, id LIMIT 500", $this->last_query() );
 
 		$this->wpdb->last_error = 'Table crashed';
 		$this->expectException( Exception::class );

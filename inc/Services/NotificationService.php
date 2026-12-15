@@ -27,15 +27,14 @@ defined( 'ABSPATH' ) || exit;
 class NotificationService {
 	use Singleton;
 
-	const CRON_HOOK               = 'learn-press/notification/cron-cleanup';
-	const DELETED_USER_HOOK       = 'learn-press/notification/deleted-user-cleanup';
-	const CLEANUP_BATCH_LIMIT     = 500;
-	const CLEANUP_MAX_BATCHES     = 5;
-	const ARCHIVED_RETENTION_DAYS = 30;
-	const DEFAULT_LIST_LIMIT      = 20;
-	const MAX_LIST_LIMIT          = 50;
-	const MAX_TYPE_LENGTH         = 100;
-	const MAX_EVENT_KEY_LEN       = 191;
+	const CRON_HOOK           = 'learn-press/notification/cron-cleanup';
+	const DELETED_USER_HOOK   = 'learn-press/notification/deleted-user-cleanup';
+	const CLEANUP_BATCH_LIMIT = 500;
+	const CLEANUP_MAX_BATCHES = 5;
+	const DEFAULT_LIST_LIMIT  = 20;
+	const MAX_LIST_LIMIT      = 50;
+	const MAX_TYPE_LENGTH     = 100;
+	const MAX_EVENT_KEY_LEN   = 191;
 
 	/**
 	 * Initialize hooks: core events creating notifications (Step 12 adds maintenance).
@@ -109,41 +108,25 @@ class NotificationService {
 				return;
 			}
 
-			$orphans = $this->get_message_db()->get_orphan_ids_among( array_values( $affected ) );
-			if ( ! empty( $orphans ) ) {
-				$this->get_message_db()->delete_by_ids( $orphans );
-			}
+			$this->delete_orphan_messages( array_values( $affected ) );
 		} catch ( Exception $e ) {
 			LP_Debug::error_log( $e );
 		}
 	}
 
 	/**
-	 * Daily bounded cleanup: archived recipients past retention, then orphaned messages.
-	 * Each phase does at most `max_batches * batch_limit` rows per run.
+	 * Daily bounded cleanup: orphaned messages (no remaining recipients).
+	 * Does at most `max_batches * batch_limit` rows per run.
 	 *
 	 * @return void
 	 */
 	public function run_cleanup() {
 		try {
-			$user_db     = $this->get_user_db();
 			$message_db  = $this->get_message_db();
 			$limit       = $this->cleanup_batch_limit();
 			$max_batches = $this->cleanup_max_batches();
 
-			// 1) Archived recipients older than the retention period.
-			$retention_days = (int) apply_filters(
-				'learn-press/notification/cleanup/archived-retention-days',
-				self::ARCHIVED_RETENTION_DAYS
-			);
-			$cutoff         = gmdate( 'Y-m-d H:i:s', time() - max( 0, $retention_days ) * DAY_IN_SECONDS );
-			for ( $i = 0; $i < $max_batches; $i++ ) {
-				if ( $user_db->delete_old_archived_batch( $cutoff, $limit ) < $limit ) {
-					break;
-				}
-			}
-
-			// 2) Orphaned messages (no remaining recipients).
+			// Orphaned messages (no remaining recipients).
 			for ( $i = 0; $i < $max_batches; $i++ ) {
 				$orphans = $message_db->get_orphan_ids_batch( $limit );
 				if ( empty( $orphans ) ) {
@@ -656,7 +639,7 @@ class NotificationService {
 	}
 
 	/**
-	 * Count non-archived notifications of a user: all (`total`) and `unread`.
+	 * Count notifications of a user: all (`total`) and `unread`.
 	 *
 	 * @param int $user_id User ID.
 	 *
@@ -668,7 +651,7 @@ class NotificationService {
 	}
 
 	/**
-	 * Count unread, non-archived notifications for a user.
+	 * Count unread notifications for a user.
 	 *
 	 * @param int $user_id User ID.
 	 *
@@ -685,7 +668,7 @@ class NotificationService {
 
 	/**
 	 * Mark a single inbox notification as read, strictly scoped to $user_id.
-	 * Idempotent when the user's non-archived notification is already read; returns false for forged/missing/archived IDs.
+	 * Idempotent when the user's notification is already read; returns false for forged/missing IDs.
 	 *
 	 * @param int $user_id         User ID.
 	 * @param int $notification_id Notification ID.
@@ -705,12 +688,12 @@ class NotificationService {
 
 		$existing = NotificationUserModel::find_for_user( $user_id, $notification_id );
 
-		return $existing instanceof NotificationUserModel && ! $existing->is_archived() && $existing->is_read();
+		return $existing instanceof NotificationUserModel && $existing->is_read();
 	}
 
 	/**
 	 * Mark a single notification as unread again for $user_id.
-	 * Idempotent when already unread; returns false for forged/missing/archived IDs.
+	 * Idempotent when already unread; returns false for forged/missing IDs.
 	 *
 	 * @param int $user_id         User ID.
 	 * @param int $notification_id Notification ID.
@@ -729,11 +712,11 @@ class NotificationService {
 
 		$existing = NotificationUserModel::find_for_user( $user_id, $notification_id );
 
-		return $existing instanceof NotificationUserModel && ! $existing->is_archived() && ! $existing->is_read();
+		return $existing instanceof NotificationUserModel && ! $existing->is_read();
 	}
 
 	/**
-	 * Mark all unread, non-archived notifications as read for $user_id.
+	 * Mark all unread notifications as read for $user_id.
 	 *
 	 * @param int $user_id User ID.
 	 *
@@ -749,8 +732,8 @@ class NotificationService {
 	}
 
 	/**
-	 * Archive a single notification for $user_id.
-	 * Idempotent when already archived by $user_id; returns false for forged/missing IDs.
+	 * Delete a single notification of $user_id; the message goes too when this was its last recipient.
+	 * Returns false for forged/missing IDs (other users' rows are never touched).
 	 *
 	 * @param int $user_id         User ID.
 	 * @param int $notification_id Notification ID.
@@ -758,19 +741,39 @@ class NotificationService {
 	 * @return bool
 	 * @throws Exception
 	 */
-	public function archive( int $user_id, int $notification_id ): bool {
+	public function delete( int $user_id, int $notification_id ): bool {
 		if ( $user_id <= 0 || $notification_id <= 0 ) {
 			return false;
 		}
 
-		$updated = NotificationUserDB::getInstance()->archive( $user_id, $notification_id );
-		if ( $updated > 0 ) {
-			return true;
+		if ( $this->get_user_db()->delete( $user_id, $notification_id ) <= 0 ) {
+			return false;
 		}
 
-		$existing = NotificationUserModel::find_for_user( $user_id, $notification_id );
+		// The row is gone; a failure here must not fail the user's action, the daily cron retries.
+		try {
+			$this->delete_orphan_messages( array( $notification_id ) );
+		} catch ( Exception $e ) {
+			LP_Debug::error_log( $e );
+		}
 
-		return $existing instanceof NotificationUserModel && $existing->is_archived();
+		return true;
+	}
+
+	/**
+	 * Delete the messages among $notification_ids that have no recipient left.
+	 *
+	 * @param int[] $notification_ids Notification IDs that just lost a recipient row.
+	 *
+	 * @return void
+	 * @throws Exception
+	 */
+	protected function delete_orphan_messages( array $notification_ids ): void {
+		$message_db = $this->get_message_db();
+		$orphans    = $message_db->get_orphan_ids_among( $notification_ids );
+		if ( ! empty( $orphans ) ) {
+			$message_db->delete_by_ids( $orphans );
+		}
 	}
 
 	/**

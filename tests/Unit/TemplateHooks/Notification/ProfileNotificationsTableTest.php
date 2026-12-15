@@ -101,7 +101,6 @@ class ProfileNotificationsTableTest extends BrainMonkeyTestCase {
 			7,
 			array(
 				'type'     => 'course_finished',
-				'search'   => 'web',
 				'status'   => '',
 				'per_page' => 20,
 				'paged'    => 1,
@@ -115,7 +114,6 @@ class ProfileNotificationsTableTest extends BrainMonkeyTestCase {
 
 		$html = ProfileNotificationsTemplate::html_table_notifications(
 			array(
-				'noti_search'   => ' web ',
 				'noti_status'   => 'bogus',
 				'noti_type'     => 'course_finished',
 				'noti_per_page' => 999,

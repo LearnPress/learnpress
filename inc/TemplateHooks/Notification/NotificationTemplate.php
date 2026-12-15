@@ -210,8 +210,10 @@ class NotificationTemplate {
 
 		$components = array(
 			'wrapper' => sprintf(
-				'<div class="lp-notifications" data-notification-instance="%s">',
-				esc_attr( $instance_id )
+				'<div class="lp-notifications" data-notification-instance="%1$s" data-msg="%2$s">',
+				esc_attr( $instance_id ),
+				/* translators: %d: number of unread notifications. */
+				esc_attr__( 'You have %d unread notifications', 'learnpress' )
 			),
 			'bell'    => sprintf(
 				'<a href="#" role="button"
@@ -389,7 +391,7 @@ class NotificationTemplate {
 					esc_url( '' !== $image ? $image : LP_PLUGIN_URL . 'assets/images/icon-128x128.png', array( 'http', 'https' ) )
 				),
 				'info'     => sprintf(
-					'<div class="lp-notification-item__info">
+					'<div class="lp-notification-item__info" title="%2$s">
 							<div class="lp-notification-item__title">%1$s</div>
 							<div class="lp-notification-item__desc">%2$s</div>
 							<time class="lp-notification-item__time" datetime="%3$s">%4$s</time>
@@ -404,7 +406,7 @@ class NotificationTemplate {
 				'actions' => '<div class="lp-notification-item__actions">'
 					. self::html_action_button( 'mark-read', 'lp-icon-check', __( 'Mark as read', 'learnpress' ) )
 					. self::html_action_button( 'mark-unread', 'lp-icon-envelope-o', __( 'Mark as unread', 'learnpress' ) )
-					. self::html_action_button( 'archive', 'lp-icon-file-archive', __( 'Archive', 'learnpress' ) )
+					. self::html_action_button( 'delete', 'lp-icon-trash-o', __( 'Delete', 'learnpress' ) )
 					. '</div>',
 				'end'     => '</li>',
 			);
@@ -483,11 +485,11 @@ class NotificationTemplate {
 		if ( 'course_enrolled' === $message->type ) {
 			$title = __( 'New Student Enrolled', 'learnpress' );
 			// translators: 1: student display name, 2: course title.
-			$description = __( '%1$s has enrolled in your course: %2$s', 'learnpress' );
+			$description = __( '%1$s has enrolled in course: %2$s', 'learnpress' );
 		} else {
 			$title = __( 'Student Completed Course', 'learnpress' );
 			// translators: 1: student display name, 2: course title.
-			$description = __( '%1$s has completed your course: %2$s', 'learnpress' );
+			$description = __( '%1$s has completed course: %2$s', 'learnpress' );
 		}
 
 		return array(
@@ -574,7 +576,13 @@ class NotificationTemplate {
 	public static function html_header_actions(): string {
 		$button = static function ( string $class_name, string $icon, string $label ): string {
 			return sprintf(
-				'<a href="#" role="button" class="%1$s lp-button lp-tooltip" data-tip="%2$s" data-pos="bottom" aria-label="%2$s"><span class="%3$s" aria-hidden="true"></span></a>',
+				'<a href="#" role="button"
+					class="%1$s lp-button lp-tooltip"
+					data-tip="%2$s"
+					data-pos="bottom"
+					aria-label="%2$s">
+						<span class="%3$s" aria-hidden="true"></span>
+				</a>',
 				esc_attr( $class_name ),
 				esc_attr( $label ),
 				esc_attr( $icon )
@@ -590,7 +598,7 @@ class NotificationTemplate {
 	/**
 	 * Item action button with an lp-tooltip (default top position).
 	 *
-	 * @param string $action Class suffix: mark-read, mark-unread, archive.
+	 * @param string $action Class suffix: mark-read, mark-unread, delete.
 	 * @param string $icon   lp-icon class.
 	 * @param string $label  Tooltip and accessible label.
 	 *

@@ -12,13 +12,17 @@ const utils = read( 'assets/src/js/utils.js' );
 const events = utils
 	.slice( utils.indexOf( 'export const eventHandlers =' ), utils.indexOf( '/**\n * Debounce' ) )
 	.replace( 'export const', 'const' );
+const resetForm = utils
+	.slice( utils.indexOf( 'export const resetForm =' ), utils.indexOf( '/**\n * Event trigger' ) )
+	.replace( 'export const', 'const' );
 // Strip ESM syntax for vm eval.
 const profileSource = read( 'assets/src/js/frontend/profile/notifications.js' )
 	.replace( /^export /gm, '' )
 	.replace( /^import .*$/gm, '' );
 const source =
 	events +
-	'\nlpUtils.eventHandlers = eventHandlers;\n' +
+	resetForm +
+	'\nlpUtils.eventHandlers = eventHandlers;\nlpUtils.resetForm = resetForm;\n' +
 	profileSource +
 	'\nglobalThis.ProfileNotifications = ProfileNotifications;\n' +
 	read( 'assets/src/js/frontend/notifications.js' )
@@ -58,7 +62,7 @@ const ITEMS = ( ids, unread = true ) =>
 				`<div class="lp-notification-item__actions">` +
 				`<a href="#" role="button" class="lp-notification-item__mark-read"></a>` +
 				`<a href="#" role="button" class="lp-notification-item__mark-unread"></a>` +
-				`<a href="#" role="button" class="lp-notification-item__archive"></a></div></li>`
+				`<a href="#" role="button" class="lp-notification-item__delete"></a></div></li>`
 		)
 		.join( '' ) }</ul>`;
 
@@ -400,7 +404,7 @@ test( 'mark-read failure leaves DOM and badge unchanged', async ( t ) => {
 	assert.equal( doc.querySelector( '.lp-notifications__badge' ).textContent, '1' );
 } );
 
-test( 'archive removes item across instances and updates badge', async ( t ) => {
+test( 'delete removes item across instances and updates badge', async ( t ) => {
 	const { dom, lpNotifications } = setup( t, {
 		html: BELL_HTML( 'a' ),
 		responses: [
@@ -416,14 +420,14 @@ test( 'archive removes item across instances and updates badge', async ( t ) => 
 	await flush();
 
 	const doc = dom.window.document;
-	click( doc.querySelectorAll( '.lp-notification-item__archive' )[ 0 ] );
+	click( doc.querySelectorAll( '.lp-notification-item__delete' )[ 0 ] );
 	await flush();
 
 	assert.equal( doc.querySelectorAll( '.lp-notification-item' ).length, 1 );
 	assert.equal( doc.querySelector( '.lp-notifications__badge' ).textContent, '1' );
 } );
 
-test( 'archive failure keeps the item', async ( t ) => {
+test( 'delete failure keeps the item', async ( t ) => {
 	const { dom, lpNotifications } = setup( t, {
 		html: BELL_HTML( 'a' ),
 		responses: [
@@ -439,7 +443,7 @@ test( 'archive failure keeps the item', async ( t ) => {
 	await flush();
 
 	const doc = dom.window.document;
-	click( doc.querySelector( '.lp-notification-item__archive' ) );
+	click( doc.querySelector( '.lp-notification-item__delete' ) );
 	await flush();
 
 	assert.equal( doc.querySelectorAll( '.lp-notification-item' ).length, 1 );
@@ -665,7 +669,7 @@ test( 'failed mutation shows the server message', async ( t ) => {
 		responses: [
 			{ status: 'success', data: { count: 1 } },
 			{ status: 'success', data: { content: ITEMS( [ 3 ] ), has_more: false } },
-			{ status: 'error', message: 'Could not archive the notification.' },
+			{ status: 'error', message: 'Could not delete the notification.' },
 		],
 	} );
 
@@ -673,12 +677,12 @@ test( 'failed mutation shows the server message', async ( t ) => {
 	await flush();
 	click( dom.window.document.querySelector( '.lp-notifications__bell' ) );
 	await flush();
-	click( dom.window.document.querySelector( '.lp-notification-item__archive' ) );
+	click( dom.window.document.querySelector( '.lp-notification-item__delete' ) );
 	await flush();
 
 	const error = dom.window.document.querySelector( '.lp-notifications__error' );
 	assert.equal( error.classList.contains( 'lp-hidden' ), false );
-	assert.equal( error.textContent, 'Could not archive the notification.' );
+	assert.equal( error.textContent, 'Could not delete the notification.' );
 } );
 
 test( 'window focus right after a refresh is skipped; later focus refreshes', async ( t ) => {
@@ -910,11 +914,11 @@ test( 'tabs show All/Unread counts and switch the list filter', async ( t ) => {
 	assert.equal( unreadTab.getAttribute( 'aria-selected' ), 'true' );
 	assert.equal( doc.querySelectorAll( '.lp-notification-item' ).length, 1, 'list replaced' );
 
-	// Same tab again: no reload. Archive response updates both counts.
+	// Same tab again: no reload. Delete response updates both counts.
 	click( unreadTab );
 	await flush();
 	assert.equal( env.calls.filter( ( c ) => c.callback?.method === 'html_list_notifications' ).length, 2 );
-	click( doc.querySelector( '.lp-notification-item__archive' ) );
+	click( doc.querySelector( '.lp-notification-item__delete' ) );
 	await flush();
 	assert.equal( count( 'all' ), '(4)' );
 	assert.equal( count( 'unread' ), '(1)' );
@@ -938,11 +942,11 @@ test( 'href="#" controls never navigate; Space activates them', async ( t ) => {
 	assert.equal( bell.getAttribute( 'aria-expanded' ), 'false', 'Space toggles like a button' );
 } );
 
-test( 'profile table: select all shows bulk buttons, bulk delete archives every checked row', async ( t ) => {
+test( 'profile table: select all shows bulk buttons, bulk delete removes every checked row', async ( t ) => {
 	const row = ( id ) =>
 		`<tr class="lp-notification-item lp-notification-item--unread" data-notification-id="${ id }"><td><input type="checkbox" class="lp-profile-notifications__check"></td></tr>`;
 	const html = `<div class="lp-notifications lp-profile-notifications" data-notification-instance="p">
-		<div class="lp-profile-notifications__bulk" hidden><button type="button" class="lp-profile-notifications__bulk-archive">Delete</button></div>
+		<div class="lp-profile-notifications__bulk" hidden><button type="button" class="lp-profile-notifications__bulk-delete">Delete</button></div>
 		<input type="checkbox" class="lp-profile-notifications__check-all">
 		<table><tbody>${ row( 1 ) }${ row( 2 ) }</tbody></table></div>`;
 	const { context, calls } = setup( t, { html } );
@@ -954,35 +958,35 @@ test( 'profile table: select all shows bulk buttons, bulk delete archives every 
 	await flush();
 	assert.equal( document.querySelector( '.lp-profile-notifications__bulk' ).hidden, false );
 
-	const archived = () =>
-		calls.filter( ( c ) => 'notification_archive' === c.action ).map( ( c ) => c.notification_id );
+	const deleted = () =>
+		calls.filter( ( c ) => 'notification_delete' === c.action ).map( ( c ) => c.notification_id );
 
 	context.dialog.confirm = false;
-	document.querySelector( '.lp-profile-notifications__bulk-archive' ).click();
+	document.querySelector( '.lp-profile-notifications__bulk-delete' ).click();
 	await flush();
-	assert.deepEqual( [ ...archived() ], [] );
+	assert.deepEqual( [ ...deleted() ], [] );
 
 	context.dialog.confirm = true;
-	document.querySelector( '.lp-profile-notifications__bulk-archive' ).click();
+	document.querySelector( '.lp-profile-notifications__bulk-delete' ).click();
 	await flush();
 	assert.equal( context.dialog.asked.length, 2 );
 	assert.deepEqual(
-		calls.filter( ( c ) => 'notification_archive' === c.action ).map( ( c ) => c.notification_id ),
+		calls.filter( ( c ) => 'notification_delete' === c.action ).map( ( c ) => c.notification_id ),
 		[ 1, 2 ]
 	);
 } );
 
-test( 'profile table: deleting a row refetches the same page', async ( t ) => {
+test( 'profile table: deleting a row needs no confirm and refetches the same page', async ( t ) => {
 	const html = `<div class="lp-notifications lp-profile-notifications" data-notification-instance="p">
 		<div class="lp-target" data-send='{"args":{"paged":2},"callback":{}}'><table class="lp-profile-notifications__table"><tbody>
-		<tr class="lp-notification-item" data-notification-id="1"><td><a href="#" class="lp-notification-item__archive">x</a></td></tr>
+		<tr class="lp-notification-item" data-notification-id="1"><td><a href="#" class="lp-notification-item__delete">x</a></td></tr>
 		<tr class="lp-notification-item" data-notification-id="2"><td></td></tr></tbody></table></div></div>`;
 	const { context, calls } = setup( t, { html } );
 	context.lpNotifications.init();
 	new context.ProfileNotifications( context.lpNotifications ).init();
-	context.dialog.confirm = true;
+	context.dialog.confirm = false; // A single row never asks.
 
-	context.document.querySelector( '.lp-notification-item__archive' ).click();
+	context.document.querySelector( '.lp-notification-item__delete' ).click();
 	await flush();
 	await flush();
 
@@ -992,10 +996,11 @@ test( 'profile table: deleting a row refetches the same page', async ( t ) => {
 } );
 
 test( 'profile filter: submit and reset refetch page 1 through .lp-target', async ( t ) => {
-	const form = `<form class="lp-profile-notifications__filter"><input name="noti_search" value="web">
-		<select name="noti_status"><option value="unread" selected></option></select>
+	const form = `<form class="lp-profile-notifications__filter">
+		<select name="noti_status"><option value=""></option><option value="unread" selected></option></select>
+		<input type="search" id="noti_course_text" value="PHP">
 		<button type="submit" class="lp-profile-notifications__submit">Filter</button>
-		<a class="lp-profile-notifications__reset" href="http://localhost/reset">Reset</a></form>`;
+		<button class="lp-button lp-btn-reset">Reset</button></form>`;
 	const html = `<div class="lp-notifications lp-profile-notifications" data-notification-instance="p">
 		<div class="lp-target" data-send='{"args":{"paged":3},"callback":{}}'>${ form }</div></div>`;
 	// First queued response answers the unread count request of init().
@@ -1012,12 +1017,14 @@ test( 'profile filter: submit and reset refetch page 1 through .lp-target', asyn
 	assert.ok( target.classList.contains( 'is-busy' ) );
 	await flush();
 	assert.ok( ! target.classList.contains( 'is-busy' ) );
-	assert.deepEqual( { ...calls.at( -1 ).args }, { paged: 1, noti_search: 'web', noti_status: 'unread' } );
+	assert.deepEqual( { ...calls.at( -1 ).args }, { paged: 1, noti_status: 'unread', noti_course: 'PHP' } );
 	assert.equal( calls.at( -1 ).action, 'load_content_via_ajax' );
 	assert.match( target.textContent, /filtered/ );
 
-	document.querySelector( '.lp-profile-notifications__reset' ).click();
+	document.querySelector( '.lp-btn-reset' ).click();
 	await flush();
-	assert.equal( calls.at( -1 ).args.noti_search, '' );
-	assert.equal( JSON.parse( target.dataset.send ).args.noti_status, '' );
+	const sent = JSON.parse( target.dataset.send ).args;
+	assert.equal( sent.noti_status, '' );
+	assert.equal( sent.noti_course, '' );
+	assert.equal( sent.noti_per_page, 0 );
 } );

@@ -11,7 +11,7 @@ defined( 'ABSPATH' ) || exit;
  * Per-user notification recipient state (`learnpress_notification_users`).
  *
  * Strictly distinguishes recipient row PK (`id`, used as cursor) from
- * message FK (`notification_id`, used by read/archive mutations).
+ * message FK (`notification_id`, used by read/delete mutations).
  *
  * @since 4.5.2
  * @version 1.0.0
@@ -44,13 +44,6 @@ class NotificationUserModel {
 	 * @var string|null
 	 */
 	public ?string $read_at = null;
-
-	/**
-	 * UTC datetime when archived (`null` = in inbox).
-	 *
-	 * @var string|null
-	 */
-	public ?string $archived_at = null;
 
 	/**
 	 * UTC datetime when attached to user.
@@ -106,7 +99,6 @@ class NotificationUserModel {
 					$this->{$key} = is_numeric( $value ) && (int) $value > 0 ? (int) $value : 0;
 					break;
 				case 'read_at':
-				case 'archived_at':
 					$this->{$key} = self::normalize_nullable_string( $value );
 					break;
 				case 'created_at':
@@ -170,15 +162,6 @@ class NotificationUserModel {
 	}
 
 	/**
-	 * Whether this notification has been archived.
-	 *
-	 * @return bool
-	 */
-	public function is_archived(): bool {
-		return null !== $this->archived_at;
-	}
-
-	/**
 	 * Creation time as Unix timestamp (created_at is stored in UTC).
 	 *
 	 * @return int
@@ -239,7 +222,7 @@ class NotificationUserModel {
 	 * @throws Exception
 	 */
 	public function mark_read( string $read_at = '' ): bool {
-		if ( $this->user_id <= 0 || $this->notification_id <= 0 || $this->is_archived() ) {
+		if ( $this->user_id <= 0 || $this->notification_id <= 0 ) {
 			return false;
 		}
 
@@ -259,34 +242,6 @@ class NotificationUserModel {
 	}
 
 	/**
-	 * Archive this recipient row via NotificationUserDB.
-	 *
-	 * @param string $archived_at Optional UTC datetime (`Y-m-d H:i:s`).
-	 *
-	 * @return bool
-	 * @throws Exception
-	 */
-	public function archive( string $archived_at = '' ): bool {
-		if ( $this->user_id <= 0 || $this->notification_id <= 0 ) {
-			return false;
-		}
-
-		if ( $this->is_archived() ) {
-			return true;
-		}
-
-		$archived_at = '' !== trim( $archived_at ) ? trim( $archived_at ) : gmdate( 'Y-m-d H:i:s' );
-		$updated     = NotificationUserDB::getInstance()->archive( $this->user_id, $this->notification_id, $archived_at );
-		if ( $updated > 0 ) {
-			$this->archived_at = $archived_at;
-
-			return true;
-		}
-
-		return false;
-	}
-
-	/**
 	 * Convert recipient state (and embedded message if present) to array.
 	 *
 	 * @return array<string, mixed>
@@ -298,7 +253,6 @@ class NotificationUserModel {
 			'user_id'         => $this->user_id,
 			'is_read'         => $this->is_read(),
 			'read_at'         => $this->read_at,
-			'archived_at'     => $this->archived_at,
 			'created_at'      => $this->created_at,
 		);
 

@@ -38,7 +38,7 @@ class NotificationAjax extends AbstractAjax {
 		'notification_mark_read',
 		'notification_mark_unread',
 		'notification_mark_all_read',
-		'notification_archive',
+		'notification_delete',
 	);
 
 	/**
@@ -142,19 +142,19 @@ class NotificationAjax extends AbstractAjax {
 	}
 
 	/**
-	 * Archive one notification of the current user.
+	 * Delete one notification of the current user.
 	 *
 	 * data: { notification_id }
 	 */
-	public function notification_archive() {
+	public function notification_delete() {
 		$response = new LP_REST_Response();
 
 		try {
 			$params          = $this->get_params();
 			$notification_id = $this->notification_id_from( $params );
 
-			if ( ! NotificationService::instance()->archive( get_current_user_id(), $notification_id ) ) {
-				throw new Exception( __( 'Could not archive the notification.', 'learnpress' ) );
+			if ( ! NotificationService::instance()->delete( get_current_user_id(), $notification_id ) ) {
+				throw new Exception( __( 'Could not delete the notification.', 'learnpress' ) );
 			}
 
 			$counts           = NotificationService::instance()->count_inbox( get_current_user_id() );

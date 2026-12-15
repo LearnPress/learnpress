@@ -27,7 +27,7 @@ const ACTION_COUNT = 'notification_count';
 const ACTION_MARK_READ = 'notification_mark_read';
 const ACTION_MARK_UNREAD = 'notification_mark_unread';
 const ACTION_MARK_ALL = 'notification_mark_all_read';
-const ACTION_ARCHIVE = 'notification_archive';
+const ACTION_DELETE = 'notification_delete';
 
 const toInt = ( value ) => Math.max( 0, parseInt( value, 10 ) || 0 );
 
@@ -85,7 +85,7 @@ export class Notifications {
 		elItemLink: `a.${ CLASS_ITEM }__main`,
 		elItemMarkRead: `.${ CLASS_ITEM_MARK_READ }`,
 		elItemReadToggle: `.${ CLASS_ITEM_MARK_READ }, .${ CLASS_ITEM }__mark-unread`,
-		elItemArchive: `.${ CLASS_ITEM }__archive`,
+		elItemDelete: `.${ CLASS_ITEM }__delete`,
 		elControlNoLink: '[data-notification-instance] a[href="#"]',
 		elControlRole: '[data-notification-instance] a[role="button"], [data-notification-instance] a[role="tab"]',
 	};
@@ -98,7 +98,7 @@ export class Notifications {
 		 */
 		this.instances = new Map();
 		this.unreadCount = null;
-		this.totalCount = null; // non-archived notifications, for the "All" tab
+		this.totalCount = null; // all notifications, for the "All" tab
 		this.pollTimer = null;
 		this.pollDelay = POLL_INTERVAL;
 		this.pollSeq = 0;
@@ -128,7 +128,7 @@ export class Notifications {
 			{ selector: selectors.elControlNoLink, callBack: this.preventControlLink.bind( this ) },
 			{ selector: selectors.elBell, callBack: this.toggleDropdown.bind( this ) },
 			{ selector: selectors.elItemReadToggle, callBack: this.clickReadToggle.bind( this ) },
-			{ selector: selectors.elItemArchive, callBack: this.clickArchive.bind( this ) },
+			{ selector: selectors.elItemDelete, callBack: this.clickDelete.bind( this ) },
 			{ selector: selectors.elMarkAll, callBack: this.clickMarkAll.bind( this ) },
 			{ selector: selectors.elTab, callBack: this.clickTab.bind( this ) },
 			{ selector: selectors.elRefresh, callBack: this.clickRefresh.bind( this ) },
@@ -171,14 +171,12 @@ export class Notifications {
 		}
 	}
 
-	clickArchive( args ) {
-		const btn = args.target.closest( Notifications.selectors.elItemArchive );
+	clickDelete( args ) {
+		const btn = args.target.closest( Notifications.selectors.elItemDelete );
 		const item = btn.closest( Notifications.selectors.elItem );
-		if ( ! item ) {
-			return;
+		if ( item ) {
+			this.deleteItem( item, btn );
 		}
-
-		this.beforeArchive( btn, () => this.archive( item, btn ) );
 	}
 
 	clickMarkAll( args ) {
@@ -265,12 +263,8 @@ export class Notifications {
 		}
 	}
 
-	// Overridden by ProfileNotifications (confirm, then refill its table).
-	beforeArchive( btn, run ) {
-		run();
-	}
-
-	afterArchive() {}
+	// Overridden by ProfileNotifications (refill its table).
+	afterDelete() {}
 
 	// Overridable in tests.
 	navigate( url ) {
@@ -681,16 +675,16 @@ export class Notifications {
 	}
 
 	/**
-	 * Archive one notification: removed everywhere once the server confirms.
+	 * Delete one notification: removed everywhere once the server confirms.
 	 *
 	 * @param {Element}      item
 	 * @param {Element|null} btn  clicked button, shows loading
 	 */
-	archive( item, btn = null ) {
-		this.runItemAction( item, btn, ACTION_ARCHIVE, ( copies ) => {
+	deleteItem( item, btn = null ) {
+		this.runItemAction( item, btn, ACTION_DELETE, ( copies ) => {
 			copies.forEach( ( el ) => el.remove() );
 			this.invalidateLists( true );
-			this.afterArchive();
+			this.afterDelete();
 		} );
 	}
 
@@ -736,7 +730,7 @@ export class Notifications {
 	}
 
 	/**
-	 * Apply server counts: `count` = unread, `total` (when sent) = all non-archived.
+	 * Apply server counts: `count` = unread, `total` (when sent) = all notifications.
 	 * Mutation responses and polls both write here so late responses reconcile
 	 * instead of stacking optimistic deltas.
 	 *

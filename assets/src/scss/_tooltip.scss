@@ -1,148 +1,93 @@
 /**
  * Tooltip - pure CSS, no JavaScript.
  *
- * USAGE
- *   <span class="lp-tooltip" data-tip="message">?</span>
+ *   <span class="lp-tooltip" data-tip="message" data-pos="bottom">?</span>
  *
- * CONFIG (all in HTML)
- *   data-tip="..."        Text shown in the bubble (required).
- *   data-pos="..."        Side of the trigger: top (default), bottom, left, right.
- *   style="--lp-tip-width: 300px"   Max width of the bubble (default 200px).
- *   style="--lp-tip-bg: #0073aa"    Bubble and arrow color (default dark gray).
- *   style="--lp-tip-color: #fff"    Text color.
- *   style="--lp-tip-delay: 0s"      Delay before the bubble shows (default 0.3s); hiding is immediate.
- *   style="--lp-tip-border: #fff"   Soft outline around bubble + arrow: keeps it readable on a background of the same color.
+ *   data-tip    Text in the bubble (required).
+ *   data-pos    Side of the trigger: top (default), bottom, left, right.
+ *   Optional inline vars: --lp-tip-width (200px), --lp-tip-bg, --lp-tip-color, --lp-tip-delay (0.3s).
  *
- * EXAMPLE
- *   <span class="lp-tooltip" data-tip="Hiện ở dưới" data-pos="bottom">?</span>
- *   <span class="lp-tooltip" data-tip="Dài hơn" style="--lp-tip-width: 320px" tabindex="0">?</span>
- *
- * NOTES
- *   - Shows on hover. Add tabindex="0" to make it show on keyboard focus too.
- *   - Do not put it inside an element with overflow: hidden, or the bubble gets clipped.
- *   - Text wraps automatically inside --lp-tip-width.
- *   - Only ::after is used: bubble and arrow are one shape (background layers), so the
- *     drop-shadow outline runs around both without a seam. ::before stays free
- *     (e.g. the .lp-button.loading spinner).
+ * Shows on hover; add tabindex="0" for keyboard focus. Do not place it inside
+ * overflow: hidden. Only ::after is used (::before stays free, e.g. .lp-button.loading spinner).
  */
 
-// Bubble + arrow painted as background layers of one box. $side: where the arrow strip
-// sits (the trigger side). The bubble's two corners on that side are drawn as quarter
-// circles, so all four corners are rounded (border-radius only rounds the outer box).
-@mixin lp-tip-shape($side) {
-	$bg: var(--lp-tip-bg);
-	$a: var(--lp-tip-arrow);
-	$r: 4px;
-	$fill: linear-gradient($bg, $bg);
-	$opp: (top: bottom, bottom: top, left: right, right: left);
-
-	@if $side == top or $side == bottom {
-		$y: if($side == bottom, top, bottom); // corner circle center, toward the bubble
-		$dir: if($side == bottom, to bottom, to top);
-		$edge: if($side == bottom, 100%, 0);
-		background:
-			$fill map-get($opp, $side) / 100% calc(100% - #{$a} - #{$r}) no-repeat,
-			$fill center #{$side} #{$a} / calc(100% - #{$r * 2}) #{$r} no-repeat,
-			radial-gradient(circle at right #{$y}, $bg $r, transparent $r) left #{$side} #{$a} / #{$r} #{$r} no-repeat,
-			radial-gradient(circle at left #{$y}, $bg $r, transparent $r) right #{$side} #{$a} / #{$r} #{$r} no-repeat,
-			linear-gradient(#{$dir} left, $bg 50%, transparent 50%) calc(50% - #{$a} / 2) $edge / #{$a} #{$a} no-repeat,
-			linear-gradient(#{$dir} right, $bg 50%, transparent 50%) calc(50% + #{$a} / 2) $edge / #{$a} #{$a} no-repeat;
-	} @else {
-		$x: if($side == right, left, right);
-		$dir: if($side == right, right, left);
-		$edge: if($side == right, 100%, 0);
-		background:
-			$fill map-get($opp, $side) / calc(100% - #{$a} - #{$r}) 100% no-repeat,
-			$fill #{$side} #{$a} center / #{$r} calc(100% - #{$r * 2}) no-repeat,
-			radial-gradient(circle at #{$x} bottom, $bg $r, transparent $r) #{$side} #{$a} top / #{$r} #{$r} no-repeat,
-			radial-gradient(circle at #{$x} top, $bg $r, transparent $r) #{$side} #{$a} bottom / #{$r} #{$r} no-repeat,
-			linear-gradient(to top #{$dir}, $bg 50%, transparent 50%) $edge calc(50% - #{$a} / 2) / #{$a} #{$a} no-repeat,
-			linear-gradient(to bottom #{$dir}, $bg 50%, transparent 50%) $edge calc(50% + #{$a} / 2) / #{$a} #{$a} no-repeat;
-	}
+// The arrow lives in a transparent border on the trigger side: the bubble fill is clipped
+// to the padding box, the arrow (conic-gradient, 45deg) is painted into the border box.
+// $radius: horizontal / vertical corner radii; the arrow side gets +arrow so the inner
+// (padding box) corners stay round.
+@mixin lp-tip-side($side, $from, $apex, $size, $radius) {
+	border-width: 0;
+	border-#{$side}-width: var(--lp-tip-arrow);
+	border-radius: $radius;
+	background:
+		conic-gradient(from $from at $apex, var(--lp-tip-bg) 90deg, transparent 0) $apex / $size no-repeat border-box,
+		linear-gradient(var(--lp-tip-bg), var(--lp-tip-bg)) padding-box;
+	background-origin: border-box;
 }
 
 .lp-tooltip {
-	--lp-tip-bg: #333333;
+	--lp-tip-bg: #333;
 	--lp-tip-color: #fff;
-	--lp-tip-border: rgba(255, 255, 255, 0.6);
 	--lp-tip-width: 200px;
 	--lp-tip-gap: 8px;
 	--lp-tip-arrow: 6px;
 	--lp-tip-delay: 0.3s;
+	--lp-tip-r: 4px;
+	--lp-tip-rr: calc(var(--lp-tip-r) + var(--lp-tip-arrow));
 
 	position: relative;
 	display: inline-block;
-	//cursor: help;
 
-	// One box = bubble + an arrow strip (--lp-tip-arrow) on the trigger side (see lp-tip-shape).
 	&::after {
-		$a: var(--lp-tip-arrow);
-
 		position: absolute;
 		z-index: 99999;
 		content: attr(data-tip);
 		width: max-content;
 		max-width: var(--lp-tip-width);
-		padding: 6px 10px calc(6px + #{$a});
-		border-radius: 4px;
-		@include lp-tip-shape(bottom);
+		padding: 6px 10px;
+		border-style: solid;
+		border-color: transparent;
 		color: var(--lp-tip-color);
 		font-size: 12px;
-		font-weight: 400;
-		font-style: normal;
 		line-height: 1.4;
 		text-align: left;
 		white-space: normal;
-		filter: drop-shadow(0 0 1px var(--lp-tip-border)) drop-shadow(0 0 1px var(--lp-tip-border));
 		opacity: 0;
 		visibility: hidden;
 		pointer-events: none;
 		transition: opacity 0.15s ease, transform 0.15s ease;
 
-		// Top (default): arrow strip at the bottom, pointing down.
-		bottom: calc(100% + var(--lp-tip-gap) - #{$a});
+		// Top (default): arrow at the bottom, pointing down.
+		@include lp-tip-side(bottom, -45deg, 50% 100%, calc(var(--lp-tip-arrow) * 2) var(--lp-tip-arrow), var(--lp-tip-r) / var(--lp-tip-r) var(--lp-tip-r) var(--lp-tip-rr) var(--lp-tip-rr));
+		bottom: calc(100% + var(--lp-tip-gap) - var(--lp-tip-arrow));
 		left: 50%;
 		transform: translate(-50%, 4px);
 	}
 
-	// Bottom: arrow strip at the top, pointing up.
 	&[data-pos="bottom"]::after {
-		$a: var(--lp-tip-arrow);
-
-		top: calc(100% + var(--lp-tip-gap) - #{$a});
+		@include lp-tip-side(top, 135deg, 50% 0, calc(var(--lp-tip-arrow) * 2) var(--lp-tip-arrow), var(--lp-tip-r) / var(--lp-tip-rr) var(--lp-tip-rr) var(--lp-tip-r) var(--lp-tip-r));
+		top: calc(100% + var(--lp-tip-gap) - var(--lp-tip-arrow));
 		bottom: auto;
-		padding: calc(6px + #{$a}) 10px 6px;
-		@include lp-tip-shape(top);
 		transform: translate(-50%, -4px);
 	}
 
-	// Left (bubble to the left of the trigger): arrow strip on the right, pointing right.
 	&[data-pos="left"]::after {
-		$a: var(--lp-tip-arrow);
-
+		@include lp-tip-side(right, 225deg, 100% 50%, var(--lp-tip-arrow) calc(var(--lp-tip-arrow) * 2), var(--lp-tip-r) var(--lp-tip-rr) var(--lp-tip-rr) var(--lp-tip-r) / var(--lp-tip-r));
 		top: 50%;
-		right: calc(100% + var(--lp-tip-gap) - #{$a});
+		right: calc(100% + var(--lp-tip-gap) - var(--lp-tip-arrow));
 		bottom: auto;
 		left: auto;
-		padding: 6px calc(10px + #{$a}) 6px 10px;
-		@include lp-tip-shape(right);
 		transform: translate(4px, -50%);
 	}
 
-	// Right (bubble to the right of the trigger): arrow strip on the left, pointing left.
 	&[data-pos="right"]::after {
-		$a: var(--lp-tip-arrow);
-
+		@include lp-tip-side(left, 45deg, 0 50%, var(--lp-tip-arrow) calc(var(--lp-tip-arrow) * 2), var(--lp-tip-rr) var(--lp-tip-r) var(--lp-tip-r) var(--lp-tip-rr) / var(--lp-tip-r));
 		top: 50%;
-		right: auto;
 		bottom: auto;
-		left: calc(100% + var(--lp-tip-gap) - #{$a});
-		padding: 6px 10px 6px calc(10px + #{$a});
-		@include lp-tip-shape(left);
+		left: calc(100% + var(--lp-tip-gap) - var(--lp-tip-arrow));
 		transform: translate(-4px, -50%);
 	}
 
-	// Show on hover or keyboard focus
 	&:hover,
 	&:focus-visible {
 		&::after {

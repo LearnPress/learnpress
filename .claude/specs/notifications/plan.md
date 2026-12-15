@@ -23,6 +23,42 @@
 - [x] Step 12: Add deleted_user handling and scheduled bounded cleanup through NotificationService/DB methods. Collect only the deleted user's affected message IDs in batches, remove their recipient rows, then check only those messages for orphans. Cron removes old archived rows and orphans with bounded work per run; prevent duplicate schedules and clear the notification schedule on deactivation using the existing lifecycle — verify: `tests/Unit/Services/NotificationMaintenanceTest.php` plus DB tests for batch limits, shared recipients, affected-ID-only orphan checks, retention filters, repeat scheduling and errors; PHPCS; disposable WP-Cron and deleted-user smoke tests.
 - [x] Step 13: Run the acceptance matrix across real WordPress installs: activation/upgrade, isolation with forged IDs, paid/free events and retakes, multiple bells, private tab, lazy cursor feed under concurrent arrivals/archive, hidden polling, rollback, cached nonces, integrations, conditional assets and maintenance. Review all added Model/DB/Service methods for test coverage and all output/queries for security — verify: run each notification PHPUnit file separately, frontend test file, PHPCS on every changed/new PHP file, builds and browser matrix; record exact commands/results/blockers in progress.md. Do not claim unsupported manual checks or unrelated full-suite failures as passes.
 
+## Phase 2 — ID-only payload (2026-12-14)
+- [x] Step 14: Core events store only `{ user_id, course_id|order_id }`; `create()` sanitizes the data tree; `NotificationService::get_display()` builds title/description/image/link and primes users/posts per page — verify: NotificationEventsTest, NotificationServiceTest, PHPCS.
+- [x] Step 15: Dropdown and Profile table render through `get_display()` — verify: NotificationTemplateTest, ProfileNotificationsTableTest.
+- [x] Step 16: Profile search and name sort use the course name (`NotificationUserDB`) — verify: NotificationUserDBTest.
+- [ ] Step 17: Real WordPress check: delete old-format rows, run enroll/finish/order, search and sort on MySQL.
+
+## Phase 3 — Admin screen for all users' notifications (2026-12-15)
+> Why: spec.md "Admin screen — all notifications". Built on the two assumptions in spec Decisions (user filter = recipient; admin actions change the recipient's row). Actions use recipient row `id`: `notification_id` is shared by many users, so the session-scoped store of `notifications.js` must not drive this screen.
+
+- [x] Step 18: Data layer. `NotificationUserFilter::$course_id` (matches `payload.course_id`, or `oi.item_id` of `payload.order_id`); `NotificationUserDB::get_admin_page( $args, &$total )` (all users or one `user_id`, non-archived, same search/status/sort/paging as `get_inbox_page`, share the query builder), `archive_by_ids()`; `NotificationService::get_admin_page()`, `admin_archive()`, and prime recipient users too. `get_inbox_page()` still returns nothing without a `user_id` — verify: `tests/Unit/Databases/NotificationUserDBTest.php`, `tests/Unit/Services/NotificationServiceTest.php`, phpcs.
+- [x] Step 19: `AdminNotificationsTemplate`, cloned from `ProfileNotificationsTemplate`: same CSS classes plus `.lp-admin-notifications`, no `data-notification-instance`, "Recipient" column, course and user suggest fields, `render_html_notifications()` checking `ROLE_ADMINISTRATOR` before any query, `allow_callback`, `admin_page_output()`. Register `instance()` in `learnpress.php` outside `is_admin()` (AJAX and Course Builder need it) — verify: `tests/Unit/TemplateHooks/Admin/Notifications/AdminNotificationsTemplateTest.php` (non-admin and guest get an error and no query, filters passed, escaping), phpcs, `composer dump-autoload`.
+- [x] Step 20: `NotificationAjax`: `notification_admin_archive` only (no mark-as-read), data `{ recipient_ids: [] }` (positive ints, max 50), administrator only — verify: `tests/Unit/Ajax/NotificationAjaxTest.php` (guest, instructor, bad IDs, success), phpcs.
+- [x] Step 21: JS `assets/src/js/admin/notifications.js` extending `ProfileNotifications`: reuse filter, check-all and delete confirm; row and bulk delete (no mark-as-read buttons) send `recipient_ids` in one request, then reload the table. Filter submit and reset also carry `course_id` / `user_id` and clear the suggest inputs. Stop the auto-run at the bottom of `profile/notifications.js` from binding this screen twice — verify: `node --test tests/Frontend/notifications.test.cjs`, `npm run build`.
+- [ ] Step 22: wp-admin menu and assets. `config/wp-menus.php` (`learn-press-notifications`, `manage_options`, after `student-notes` and after `student_notes`); register script and style for screen `learnpress_page_learn-press-notifications` in `LP_Admin_Assets` (with `lp-load-ajax`, input-suggest script and styles, icon font) — verify: phpcs, build, `gulp styles && gulp mincss`; browser: menu position, filters, pagination, bulk actions, icons; instructor sees no menu.
+- [ ] Step 23: Course Builder. `notifications` in `config/course-builder/menus.php` (`admin_only`); `AdminNotificationsTemplate` hooks `learn-press/course-builder/notifications/layout` (returns nothing for non-admins, `admin_only` only hides the sidebar link) and enqueues the same script/style, registered in `LP_Assets` — verify: phpcs, template test; browser: `/course-builder/notifications/` as admin (check the new rewrite rule is flushed on an existing site) and as instructor.
+
+## Phase 4 — Admin screen: own notifications only (2026-12-15)
+> Why: user request + fatal (class missing from the authoritative classmap). Supersedes Steps 18-21 behaviour.
+- [x] Step 24: Remove all-users queries, recipient filter/column, `notification_admin_archive` and admin JS; reuse the Profile query, scripts and actions; `composer dump-autoload` — verify: PHPUnit, `node --test`, wp-cli render.
+- [ ] Step 25: Playwright check of wp-admin and `/course-builder/notifications/` (needs an admin login).
+
+## Phase 5 — Admin filters, bell placements, shortcode and menu item (2026-12-15)
+> Why: user requests after Phase 4. "Static page" = Playwright on a page built from real markup and CSS, not a logged-in site.
+- [x] Step 26: Admin bulk mark read, row read/unread, type filter + `get_types()` / `learn-press/notification/types`; remove name sort (admin, Profile, DB); Profile type filter — verified: PHPUnit, `node --test`, build, PHPCS, wp-cli render.
+- [x] Step 27: Bell in the Course Builder header and wp-admin bar — verified: PHPUnit, PHPCS, gulp, static page.
+- [x] Step 28: CSS parity (hover, focus ring, underline, sizes, badge, `z-index`) — verified: gulp, static page; `z-index` compiled CSS only.
+- [x] Step 29: `NotificationsShortcode` (legacy `LP_Shortcodes::notifications` removed) and nav menu box/item — verified: PHPUnit, PHPCS, wp-cli render, static page.
+- [ ] Step 30: Logged-in browser check: admin bar and Course Builder bells (open, badge, mark read), Appearance > Menus add/save, menu bell on the front end, guest view, overlap of the open dropdown.
+
+- [x] Step 31: Notifications block `position` attribute — verified: PHPUnit, PHPCS, build. Not tried in the editor.
+
+- [x] Step 32: Widget `position` setting — verified: PHPUnit, PHPCS. Not tried on the Widgets screen.
+
+
+- [x] Step 34: Review fixes: phone bell, shared markup, refetch after delete, menu comment — verified: PHPUnit, `node --test`, PHPCS, phone width on a static page.
+
 ## Files to create
 | File | Purpose |
 |------|---------|
@@ -58,6 +94,11 @@
 | `tests/Unit/TemplateHooks/Notification/NotificationAssetsTest.php` | Conditional enqueue tests |
 | `tests/Unit/TemplateHooks/Notification/NotificationIntegrationsTest.php` | Shared-renderer integration tests |
 | `tests/Frontend/notifications.test.cjs` | Client behavior and race regression tests |
+| `inc/TemplateHooks/Admin/Notifications/AdminNotificationsTemplate.php` | Own-notifications screen for wp-admin and Course Builder |
+| `inc/Shortcodes/NotificationsShortcode.php` | `[learn_press_notifications]` |
+| `assets/src/scss/admin/notifications-admin-bar.scss` | Bell styles scoped to the wp-admin bar node |
+| `tests/Unit/TemplateHooks/Notification/ProfileNotificationsTableTest.php` | Profile table tests |
+| `tests/Unit/TemplateHooks/Admin/Notifications/AdminNotificationsTemplateTest.php` | Admin-only rendering tests |
 
 ## Files to modify
 | File | Change |
@@ -68,12 +109,16 @@
 | `learnpress.php` | Initialize Service/templates and register AJAX dispatcher; clear cron on deactivation at the existing lifecycle point |
 | `config/profile-tabs.php` | Owner-only Notifications tab |
 | `config/settings/permalink.php` | Notifications endpoint setting |
-| `inc/class-lp-shortcodes.php` | Register shared-renderer shortcode |
+| `inc/TemplateHooks/CourseBuilder/CourseBuilderTemplate.php` | Bell in the header |
 | `inc/Widgets/LPRegisterWidget.php` | Register classic widget |
 | `config/gutenberg/block-elements.php` | Register dynamic block |
 | `inc/ExternalPlugin/Elementor/lp-elementor-widgets-config.php` | Register Elementor widget in `'widgets'` (no separate `loadAjax` callback needed) |
 | `inc/class-lp-assets.php` | Register conditional frontend handles/dependencies (`lp-notifications` CSS depends on `learnpress-widgets` for `lp-icon-bell-o`) |
 | `webpack.config.js` | Frontend and block editor entries |
+| `config/wp-menus.php` | Notifications menu and `operations` group |
+| `config/course-builder/menus.php` | Admin-only Notifications menu |
+| `inc/admin/class-lp-admin-assets.php` | Admin screen script and style |
+| `assets/src/js/frontend/profile/notifications.js` | Make `ProfileNotifications` safe to extend |
 
 ## Verification
 - Every step includes its own verification gate; do not build above Step 1 until actual activation/upgrade checks pass.

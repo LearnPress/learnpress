@@ -241,7 +241,7 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 		$service->create( 'custom', array( 'title' => 'Failure' ), array( 10 ) );
 	}
 
-	public function test_get_list_cursor_pagination_ignores_forged_args_and_stays_stable_under_arrivals_and_archives(): void {
+	public function test_get_list_cursor_pagination_ignores_forged_args_and_stays_stable_under_arrivals_and_deletes(): void {
 		$service = NotificationService::instance();
 
 		$this->assertSame(
@@ -264,7 +264,6 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 						'notification_id' => 300,
 						'user_id'         => 7,
 						'read_at'         => null,
-						'archived_at'     => null,
 						'created_at'      => '2026-12-02 10:03:00',
 						'type'            => 'course_enrolled',
 						'payload'         => '{"version":1,"title":"N30"}',
@@ -274,7 +273,6 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 						'notification_id' => 200,
 						'user_id'         => 7,
 						'read_at'         => null,
-						'archived_at'     => null,
 						'created_at'      => '2026-12-02 10:02:00',
 						'type'            => 'course_enrolled',
 						'payload'         => '{"version":1,"title":"N20"}',
@@ -284,7 +282,6 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 						'notification_id' => 100,
 						'user_id'         => 7,
 						'read_at'         => '2026-12-02 10:05:00',
-						'archived_at'     => null,
 						'created_at'      => '2026-12-02 10:01:00',
 						'type'            => 'course_enrolled',
 						'payload'         => '{"version":1,"title":"N10"}',
@@ -305,7 +302,7 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 		$this->assertSame( 30, $page1['items'][0]->get_id() );
 		$this->assertSame( 20, $page1['items'][1]->get_id() );
 
-		// Even if new item id=31 arrives and item id=30 is archived before Page 2 loads,
+		// Even if new item id=31 arrives and item id=30 is deleted before Page 2 loads,
 		// before_id = 20 fetches strictly < 20 without duplicating 20 or skipping 10!
 		$this->user_db->shouldReceive( 'get_inbox_rows' )
 			->once()
@@ -317,7 +314,6 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 						'notification_id' => 100,
 						'user_id'         => 7,
 						'read_at'         => '2026-12-02 10:05:00',
-						'archived_at'     => null,
 						'created_at'      => '2026-12-02 10:01:00',
 						'type'            => 'course_enrolled',
 						'payload'         => '{"version":1,"title":"N10"}',
@@ -366,7 +362,7 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 		$this->assertFalse( $service->mark_read( 0, 100 ) );
 		$this->assertFalse( $service->mark_read( 7, -5 ) );
 		$this->assertSame( 0, $service->mark_all_read( 0 ) );
-		$this->assertFalse( $service->archive( 0, 100 ) );
+		$this->assertFalse( $service->delete( 0, 100 ) );
 
 		$this->user_db->shouldReceive( 'count_unread' )->once()->with( 7 )->andReturn( 3 );
 		$this->assertSame( 3, $service->count_unread( 7 ) );
@@ -376,16 +372,15 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 		$this->user_db->shouldReceive( 'get_by_user_and_notification' )->once()->with( 7, 999 )->andReturn( null );
 		$this->assertFalse( $service->mark_read( 7, 999 ) );
 
-		// Forged notification_id 999 on archive -> false.
-		$this->user_db->shouldReceive( 'archive' )->once()->with( 7, 999 )->andReturn( 0 );
-		$this->user_db->shouldReceive( 'get_by_user_and_notification' )->once()->with( 7, 999 )->andReturn( null );
-		$this->assertFalse( $service->archive( 7, 999 ) );
+		// Forged notification_id 999 on delete -> false.
+		$this->user_db->shouldReceive( 'delete' )->once()->with( 7, 999 )->andReturn( 0 );
+		$this->assertFalse( $service->delete( 7, 999 ) );
 
 		// Owned unread notification 100 -> mark_read updates 1 row -> true.
 		$this->user_db->shouldReceive( 'mark_read' )->once()->with( 7, 100 )->andReturn( 1 );
 		$this->assertTrue( $service->mark_read( 7, 100 ) );
 
-		// Idempotent repeat mark_read on already-read owned non-archived notification 100 -> true.
+		// Idempotent repeat mark_read on already-read owned notification 100 -> true.
 		$this->user_db->shouldReceive( 'mark_read' )->once()->with( 7, 100 )->andReturn( 0 );
 		$this->user_db->shouldReceive( 'get_by_user_and_notification' )
 			->once()
@@ -396,7 +391,6 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 					'notification_id' => 100,
 					'user_id'         => 7,
 					'read_at'         => '2026-12-02 10:05:00',
-					'archived_at'     => null,
 					'created_at'      => '2026-12-02 10:00:00',
 				)
 			);
@@ -419,7 +413,6 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 					'notification_id' => 101,
 					'user_id'         => 7,
 					'read_at'         => null,
-					'archived_at'     => null,
 					'created_at'      => '2026-12-02 10:00:00',
 				)
 			);
@@ -429,8 +422,10 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 		$this->user_db->shouldReceive( 'mark_all_read' )->once()->with( 7 )->andReturn( 2 );
 		$this->assertSame( 2, $service->mark_all_read( 7 ) );
 
-		// Owned archive -> updates 1 row -> true.
-		$this->user_db->shouldReceive( 'archive' )->once()->with( 7, 100 )->andReturn( 1 );
-		$this->assertTrue( $service->archive( 7, 100 ) );
+		// Owned delete -> removes 1 row -> true.
+		$this->user_db->shouldReceive( 'delete' )->once()->with( 7, 100 )->andReturn( 1 );
+		$this->msg_db->shouldReceive( 'get_orphan_ids_among' )->once()->with( array( 100 ) )->andReturn( array( 100 ) );
+		$this->msg_db->shouldReceive( 'delete_by_ids' )->once()->with( array( 100 ) )->andReturn( 1 );
+		$this->assertTrue( $service->delete( 7, 100 ) );
 	}
 }

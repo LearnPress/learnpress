@@ -288,14 +288,12 @@ return array(
 			notification_id bigint(20) unsigned NOT NULL,
 			user_id bigint(20) unsigned NOT NULL,
 			read_at datetime NULL DEFAULT NULL,
-			archived_at datetime NULL DEFAULT NULL,
 			created_at datetime NOT NULL,
 			PRIMARY KEY (id),
 			UNIQUE KEY user_notification (user_id, notification_id),
-			KEY user_inbox_list (user_id, archived_at, id),
-			KEY user_unread_count (user_id, archived_at, read_at),
-			KEY notification_id (notification_id),
-			KEY archived_at (archived_at)
+			KEY user_inbox_list (user_id, id),
+			KEY user_unread_count (user_id, read_at),
+			KEY notification_id (notification_id)
 		) $collate;
 	",
 	$lp_db->tb_thim_cache             => "
