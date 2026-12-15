@@ -236,6 +236,11 @@ $lp-noti-pad: 16px;
 		list-style: none;
 	}
 
+	// Server messages (e.g. "No notifications found.") get the same side padding as the items.
+	&__list .learn-press-message {
+		margin: 14px $lp-noti-pad !important;
+	}
+
 	&__loading,
 	&__error {
 		padding: 24px $lp-noti-pad;

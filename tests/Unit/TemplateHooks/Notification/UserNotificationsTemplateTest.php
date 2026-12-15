@@ -5,6 +5,7 @@ declare( strict_types=1 );
 namespace LearnPress\Tests\Unit\TemplateHooks\Notification;
 
 use Brain\Monkey\Functions;
+use LearnPress\Models\UserModel;
 use LearnPress\Services\NotificationService;
 use LearnPress\TemplateHooks\Notification\UserNotificationsTemplate;
 use LearnPress\Tests\Helpers\BrainMonkeyTestCase;
@@ -63,6 +64,7 @@ class UserNotificationsTemplateTest extends BrainMonkeyTestCase {
 
 	public function test_course_builder_layout_has_the_tab_header_and_nothing_for_guests(): void {
 		Functions\when( 'is_user_logged_in' )->justReturn( false );
+		Functions\when( 'current_user_can' )->justReturn( true );
 		ob_start();
 		UserNotificationsTemplate::instance()->course_builder_layout();
 		$this->assertSame( '', ob_get_clean() );
@@ -90,13 +92,51 @@ class UserNotificationsTemplateTest extends BrainMonkeyTestCase {
 		$this->assertLessThan( strpos( $html, 'lp-profile-notifications' ), strpos( $html, 'cb-tab-header' ) );
 	}
 
+	public function test_course_builder_layout_prints_nothing_for_users_who_are_not_admin_or_instructor(): void {
+		Functions\when( 'is_user_logged_in' )->justReturn( true );
+		Functions\when( 'current_user_can' )->justReturn( false );
+		Functions\expect( 'wp_enqueue_script' )->never();
+
+		ob_start();
+		UserNotificationsTemplate::instance()->course_builder_layout();
+		$this->assertSame( '', ob_get_clean() );
+	}
+
+	public function test_course_field_is_a_plain_input_for_users_who_cannot_search_courses(): void {
+		Functions\when( 'current_user_can' )->justReturn( false );
+		Functions\when( 'esc_attr' )->returnArg( 1 );
+
+		$html = UserNotificationsTemplate::html_course_field( 0, 'PHP 101' );
+
+		$this->assertStringContainsString( '<input type="text" id="noti_course_text" name="noti_course" value="PHP 101"', $html );
+		$this->assertStringNotContainsString( 'lp-input-search-suggest', $html );
+	}
+
+	public function test_can_suggest_courses_is_for_administrators_and_instructors(): void {
+		$role = '';
+		Functions\when( 'current_user_can' )->alias(
+			static function ( $cap ) use ( &$role ) {
+				return $cap === $role;
+			}
+		);
+
+		foreach ( array( UserModel::ROLE_ADMINISTRATOR => true, UserModel::ROLE_INSTRUCTOR => true, 'subscriber' => false ) as $role => $expected ) {
+			$this->assertSame( $expected, UserNotificationsTemplate::can_suggest_courses(), $role );
+		}
+	}
+
 	public function test_content_needs_login_only_and_prints_no_heading(): void {
 		Functions\when( 'is_user_logged_in' )->justReturn( false );
 		$this->assertSame( '', UserNotificationsTemplate::instance()->html_content() );
 
 		Functions\when( 'is_user_logged_in' )->justReturn( true );
+		Functions\when( 'current_user_can' )->justReturn( false );
 		Functions\when( 'wp_enqueue_style' )->justReturn( null );
-		Functions\when( 'wp_enqueue_script' )->justReturn( null );
+		Functions\when( 'wp_enqueue_script' )->alias(
+			function ( $handle ) {
+				$this->assertNotSame( 'lp-input-search-suggest', $handle );
+			}
+		);
 		Functions\when( 'apply_filters' )->returnArg( 2 );
 		Functions\when( 'wp_kses_post' )->returnArg( 1 );
 		Functions\when( 'wp_kses_allowed_html' )->justReturn( array() );

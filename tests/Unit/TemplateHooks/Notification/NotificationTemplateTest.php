@@ -8,6 +8,7 @@ use Brain\Monkey\Functions;
 use LearnPress\Models\CourseModel;
 use LearnPress\Models\Notification\NotificationMessageModel;
 use LearnPress\Models\Notification\NotificationUserModel;
+use LearnPress\Models\UserModel;
 use LearnPress\Services\NotificationService;
 use LearnPress\TemplateHooks\Notification\NotificationTemplate;
 use LearnPress\Tests\Helpers\BrainMonkeyTestCase;
@@ -155,7 +156,7 @@ class NotificationTemplateTest extends BrainMonkeyTestCase {
 	}
 
 	private function view_all_url(): string {
-		$method = new ReflectionMethod( NotificationTemplate::class, 'get_profile_notifications_url' );
+		$method = new ReflectionMethod( NotificationTemplate::class, 'get_view_all_url' );
 		if ( PHP_VERSION_ID < 80100 ) {
 			$method->setAccessible( true );
 		}
@@ -184,6 +185,21 @@ class NotificationTemplateTest extends BrainMonkeyTestCase {
 		$this->assertStringContainsString( 'course-builder', $this->view_all_url() );
 	}
 
+	public function test_view_all_goes_to_the_notifications_tab_for_an_instructor_in_course_builder(): void {
+		Functions\when( 'is_admin' )->justReturn( false );
+		Functions\when( 'current_user_can' )->alias(
+			static function ( $cap ) {
+				return UserModel::ROLE_INSTRUCTOR === $cap;
+			}
+		);
+		Functions\when( 'get_query_var' )->justReturn( 1 );
+		Functions\when( 'home_url' )->returnArg( 1 );
+		Functions\when( 'apply_filters' )->returnArg( 2 );
+		eval( 'class LP_Settings { public static function get_option( $key, $default = "" ) { return $default; } }' );
+
+		$this->assertStringEndsWith( 'course-builder/notifications/', $this->view_all_url() );
+	}
+
 	/**
 	 * @dataProvider provider_view_all_profile
 	 */
@@ -205,7 +221,7 @@ class NotificationTemplateTest extends BrainMonkeyTestCase {
 		);
 	}
 
-	public function test_dropdown_without_footer_when_profile_url_unavailable(): void {
+	public function test_dropdown_without_footer_when_view_all_url_unavailable(): void {
 		// No LP_Profile/LP_Settings classes in tests -> graceful '' URL.
 		$html = $this->template()->html_icon_notification();
 

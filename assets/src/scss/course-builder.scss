@@ -396,16 +396,16 @@ body {
 
 #lp-builder-popup-container,
 #lp-course-builder {
-	.learn-press-message {
+	/*.learn-press-message {
 		margin: 20px 10px;
 		position: relative;
 		padding: 10px 20px;
 		border-radius: $cb-radius-md;
-		/*background-color: $cb-info-bg;
-		color: $cb-info;*/
+		!*background-color: $cb-info-bg;
+		color: $cb-info;*!
 		max-width: 100%;
-		width: fit-content;
-	}
+		//width: fit-content;
+	}*/
 
 	select {
 		padding: 10px 32px 10px 14px;

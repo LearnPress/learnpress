@@ -16,6 +16,7 @@ use LearnPress\Helpers\LPDateTime;
 use LearnPress\Helpers\Singleton;
 use LearnPress\Helpers\Template;
 use LearnPress\Models\Notification\NotificationUserModel;
+use LearnPress\Models\UserModel;
 use LearnPress\Services\NotificationService;
 use LearnPress\TemplateHooks\Admin\AdminTemplate;
 use LearnPress\TemplateHooks\Admin\InputSuggest\AdminInputSearchCourseSuggest;
@@ -67,9 +68,14 @@ class UserNotificationsTemplate {
 	}
 
 	/**
-	 * Course Builder tab (the menu's `admin_only` hides the link).
+	 * Course Builder tab, for administrators and instructors (the menu has no `admin_only`, so check here).
 	 */
 	public function course_builder_layout() {
+		if ( ! current_user_can( UserModel::ROLE_ADMINISTRATOR )
+			&& ! current_user_can( UserModel::ROLE_INSTRUCTOR ) ) {
+			return;
+		}
+
 		$content = $this->html_content();
 		if ( '' === $content ) {
 			return;
@@ -80,7 +86,10 @@ class UserNotificationsTemplate {
 			array(
 				'wrapper'     => '<div class="cb-tab-notifications">',
 				'header'      => '<div class="cb-tab-header">'
-					. sprintf( '<h2 class="lp-cb-tab__title">%s</h2>', esc_html__( 'Notifications', 'learnpress' ) )
+					. sprintf(
+						'<h2 class="lp-cb-tab__title">%s</h2>',
+						esc_html__( 'Notifications', 'learnpress' )
+					)
 					. '</div>',
 				'content'     => $content,
 				'wrapper_end' => '</div>',
@@ -103,7 +112,9 @@ class UserNotificationsTemplate {
 		// The filter arrives by AJAX, so its scripts are enqueued with the page.
 		wp_enqueue_style( 'lp-user-notifications-manager' );
 		wp_enqueue_script( 'lp-user-notifications-manager' );
-		wp_enqueue_script( AdminInputSearchSuggest::SCRIPT_HANDLE );
+		if ( self::can_suggest_courses() ) {
+			wp_enqueue_script( AdminInputSearchSuggest::SCRIPT_HANDLE );
+		}
 
 		// The filter and pagination are sent by JS in these args, never in the page URL.
 		$args = array(
@@ -138,6 +149,15 @@ class UserNotificationsTemplate {
 				'end'     => '</div>',
 			)
 		);
+	}
+
+	/**
+	 * Administrators and instructors get course suggestions; others type the course by hand.
+	 * Same rule as AdminInputSearchCourseSuggest::render_courses().
+	 */
+	public static function can_suggest_courses(): bool {
+		return current_user_can( UserModel::ROLE_ADMINISTRATOR )
+			|| current_user_can( UserModel::ROLE_INSTRUCTOR );
 	}
 
 	/**
@@ -202,7 +222,7 @@ class UserNotificationsTemplate {
 	/**
 	 * Filter form plus the current user's table, or the empty message.
 	 *
-	 * @param array  $query From get_query(), plus course_id on the admin screen.
+	 * @param array  $query From get_query(), plus course_id / course_search.
 	 * @param string $url   Screen URL.
 	 *
 	 * @return string
@@ -218,7 +238,7 @@ class UserNotificationsTemplate {
 	}
 
 	/**
-	 * Course filter, admin screen only.
+	 * Course filter: suggest field for administrators and instructors, plain text input for others.
 	 *
 	 * @param int    $course_id Course ID typed or picked, 0 for none.
 	 * @param string $text      Typed course name, when no ID.
@@ -226,16 +246,25 @@ class UserNotificationsTemplate {
 	 * @return string
 	 */
 	public static function html_course_field( int $course_id, string $text = '' ): string {
-		return sprintf(
-			'<div class="filter-field"><label for="noti_course_text">%1$s</label>%2$s</div>',
-			esc_html__( 'Course', 'learnpress' ),
-			AdminInputSearchCourseSuggest::instance()->layout(
+		$value = $course_id ? (string) $course_id : $text;
+		$input = self::can_suggest_courses()
+			? AdminInputSearchCourseSuggest::instance()->layout(
 				array(
 					'id'   => 'noti_course_text',
 					// No name: the JS sends the typed text as `noti_course` (digits = ID, text = name).
-					'text' => $course_id ? (string) $course_id : $text,
+					'text' => $value,
 				)
 			)
+			: sprintf(
+				'<input type="text" id="noti_course_text" name="noti_course" value="%1$s" placeholder="%2$s">',
+				esc_attr( $value ),
+				esc_attr__( 'Course ID or name', 'learnpress' )
+			);
+
+		return sprintf(
+			'<div class="filter-field"><label for="noti_course_text">%1$s</label>%2$s</div>',
+			esc_html__( 'Course', 'learnpress' ),
+			$input
 		);
 	}
 

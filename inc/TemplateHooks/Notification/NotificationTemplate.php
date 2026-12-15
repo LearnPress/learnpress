@@ -248,8 +248,8 @@ class NotificationTemplate {
 	 * @return string
 	 */
 	public function html_dropdown( string $instance_id, string $position = self::POSITION ): string {
-		$position    = in_array( $position, self::POSITIONS, true ) ? $position : self::POSITION;
-		$profile_url = $this->get_profile_notifications_url();
+		$position     = in_array( $position, self::POSITIONS, true ) ? $position : self::POSITION;
+		$view_all_url = $this->get_view_all_url();
 
 		$components = array(
 			'wrapper' => sprintf(
@@ -280,12 +280,12 @@ class NotificationTemplate {
 				esc_html__( 'Loading…', 'learnpress' ),
 				esc_html__( 'Could not load notifications. Please try again.', 'learnpress' )
 			),
-			'footer'  => '' !== $profile_url
+			'footer'  => '' !== $view_all_url
 				? sprintf(
 					'<div class="lp-notifications__footer">
 						<a class="lp-notifications__view-all" href="%s">%s</a>
 					</div>',
-					esc_url( $profile_url ),
+					esc_url( $view_all_url ),
 					esc_html__( 'View All Notifications', 'learnpress' )
 				)
 				: '',
@@ -631,23 +631,22 @@ class NotificationTemplate {
 	}
 
 	/**
-	 * "View All Notifications" URL, for an administrator: the wp-admin page inside wp-admin, the
-	 * Notifications tab inside Course Builder. Otherwise the current user's private Profile
-	 * notifications tab ('' when unavailable).
+	 * "View All Notifications" URL: the wp-admin page inside wp-admin (administrator), the
+	 * Notifications tab inside Course Builder (administrator or instructor). Otherwise the current
+	 * user's private Profile notifications tab ('' when unavailable).
 	 * The Profile link is built for the logged-in user (not the profile being viewed) and by
 	 * tab key: get_tab_link() resolves the custom endpoint slug itself.
 	 *
 	 * @return string
 	 */
-	protected function get_profile_notifications_url(): string {
-		if ( current_user_can( UserModel::ROLE_ADMINISTRATOR ) ) {
-			if ( is_admin() ) {
-				return admin_url( 'admin.php?page=' . UserNotificationsTemplate::PAGE_SLUG );
-			}
+	protected function get_view_all_url(): string {
+		if ( is_admin() && current_user_can( UserModel::ROLE_ADMINISTRATOR ) ) {
+			return admin_url( 'admin.php?page=' . UserNotificationsTemplate::PAGE_SLUG );
+		}
 
-			if ( get_query_var( CourseBuilder::QUERY_VAR_IS_COURSE_BUILDER ) ) {
-				return CourseBuilder::get_tab_link( UserNotificationsTemplate::CB_SLUG );
-			}
+		if ( UserNotificationsTemplate::can_suggest_courses()
+			&& get_query_var( CourseBuilder::QUERY_VAR_IS_COURSE_BUILDER ) ) {
+			return CourseBuilder::get_tab_link( UserNotificationsTemplate::CB_SLUG );
 		}
 
 		try {
