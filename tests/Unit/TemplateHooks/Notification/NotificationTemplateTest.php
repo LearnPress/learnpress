@@ -15,6 +15,7 @@ use Mockery;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use ReflectionClass;
+use ReflectionMethod;
 use ReflectionProperty;
 
 /**
@@ -32,6 +33,10 @@ class NotificationTemplateTest extends BrainMonkeyTestCase {
 
 	protected function setUp(): void {
 		parent::setUp();
+
+		// Frontend, not an administrator: "View All" goes to the Profile tab.
+		Functions\when( 'is_admin' )->justReturn( false );
+		Functions\when( 'current_user_can' )->justReturn( false );
 
 		// Rows without the core IDs are rendered through the add-on filter: content = payload.
 		Functions\when( 'apply_filters' )->alias(
@@ -94,7 +99,6 @@ class NotificationTemplateTest extends BrainMonkeyTestCase {
 			array(
 				'Existing:render',
 				'LearnPress\TemplateHooks\Notification\NotificationTemplate:html_list_notifications',
-				'LearnPress\TemplateHooks\Profile\ProfileNotificationsTemplate:html_table_notifications',
 			),
 			$callbacks
 		);
@@ -148,6 +152,57 @@ class NotificationTemplateTest extends BrainMonkeyTestCase {
 		preg_match( '/data-notification-instance="([^"]+)"/', $html2, $m2 );
 		$this->assertNotEmpty( $m1[1] );
 		$this->assertNotSame( $m1[1], $m2[1] );
+	}
+
+	private function view_all_url(): string {
+		$method = new ReflectionMethod( NotificationTemplate::class, 'get_profile_notifications_url' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$method->setAccessible( true );
+		}
+
+		return $method->invoke( $this->template() );
+	}
+
+	public function test_view_all_goes_to_the_admin_page_for_an_administrator_inside_wp_admin(): void {
+		Functions\when( 'is_admin' )->justReturn( true );
+		Functions\when( 'current_user_can' )->justReturn( true );
+		Functions\when( 'admin_url' )->returnArg( 1 );
+
+		$this->assertSame( 'admin.php?page=learn-press-notifications', $this->view_all_url() );
+	}
+
+	public function test_view_all_goes_to_the_notifications_tab_for_an_administrator_in_course_builder(): void {
+		Functions\when( 'is_admin' )->justReturn( false );
+		Functions\when( 'current_user_can' )->justReturn( true );
+		Functions\when( 'get_query_var' )->justReturn( 1 );
+		Functions\when( 'home_url' )->returnArg( 1 );
+		Functions\when( 'apply_filters' )->returnArg( 2 );
+		// Own process (see class attributes): the stub does not leak into other tests.
+		eval( 'class LP_Settings { public static function get_option( $key, $default = "" ) { return $default; } }' );
+
+		$this->assertStringEndsWith( 'notifications/', $this->view_all_url() );
+		$this->assertStringContainsString( 'course-builder', $this->view_all_url() );
+	}
+
+	/**
+	 * @dataProvider provider_view_all_profile
+	 */
+	public function test_view_all_goes_to_the_profile_everywhere_else( bool $is_admin, bool $is_administrator ): void {
+		Functions\when( 'get_query_var' )->justReturn( 0 );
+		Functions\when( 'is_admin' )->justReturn( $is_admin );
+		Functions\when( 'current_user_can' )->justReturn( $is_administrator );
+		Functions\when( 'admin_url' )->returnArg( 1 );
+
+		// No LP_Profile in tests -> '' (the Profile branch), never the admin page.
+		$this->assertSame( '', $this->view_all_url() );
+	}
+
+	public static function provider_view_all_profile(): array {
+		return array(
+			'frontend, administrator'     => array( false, true ),
+			'frontend, student'           => array( false, false ),
+			'wp-admin, not administrator' => array( true, false ),
+		);
 	}
 
 	public function test_dropdown_without_footer_when_profile_url_unavailable(): void {

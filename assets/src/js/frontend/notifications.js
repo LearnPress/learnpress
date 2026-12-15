@@ -2,7 +2,7 @@
  * In-app notifications frontend — singleton store.
  *
  * One count poller drives every bell badge on the page. Dropdown lists load
- * lazily on first open. The private Profile table has its own script: ./profile/notifications.js.
+ * lazily on first open. The user's notifications table is standalone: ./user-notifications-manager.js.
  * Pagination uses the recipient `before_id` cursor via
  * IntersectionObserver. Item/header actions show lp-button `loading` until the server answers.
  *
@@ -262,9 +262,6 @@ export class Notifications {
 			this.closeAll( true );
 		}
 	}
-
-	// Overridden by ProfileNotifications (refill its table).
-	afterDelete() {}
 
 	// Overridable in tests.
 	navigate( url ) {
@@ -684,7 +681,6 @@ export class Notifications {
 		this.runItemAction( item, btn, ACTION_DELETE, ( copies ) => {
 			copies.forEach( ( el ) => el.remove() );
 			this.invalidateLists( true );
-			this.afterDelete();
 		} );
 	}
 
@@ -809,5 +805,11 @@ export class Notifications {
 }
 
 const lpNotifications = new Notifications();
-lpNotifications.init();
-window.lpNotifications = lpNotifications; // for profile/notifications.js
+// Loaded async: lp-load-ajax (window.lpAJAXG) may not have run yet, nor the page been parsed. `load` fires
+// after every async script has run.
+if ( window.lpAJAXG && 'loading' !== document.readyState ) {
+	lpNotifications.init();
+} else {
+	window.addEventListener( 'load', () => lpNotifications.init(), { once: true } );
+}
+window.lpNotifications = lpNotifications; // for user-notifications-manager.js

@@ -134,6 +134,13 @@ class LP_Assets extends LP_Abstract_Assets {
 					array(),
 					1
 				),
+				// Users' notifications table: standalone, without the bell stylesheet.
+				'lp-user-notifications-manager' => new LP_Asset_Key(
+					self::url( 'css/frontend/user-notifications-manager' . $is_rtl . self::$_min_assets . '.css' ),
+					array( 'learnpress-widgets' ),
+					array(),
+					1
+				),
 				'lp-user-quiz'       => new LP_Asset_Key(
 					self::url( 'css/frontend/user-quiz' . $is_rtl . self::$_min_assets . '.css' ),
 					array( 'learnpress' ),
@@ -520,11 +527,11 @@ class LP_Assets extends LP_Abstract_Assets {
 					1,
 					0,
 					'',
-					array( 'strategy' => 'defer' )
+					array( 'strategy' => 'async' )
 				),
-				'lp-profile-notifications'  => new LP_Asset_Key(
-					self::url( 'js/dist/frontend/profile-notifications' . self::$_min_assets . '.js' ),
-					array( 'lp-notifications' ),
+				'lp-user-notifications-manager' => new LP_Asset_Key(
+					self::url( 'js/dist/frontend/user-notifications-manager' . self::$_min_assets . '.js' ),
+					array( 'lp-load-ajax' ),
 					array(),
 					1,
 					0,

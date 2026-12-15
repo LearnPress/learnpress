@@ -33,11 +33,11 @@
 > Why: spec.md "Admin screen — all notifications". Built on the two assumptions in spec Decisions (user filter = recipient; admin actions change the recipient's row). Actions use recipient row `id`: `notification_id` is shared by many users, so the session-scoped store of `notifications.js` must not drive this screen.
 
 - [x] Step 18: Data layer. `NotificationUserFilter::$course_id` (matches `payload.course_id`, or `oi.item_id` of `payload.order_id`); `NotificationUserDB::get_admin_page( $args, &$total )` (all users or one `user_id`, non-archived, same search/status/sort/paging as `get_inbox_page`, share the query builder), `archive_by_ids()`; `NotificationService::get_admin_page()`, `admin_archive()`, and prime recipient users too. `get_inbox_page()` still returns nothing without a `user_id` — verify: `tests/Unit/Databases/NotificationUserDBTest.php`, `tests/Unit/Services/NotificationServiceTest.php`, phpcs.
-- [x] Step 19: `AdminNotificationsTemplate`, cloned from `ProfileNotificationsTemplate`: same CSS classes plus `.lp-admin-notifications`, no `data-notification-instance`, "Recipient" column, course and user suggest fields, `render_html_notifications()` checking `ROLE_ADMINISTRATOR` before any query, `allow_callback`, `admin_page_output()`. Register `instance()` in `learnpress.php` outside `is_admin()` (AJAX and Course Builder need it) — verify: `tests/Unit/TemplateHooks/Admin/Notifications/AdminNotificationsTemplateTest.php` (non-admin and guest get an error and no query, filters passed, escaping), phpcs, `composer dump-autoload`.
+- [x] Step 19: `UserNotificationsTemplate`, cloned from `ProfileNotificationsTemplate`: same CSS classes plus `.lp-admin-notifications`, no `data-notification-instance`, "Recipient" column, course and user suggest fields, `render_html_notifications()` checking `ROLE_ADMINISTRATOR` before any query, `allow_callback`, `admin_page_output()`. Register `instance()` in `learnpress.php` outside `is_admin()` (AJAX and Course Builder need it) — verify: `tests/Unit/TemplateHooks/Notification/UserNotificationsTemplateTest.php` (non-admin and guest get an error and no query, filters passed, escaping), phpcs, `composer dump-autoload`.
 - [x] Step 20: `NotificationAjax`: `notification_admin_archive` only (no mark-as-read), data `{ recipient_ids: [] }` (positive ints, max 50), administrator only — verify: `tests/Unit/Ajax/NotificationAjaxTest.php` (guest, instructor, bad IDs, success), phpcs.
 - [x] Step 21: JS `assets/src/js/admin/notifications.js` extending `ProfileNotifications`: reuse filter, check-all and delete confirm; row and bulk delete (no mark-as-read buttons) send `recipient_ids` in one request, then reload the table. Filter submit and reset also carry `course_id` / `user_id` and clear the suggest inputs. Stop the auto-run at the bottom of `profile/notifications.js` from binding this screen twice — verify: `node --test tests/Frontend/notifications.test.cjs`, `npm run build`.
 - [ ] Step 22: wp-admin menu and assets. `config/wp-menus.php` (`learn-press-notifications`, `manage_options`, after `student-notes` and after `student_notes`); register script and style for screen `learnpress_page_learn-press-notifications` in `LP_Admin_Assets` (with `lp-load-ajax`, input-suggest script and styles, icon font) — verify: phpcs, build, `gulp styles && gulp mincss`; browser: menu position, filters, pagination, bulk actions, icons; instructor sees no menu.
-- [ ] Step 23: Course Builder. `notifications` in `config/course-builder/menus.php` (`admin_only`); `AdminNotificationsTemplate` hooks `learn-press/course-builder/notifications/layout` (returns nothing for non-admins, `admin_only` only hides the sidebar link) and enqueues the same script/style, registered in `LP_Assets` — verify: phpcs, template test; browser: `/course-builder/notifications/` as admin (check the new rewrite rule is flushed on an existing site) and as instructor.
+- [ ] Step 23: Course Builder. `notifications` in `config/course-builder/menus.php` (`admin_only`); `UserNotificationsTemplate` hooks `learn-press/course-builder/notifications/layout` (returns nothing for non-admins, `admin_only` only hides the sidebar link) and enqueues the same script/style, registered in `LP_Assets` — verify: phpcs, template test; browser: `/course-builder/notifications/` as admin (check the new rewrite rule is flushed on an existing site) and as instructor.
 
 ## Phase 4 — Admin screen: own notifications only (2026-12-15)
 > Why: user request + fatal (class missing from the authoritative classmap). Supersedes Steps 18-21 behaviour.
@@ -94,11 +94,11 @@
 | `tests/Unit/TemplateHooks/Notification/NotificationAssetsTest.php` | Conditional enqueue tests |
 | `tests/Unit/TemplateHooks/Notification/NotificationIntegrationsTest.php` | Shared-renderer integration tests |
 | `tests/Frontend/notifications.test.cjs` | Client behavior and race regression tests |
-| `inc/TemplateHooks/Admin/Notifications/AdminNotificationsTemplate.php` | Own-notifications screen for wp-admin and Course Builder |
+| `inc/TemplateHooks/Notification/UserNotificationsTemplate.php` | Own-notifications screen for wp-admin and Course Builder |
 | `inc/Shortcodes/NotificationsShortcode.php` | `[learn_press_notifications]` |
 | `assets/src/scss/admin/notifications-admin-bar.scss` | Bell styles scoped to the wp-admin bar node |
 | `tests/Unit/TemplateHooks/Notification/ProfileNotificationsTableTest.php` | Profile table tests |
-| `tests/Unit/TemplateHooks/Admin/Notifications/AdminNotificationsTemplateTest.php` | Admin-only rendering tests |
+| `tests/Unit/TemplateHooks/Notification/UserNotificationsTemplateTest.php` | Admin-only rendering tests |
 
 ## Files to modify
 | File | Change |
@@ -118,7 +118,7 @@
 | `config/wp-menus.php` | Notifications menu and `operations` group |
 | `config/course-builder/menus.php` | Admin-only Notifications menu |
 | `inc/admin/class-lp-admin-assets.php` | Admin screen script and style |
-| `assets/src/js/frontend/profile/notifications.js` | Make `ProfileNotifications` safe to extend |
+| `assets/src/js/frontend/user-notifications-manager.js` | Make `ProfileNotifications` safe to extend |
 
 ## Verification
 - Every step includes its own verification gate; do not build above Step 1 until actual activation/upgrade checks pass.

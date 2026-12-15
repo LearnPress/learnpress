@@ -98,7 +98,7 @@ module.exports = {
 		'./assets/js/dist/frontend/ai-assistant': './assets/src/js/frontend/ai-assistant.js',
 		'./assets/js/dist/frontend/course-notes': './assets/src/js/frontend/course-notes.js',
 		'./assets/js/dist/frontend/notifications': './assets/src/js/frontend/notifications.js',
-		'./assets/js/dist/frontend/profile-notifications': './assets/src/js/frontend/profile/notifications.js',
+		'./assets/js/dist/frontend/user-notifications-manager': './assets/src/js/frontend/user-notifications-manager.js',
 		'./assets/js/dist/blocks/notifications': './assets/src/apps/js/blocks/notifications/index.js',
 
 		// Block Gutenberg

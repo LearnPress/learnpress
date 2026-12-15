@@ -131,7 +131,7 @@ Titles are not stored, so search works on the **course name**, resolved from the
 The administrator sees **their own** notifications in wp-admin and in Course Builder, like the Profile tab.
 
 - [ ] Menu "Notifications" in `config/wp-menus.php` after `student-notes` / `student_notes`, capability `manage_options`
-- [ ] `AdminNotificationsTemplate`, cloned from `ProfileNotificationsTemplate`, loaded via `TemplateAJAX`; same query (session user), JS and AJAX actions as the Profile tab
+- [ ] `UserNotificationsTemplate`, cloned from `ProfileNotificationsTemplate`, loaded via `TemplateAJAX`; same query (session user), JS and AJAX actions as the Profile tab
 - [ ] Search, status, type and course filters (`AdminInputSearchCourseSuggest`; payload course or order item); newest first
 - [ ] Row actions view, mark read, mark unread, delete (archive); bulk mark as read and delete
 - [ ] `render_html_notifications()` and the page output require `ROLE_ADMINISTRATOR`
@@ -167,7 +167,7 @@ The administrator sees **their own** notifications in wp-admin and in Course Bui
 - `inc/TemplateHooks/Notification/NotificationTemplate.php` — new
 - `inc/TemplateHooks/Profile/ProfileNotificationsTemplate.php` + `config/profile-tabs.php` + `config/settings/permalink.php` — Profile tab & endpoint slug setting
 - `config/wp-menus.php` — wp-admin menu and `operations` group
-- `inc/TemplateHooks/Admin/Notifications/AdminNotificationsTemplate.php` — new (own notifications, admin only)
+- `inc/TemplateHooks/Notification/UserNotificationsTemplate.php` — new (own notifications, admin only)
 - `config/course-builder/menus.php` — admin-only Course Builder menu
 - `inc/admin/class-lp-admin-assets.php` — admin page assets
 - `inc/Shortcodes/NotificationsShortcode.php` — shortcode
@@ -176,7 +176,7 @@ The administrator sees **their own** notifications in wp-admin and in Course Bui
 - `inc/Gutenberg/` + `config/gutenberg/block-elements.php` — block
 - `inc/ExternalPlugin/Elementor/` + `lp-elementor-widgets-config.php` — Elementor widget
 - `inc/class-lp-assets.php` + `webpack.config.js` — register build entry and conditionally enqueue JS/CSS
-- `assets/src/js/frontend/notifications.js`, `assets/src/js/frontend/profile/notifications.js` — JS
+- `assets/src/js/frontend/notifications.js`, `assets/src/js/frontend/user-notifications-manager.js` — JS
 - `assets/src/scss/frontend/notifications.scss`, `assets/src/scss/admin/notifications-admin-bar.scss` — styles
 - `tests/Unit/...` — tests for the DB, Model and Service methods
 
@@ -209,7 +209,7 @@ The administrator sees **their own** notifications in wp-admin and in Course Bui
 - 2026-12-02 — Hook, expiry & retention defaults: `learn-press/notification/created` fires after recipient attachment with `( int $notification_id, int[] $inserted_user_ids, array $payload, string $type )` (only newly inserted user IDs); daily WP-Cron cleans archived rows older than 30 days and orphans in bounded batches of 500 rows (filterable)
 
 ## Changes
-- 2026-12-15 — Admin and Profile screens share one markup (owned by `AdminNotificationsTemplate`), so Profile rows also have "mark unread". The wp-admin bell shows on phones.
+- 2026-12-15 — Admin and Profile screens share one markup (owned by `UserNotificationsTemplate`), so Profile rows also have "mark unread". The wp-admin bell shows on phones.
 - 2026-12-15 — Notifications widget: "List position" setting (shortcode already had `position`).
 - 2026-12-15 — Notifications block: "List position" setting.
 - 2026-12-15 — Bell styling fixes in wp-admin bar and nav menus; shortcode moved fully to `NotificationsShortcode`.

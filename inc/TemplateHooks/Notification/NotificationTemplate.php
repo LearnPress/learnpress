@@ -13,11 +13,12 @@
 namespace LearnPress\TemplateHooks\Notification;
 
 use Exception;
+use LearnPress\CourseBuilder\CourseBuilder;
 use LearnPress\Helpers\Singleton;
 use LearnPress\Helpers\Template;
 use LearnPress\Models\Notification\NotificationUserModel;
+use LearnPress\Models\UserModel;
 use LearnPress\Services\NotificationService;
-use LearnPress\TemplateHooks\Profile\ProfileNotificationsTemplate;
 use LearnPress\TemplateHooks\TemplateAJAX;
 use LearnPress\Models\Notification\NotificationMessageModel;
 use LP_Debug;
@@ -49,7 +50,6 @@ class NotificationTemplate {
 
 	public function allow_callback( array $callbacks ): array {
 		$callbacks[] = self::class . ':' . self::LIST_METHOD;
-		$callbacks[] = ProfileNotificationsTemplate::class . ':' . ProfileNotificationsTemplate::TABLE_METHOD;
 
 		return $callbacks;
 	}
@@ -210,7 +210,9 @@ class NotificationTemplate {
 
 		$components = array(
 			'wrapper' => sprintf(
-				'<div class="lp-notifications" data-notification-instance="%1$s" data-msg="%2$s">',
+				'<div class="lp-notifications"
+					data-notification-instance="%1$s"
+					data-msg="%2$s">',
 				esc_attr( $instance_id ),
 				/* translators: %d: number of unread notifications. */
 				esc_attr__( 'You have %d unread notifications', 'learnpress' )
@@ -629,13 +631,25 @@ class NotificationTemplate {
 	}
 
 	/**
-	 * URL of the current user's private Profile notifications tab, or '' when unavailable.
-	 * Built for the logged-in user (not the profile being viewed) and by tab key:
-	 * get_tab_link() resolves the custom endpoint slug itself.
+	 * "View All Notifications" URL, for an administrator: the wp-admin page inside wp-admin, the
+	 * Notifications tab inside Course Builder. Otherwise the current user's private Profile
+	 * notifications tab ('' when unavailable).
+	 * The Profile link is built for the logged-in user (not the profile being viewed) and by
+	 * tab key: get_tab_link() resolves the custom endpoint slug itself.
 	 *
 	 * @return string
 	 */
 	protected function get_profile_notifications_url(): string {
+		if ( current_user_can( UserModel::ROLE_ADMINISTRATOR ) ) {
+			if ( is_admin() ) {
+				return admin_url( 'admin.php?page=' . UserNotificationsTemplate::PAGE_SLUG );
+			}
+
+			if ( get_query_var( CourseBuilder::QUERY_VAR_IS_COURSE_BUILDER ) ) {
+				return CourseBuilder::get_tab_link( UserNotificationsTemplate::CB_SLUG );
+			}
+		}
+
 		try {
 			return (string) LP_Profile::instance( get_current_user_id() )->get_tab_link( 'notifications' );
 		} catch ( Throwable $e ) {

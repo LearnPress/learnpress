@@ -8,7 +8,7 @@ use Brain\Monkey\Functions;
 use LearnPress\Models\CourseModel;
 use LearnPress\Models\Notification\NotificationUserModel;
 use LearnPress\Services\NotificationService;
-use LearnPress\TemplateHooks\Profile\ProfileNotificationsTemplate;
+use LearnPress\TemplateHooks\Notification\UserNotificationsTemplate;
 use LearnPress\Tests\Helpers\BrainMonkeyTestCase;
 use Mockery;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
@@ -16,7 +16,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use ReflectionProperty;
 
 /**
- * Profile notifications tab: AJAX table callback.
+ * Profile notifications tab: the shared AJAX table callback (screen `profile`).
  *
  * @runTestsInSeparateProcesses
  * @preserveGlobalState disabled
@@ -41,6 +41,7 @@ class ProfileNotificationsTableTest extends BrainMonkeyTestCase {
 
 		Functions\when( 'apply_filters' )->returnArg( 2 );
 		Functions\when( 'get_current_user_id' )->justReturn( 7 );
+		Functions\when( 'current_user_can' )->justReturn( false );
 		Functions\when( 'wp_kses_post' )->returnArg( 1 );
 		Functions\when( 'wp_kses_allowed_html' )->justReturn( array() );
 		Functions\when( 'wp_kses' )->returnArg( 1 );
@@ -89,7 +90,7 @@ class ProfileNotificationsTableTest extends BrainMonkeyTestCase {
 		Functions\when( 'is_user_logged_in' )->justReturn( false );
 		$this->service->shouldNotReceive( 'get_page' );
 
-		$response = ProfileNotificationsTemplate::html_table_notifications( array() );
+		$response = UserNotificationsTemplate::render_html_notifications( array( 'noti_screen' => 'profile' ) );
 
 		$this->assertSame( 'error', $response->status );
 		$this->assertStringContainsString( 'learn-press-message error', $response->content );
@@ -112,8 +113,9 @@ class ProfileNotificationsTableTest extends BrainMonkeyTestCase {
 			)
 		);
 
-		$html = ProfileNotificationsTemplate::html_table_notifications(
+		$html = UserNotificationsTemplate::render_html_notifications(
 			array(
+				'noti_screen'   => 'profile',
 				'noti_status'   => 'bogus',
 				'noti_type'     => 'course_finished',
 				'noti_per_page' => 999,
@@ -141,7 +143,7 @@ class ProfileNotificationsTableTest extends BrainMonkeyTestCase {
 			)
 		);
 
-		$html = ProfileNotificationsTemplate::html_table_notifications( array() )->content;
+		$html = UserNotificationsTemplate::render_html_notifications( array( 'noti_screen' => 'profile' ) )->content;
 
 		$this->assertStringContainsString( 'learn-press-message info', $html );
 		$this->assertStringNotContainsString( '<table', $html );

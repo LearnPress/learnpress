@@ -1,0 +1,244 @@
+/**
+ * Users' notifications list (Profile tab, wp-admin page, Course Builder tab): filter form, table and
+ * numbered pagination. Standalone stylesheet, loaded without the bell stylesheet (notifications.scss);
+ * the lp-icon font comes from the `learnpress-widgets` dependency, never @import "../lp-icon-font" here.
+ * Rows keep the `lp-notification-item*` classes the script acts on, so the few item rules the table
+ * needs are repeated here.
+ *
+ * @since 4.5.2
+ */
+@import "../variables";
+@import "../tooltip";
+@import "../mixin";
+@import "../formFilter";
+@import "../buttons";
+@import "../input_search_suggest"; // Course filter of the admin and Course Builder screens.
+
+.lp-profile-notifications {
+	display: block;
+
+	// Filter / Reset / bulk / row buttons: flat, so themes do not restyle them.
+	&__bulk button {
+		padding: 8px 16px;
+		border: 0;
+		border-radius: 8px;
+		background: #FAF6FE;
+		color: #712DB3;
+		font-weight: 500;
+		cursor: pointer;
+
+		&:hover,
+		&:focus {
+			background: #712DB3;
+			color: $color-white;
+		}
+	}
+
+	&__count {
+		margin: 0 0 12px;
+		color: $text-color-meta;
+		font-size: $font-size-small;
+	}
+
+	&__bulk:not([hidden]) {
+		display: flex;
+		gap: 8px;
+		margin-bottom: 12px;
+	}
+
+	.lp-table-wrap {
+		overflow-x: auto;
+		border: 1px solid $border-color;
+		border-radius: 12px;
+		background: $color-white;
+	}
+
+	table.lp-profile-notifications__table {
+		width: 100%;
+		margin: 0;
+		border: 0;
+		border-collapse: collapse;
+
+		th,
+		td {
+			padding: 14px 16px;
+			border: 0;
+			border-bottom: 1px solid $border-color;
+			text-align: left;
+			vertical-align: middle;
+		}
+
+		th {
+			background: $bg-grey;
+			font-weight: 600;
+		}
+
+		tbody tr:last-child td {
+			border-bottom: 0;
+		}
+
+		.lp-col-check {
+			width: 24px;
+		}
+
+		.lp-col-info {
+			width: 100%;
+			max-width: 0;
+			min-width: 220px;
+		}
+
+		.lp-col-date {
+			white-space: nowrap;
+			font-size: $font-size-label;
+		}
+
+		// Rows reuse the item classes for the script: drop the list look.
+		tr.lp-notification-item {
+			position: static;
+			padding: 0;
+
+			&::after {
+				content: none;
+			}
+		}
+
+		tr.lp-notification-item--unread {
+			//background: $lp-notification-unread;
+
+			.lp-notification-item__title {
+				padding-right: 0;
+			}
+		}
+	}
+
+	&__type {
+		display: inline-block;
+		padding: 6px 14px;
+		border-radius: 10px;
+		background: #F7F7F7;
+		white-space: nowrap;
+	}
+
+	&__status {
+		white-space: nowrap;
+
+		&::before {
+			content: "";
+			display: inline-block;
+			width: 8px;
+			height: 8px;
+			margin-right: 8px;
+			border-radius: 50%;
+			background: $border-color;
+		}
+
+		&.is-unread {
+			display: none;
+			color: #2E91FA;
+
+			&::before {
+				background: #2E91FA;
+			}
+		}
+	}
+
+	.lp-notification-item--unread &__status {
+		&.is-unread {
+			display: inline;
+		}
+
+		&.is-read {
+			display: none;
+		}
+	}
+
+	&__actions {
+		display: flex;
+		gap: 8px;
+
+		a.lp-button {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 40px;
+			height: 40px;
+			padding: 0;
+			border: 0;
+			border-radius: 10px;
+			background: $bg-grey;
+			color: $text-color-meta;
+			text-decoration: none;
+
+			&:hover,
+			&:focus {
+				color: $color-primary;
+			}
+		}
+	}
+
+	.learn-press-pagination {
+		margin-top: 24px;
+		text-align: center;
+	}
+}
+
+// Row states, shared with the bell items: pending request, read state decides which toggle shows.
+.lp-profile-notifications {
+	.lp-notification-item[data-pending] {
+		opacity: 0.6;
+		pointer-events: none;
+	}
+
+	.lp-notification-item--unread .lp-notification-item__mark-unread,
+	.lp-notification-item:not(.lp-notification-item--unread) .lp-notification-item__mark-read {
+		display: none !important;
+	}
+
+	// Title / description: one line, cut with an ellipsis.
+	.lp-notification-item__title,
+	.lp-notification-item__desc {
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+
+	.lp-notification-item__title {
+		font-size: 15px;
+		font-weight: 600;
+		color: #111111;
+	}
+
+	.lp-notification-item__desc {
+		margin-top: 2px;
+		color: #4F4F4F;
+		font-size: $font-size-label;
+	}
+
+	// Error of a failed row action.
+	.lp-notifications__error {
+		padding: 24px 16px;
+		color: $text-color-meta;
+		text-align: center;
+	}
+
+	// Tooltips of the row buttons: above the table, hidden while the button shows its spinner.
+	.lp-tooltip::after {
+		z-index: 100;
+	}
+
+	.lp-button.lp-tooltip.loading::after {
+		display: none;
+	}
+
+	// Themes underline and ring focused links; mouse click leaves no ring, keyboard focus keeps it.
+	a:focus {
+		text-decoration: none !important;
+	}
+
+	a:focus:not(:focus-visible),
+	a:focus:not(:focus-visible) img,
+	button:focus:not(:focus-visible) {
+		outline: 0 !important;
+		box-shadow: none;
+	}
+}

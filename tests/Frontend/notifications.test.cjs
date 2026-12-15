@@ -16,20 +16,24 @@ const resetForm = utils
 	.slice( utils.indexOf( 'export const resetForm =' ), utils.indexOf( '/**\n * Event trigger' ) )
 	.replace( 'export const', 'const' );
 // Strip ESM syntax for vm eval.
-const profileSource = read( 'assets/src/js/frontend/profile/notifications.js' )
+const profileSource = read( 'assets/src/js/frontend/user-notifications-manager.js' )
 	.replace( /^export /gm, '' )
-	.replace( /^import .*$/gm, '' );
+	.replace( /^import .*$/gm, '' )
+	.replace( /^new ProfileNotifications\(\)\.init\(\);\s*$/m, '' ); // strip auto-init, tests call init()
+// The manager alone (a page without the bell script): same stripped source, no store.
+const managerOnlySource = events + resetForm + '\nlpUtils.eventHandlers = eventHandlers;\nlpUtils.resetForm = resetForm;\n' +
+	'{\n' + profileSource + '\nglobalThis.ProfileNotifications = ProfileNotifications;\n}\n';
+// Each script is its own module in the bundles: a block keeps their top-level constants apart here.
 const source =
 	events +
 	resetForm +
 	'\nlpUtils.eventHandlers = eventHandlers;\nlpUtils.resetForm = resetForm;\n' +
-	profileSource +
-	'\nglobalThis.ProfileNotifications = ProfileNotifications;\n' +
+	'{\n' + profileSource + '\nglobalThis.ProfileNotifications = ProfileNotifications;\n}\n{\n' +
 	read( 'assets/src/js/frontend/notifications.js' )
 		.replace( /^export /gm, '' ) // strip ESM exports for vm eval
 		.replace( /^import .*$/gm, '' )
 		.split( 'const lpNotifications = new Notifications();' )[ 0 ] + // strip auto-init
-	'\nglobalThis.lpNotifications = new Notifications();';
+	'\nglobalThis.lpNotifications = new Notifications();\n}';
 
 const BELL_HTML = ( id ) => `
 	<div class="lp-notifications" data-notification-instance="${ id }">
@@ -69,7 +73,7 @@ const ITEMS = ( ids, unread = true ) =>
 /**
  * @param {object} opts html, responses: array of {status, data} or Error for fetchAJAX queue.
  */
-function setup( t, { html = '', responses = [] } ) {
+function setup( t, { html = '', responses = [], code = source } ) {
 	const dom = new JSDOM( html, { url: 'http://localhost/' } );
 	t.after( () => dom.window.close() );
 
@@ -137,7 +141,7 @@ function setup( t, { html = '', responses = [] } ) {
 	context.window.lpAJAXG = lpAJAXG;
 	context.window.IntersectionObserver = context.IntersectionObserver;
 	vm.createContext( context );
-	vm.runInContext( source, context );
+	vm.runInContext( code, context );
 
 	return { dom, calls, lpNotifications: context.lpNotifications, observed, context };
 }
@@ -951,7 +955,7 @@ test( 'profile table: select all shows bulk buttons, bulk delete removes every c
 		<table><tbody>${ row( 1 ) }${ row( 2 ) }</tbody></table></div>`;
 	const { context, calls } = setup( t, { html } );
 	context.lpNotifications.init();
-	new context.ProfileNotifications( context.lpNotifications ).init();
+	new context.ProfileNotifications().init();
 	const { document } = context;
 
 	document.querySelector( '.lp-profile-notifications__check-all' ).click();
@@ -983,7 +987,7 @@ test( 'profile table: deleting a row needs no confirm and refetches the same pag
 		<tr class="lp-notification-item" data-notification-id="2"><td></td></tr></tbody></table></div></div>`;
 	const { context, calls } = setup( t, { html } );
 	context.lpNotifications.init();
-	new context.ProfileNotifications( context.lpNotifications ).init();
+	new context.ProfileNotifications().init();
 	context.dialog.confirm = false; // A single row never asks.
 
 	context.document.querySelector( '.lp-notification-item__delete' ).click();
@@ -1007,7 +1011,7 @@ test( 'profile filter: submit and reset refetch page 1 through .lp-target', asyn
 	const responses = [ { status: 'success', data: {} }, { status: 'success', data: { content: form + 'filtered' } } ];
 	const { context, calls } = setup( t, { html, responses } );
 	context.lpNotifications.init();
-	new context.ProfileNotifications( context.lpNotifications ).init();
+	new context.ProfileNotifications().init();
 	const { document } = context;
 	const target = document.querySelector( '.lp-target' );
 
@@ -1027,4 +1031,54 @@ test( 'profile filter: submit and reset refetch page 1 through .lp-target', asyn
 	assert.equal( sent.noti_status, '' );
 	assert.equal( sent.noti_course, '' );
 	assert.equal( sent.noti_per_page, 0 );
+} );
+
+test( 'user notifications manager works alone: row delete, mark read and control links need no bell script', async ( t ) => {
+	const html = `<div class="lp-notifications lp-profile-notifications" data-notification-instance="p">
+		<div class="lp-target" data-send='{"args":{"paged":1},"callback":{}}'><table class="lp-profile-notifications__table"><tbody>
+		<tr class="lp-notification-item lp-notification-item--unread" data-notification-id="1"><td>
+			<a href="#" role="button" class="lp-notification-item__mark-read">r</a>
+			<a href="#" role="button" class="lp-notification-item__delete">x</a></td></tr>
+		<tr class="lp-notification-item" data-notification-id="2"><td></td></tr></tbody></table></div></div>`;
+	const { context, calls } = setup( t, {
+		html,
+		code: managerOnlySource,
+		responses: [ { status: 'success', data: { count: 1 } }, { status: 'success', data: { count: 0 } } ],
+	} );
+	assert.equal( context.lpNotifications, undefined, 'no bell script in this page' );
+	new context.ProfileNotifications().init();
+	const { document } = context;
+	const row = document.querySelector( '.lp-notification-item' );
+
+	// href="#" never navigates, the row turns read.
+	const read = document.querySelector( '.lp-notification-item__mark-read' );
+	const ev = new context.window.MouseEvent( 'click', { bubbles: true, cancelable: true } );
+	read.dispatchEvent( ev );
+	await flush();
+	assert.equal( ev.defaultPrevented, true );
+	assert.equal( calls[ 0 ].action, 'notification_mark_read' );
+	assert.equal( row.classList.contains( 'lp-notification-item--unread' ), false );
+
+	document.querySelector( '.lp-notification-item__delete' ).click();
+	await flush();
+	await flush();
+	assert.equal( calls.filter( ( c ) => 'notification_delete' === c.action ).length, 1 );
+	// The table is refetched after the delete (the stub answers with an empty page).
+	assert.equal( calls.filter( ( c ) => 'load_content_via_ajax' === c.action ).length, 1 );
+} );
+
+test( 'with the bell script too, a table row action runs once, not twice', async ( t ) => {
+	const html = `<div class="lp-notifications lp-profile-notifications" data-notification-instance="p">
+		<div class="lp-target" data-send='{"args":{"paged":1},"callback":{}}'><table class="lp-profile-notifications__table"><tbody>
+		<tr class="lp-notification-item lp-notification-item--unread" data-notification-id="1"><td>
+			<a href="#" role="button" class="lp-notification-item__mark-read">r</a></td></tr></tbody></table></div></div>`;
+	const { context, calls } = setup( t, { html, responses: [ { status: 'success', data: { count: 1 } } ] } );
+	context.lpNotifications.init();
+	new context.ProfileNotifications().init();
+	const before = calls.length;
+
+	context.document.querySelector( '.lp-notification-item__mark-read' ).click();
+	await flush();
+
+	assert.equal( calls.slice( before ).filter( ( c ) => 'notification_mark_read' === c.action ).length, 1 );
 } );

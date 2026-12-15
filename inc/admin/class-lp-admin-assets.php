@@ -618,9 +618,9 @@ class LP_Admin_Assets extends LP_Abstract_Assets {
 					'',
 					array( 'strategy' => 'defer' )
 				),
-				'lp-profile-notifications'  => new LP_Asset_Key(
-					$this->url( 'js/dist/frontend/profile-notifications' . self::$_min_assets . '.js' ),
-					array( 'lp-notifications' ),
+				'lp-user-notifications-manager' => new LP_Asset_Key(
+					$this->url( 'js/dist/frontend/user-notifications-manager' . self::$_min_assets . '.js' ),
+					array( 'lp-load-ajax' ),
 					array( 'learnpress_page_learn-press-notifications' ),
 					0,
 					0,
@@ -746,6 +746,12 @@ class LP_Admin_Assets extends LP_Abstract_Assets {
 				// Icon font and input suggest styles come from learn-press-admin.
 				'lp-notifications'      => new LP_Asset_Key(
 					$this->url( 'css/frontend/notifications' . $is_rtl . self::$_min_assets . '.css' ),
+					array(),
+					array( 'learnpress_page_learn-press-notifications' ),
+					0
+				),
+				'lp-user-notifications-manager' => new LP_Asset_Key(
+					$this->url( 'css/frontend/user-notifications-manager' . $is_rtl . self::$_min_assets . '.css' ),
 					array(),
 					array( 'learnpress_page_learn-press-notifications' ),
 					0

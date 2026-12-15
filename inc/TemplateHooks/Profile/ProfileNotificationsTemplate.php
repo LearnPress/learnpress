@@ -14,23 +14,21 @@ namespace LearnPress\TemplateHooks\Profile;
 
 use Exception;
 use LearnPress\Helpers\Singleton;
-use LearnPress\Helpers\Template;
-use LearnPress\TemplateHooks\Admin\Notifications\AdminNotificationsTemplate;
-use LearnPress\TemplateHooks\Notification\NotificationTemplate;
-use LearnPress\TemplateHooks\TemplateAJAX;
+use LearnPress\TemplateHooks\Notification\UserNotificationsTemplate;
 use LP_Profile;
-use stdClass;
-use Throwable;
 
 defined( 'ABSPATH' ) || exit;
 
 class ProfileNotificationsTemplate {
 	use Singleton;
 
-	const TABLE_METHOD = 'html_table_notifications';
-
 	public function init(): void {
-		add_filter( 'learn-press/get-profile-tabs', array( $this, 'display_profile_tab' ), 10, 3 );
+		add_filter(
+			'learn-press/get-profile-tabs',
+			array( $this, 'display_profile_tab' ),
+			10,
+			3
+		);
 	}
 
 	/**
@@ -58,8 +56,7 @@ class ProfileNotificationsTemplate {
 	}
 
 	/**
-	 * Owner-only tab content: title + shell. The filter and table are personal data,
-	 * so they are fetched by AJAX and never printed into a cacheable page.
+	 * Owner-only tab content: the shared notifications list, without a heading.
 	 *
 	 * @return string
 	 * @throws Exception
@@ -70,43 +67,6 @@ class ProfileNotificationsTemplate {
 			return '';
 		}
 
-		NotificationTemplate::enqueue_assets();
-		wp_enqueue_script( 'lp-profile-notifications' );
-
-		return AdminNotificationsTemplate::html_shell(
-			sprintf( '<h2 class="lp-profile-notifications__title">%s</h2>', esc_html__( 'Notifications', 'learnpress' ) ),
-			array(),
-			self::class,
-			self::TABLE_METHOD
-		);
-	}
-
-	/**
-	 * AJAX callback: filter form, result count, table and pagination of the current user.
-	 *
-	 * @param array<string, mixed> $args noti_type, noti_status, noti_per_page, paged.
-	 *
-	 * @return stdClass { content, status?, message? }
-	 */
-	public static function html_table_notifications( array $args ): stdClass {
-		$response = new stdClass();
-
-		try {
-			if ( ! is_user_logged_in() ) {
-				throw new Exception( __( 'Please log in.', 'learnpress' ) );
-			}
-
-			$response->content = AdminNotificationsTemplate::html_list(
-				AdminNotificationsTemplate::get_query( $args ),
-				(string) LP_Profile::instance( get_current_user_id() )->get_tab_link( 'notifications' )
-			);
-		} catch ( Throwable $e ) {
-			// LoadContentViaAjax shows `message` (not `content`) when status is error.
-			$response->status  = 'error';
-			$response->message = $e->getMessage();
-			$response->content = Template::print_message( $e->getMessage(), 'error', false );
-		}
-
-		return $response;
+		return UserNotificationsTemplate::instance()->html_content( UserNotificationsTemplate::PROFILE_SCREEN );
 	}
 }

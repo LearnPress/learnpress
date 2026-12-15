@@ -72,6 +72,10 @@ class NotificationIntegrationsTest extends BrainMonkeyTestCase {
 	protected function setUp(): void {
 		parent::setUp();
 
+		// Frontend, not an administrator: "View All" goes to the Profile tab.
+		Functions\when( 'is_admin' )->justReturn( false );
+		Functions\when( 'current_user_can' )->justReturn( false );
+
 		Functions\when( 'apply_filters' )->returnArg( 2 );
 		Functions\when( 'htmlentities2' )->returnArg( 1 );
 		Functions\when( 'wp_kses_post' )->returnArg( 1 );

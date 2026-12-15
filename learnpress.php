@@ -106,9 +106,9 @@ use LearnPress\TemplateHooks\Profile\ProfileOrderTemplate;
 use LearnPress\TemplateHooks\Profile\ProfileQuizzesTemplate;
 use LearnPress\TemplateHooks\Profile\ProfileStudentEnrolledTemplate;
 use LearnPress\TemplateHooks\Profile\ProfileNotesTemplate;
-use LearnPress\TemplateHooks\Profile\ProfileNotificationsTemplate;
 use LearnPress\TemplateHooks\Notification\NotificationTemplate;
-use LearnPress\TemplateHooks\Admin\Notifications\AdminNotificationsTemplate;
+use LearnPress\TemplateHooks\Profile\ProfileNotificationsTemplate;
+use LearnPress\TemplateHooks\Notification\UserNotificationsTemplate;
 use LearnPress\TemplateHooks\Profile\ProfileStudentStatisticsTemplate;
 use LearnPress\TemplateHooks\Course\CourseAIAssistantTemplate;
 use LearnPress\TemplateHooks\Course\CourseNoteTemplate;
@@ -433,7 +433,7 @@ if ( ! class_exists( 'LearnPress' ) ) {
 			ProfileNotesTemplate::instance();
 			ProfileNotificationsTemplate::instance();
 			NotificationTemplate::instance();
-			AdminNotificationsTemplate::instance();
+			UserNotificationsTemplate::instance();
 
 			// Admin template hooks.
 			AdminEditCurriculumTemplate::instance();

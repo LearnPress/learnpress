@@ -13,7 +13,6 @@ use LearnPress\Helpers\Template;
 use LearnPress\Models\CourseModel;
 use LearnPress\Models\UserItems\UserCourseModel;
 use LearnPress\Models\UserItems\UserItemModel;
-use LearnPress\TemplateHooks\Notification\NotificationTemplate;
 use LearnPress\TemplateHooks\UserItem\UserCourseTemplate;
 use LearnPress\Models\UserModel;
 use LearnPress\TemplateHooks\Instructor\SingleInstructorTemplate;
@@ -123,17 +122,12 @@ class SingleCourseModernLayout {
 			$this->singleCourseTemplate->html_instructor( $course )
 		);
 
-		$html_notify = NotificationTemplate::instance()->html_icon_notification(
-			[ 'position' => 'bottom-right' ]
-		);
-
 		$header_sections = apply_filters(
 			'learn-press/single-course/modern/header/sections',
 			[
 				'wrapper_header'              => '<div class="lp-single-course__header">',
 				'wrapper_container'           => '<div class="lp-single-course__header__inner">',
 				'breadcrumb'                  => Template::html_breadcrumb(),
-				'notify'                      => $html_notify,
 				'title'                       => $this->singleCourseTemplate->html_title( $course, 'h1' ),
 				'wrapper_instructor_cate'     => '<div class="course-instructor-category">',
 				'instructor'                  => $html_instructor,

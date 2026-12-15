@@ -1,15 +1,15 @@
 <?php
 /**
- * The administrator's own notifications: wp-admin page and Course Builder tab.
+ * A user's own notifications list: Profile tab, wp-admin page and Course Builder tab.
  *
- * Owns the shell, filter and table markup; the Profile tab reuses them. Only the course filter
- * is specific to this screen.
+ * One shell, filter, table and AJAX callback for all three screens. Only the course filter
+ * is specific to administrators.
  *
  * @since 4.5.2
  * @version 1.0.0
  */
 
-namespace LearnPress\TemplateHooks\Admin\Notifications;
+namespace LearnPress\TemplateHooks\Notification;
 
 use Exception;
 use LearnPress\CourseBuilder\CourseBuilder;
@@ -22,26 +22,30 @@ use LearnPress\Services\NotificationService;
 use LearnPress\TemplateHooks\Admin\AdminTemplate;
 use LearnPress\TemplateHooks\Admin\InputSuggest\AdminInputSearchCourseSuggest;
 use LearnPress\TemplateHooks\Admin\InputSuggest\AdminInputSearchSuggest;
-use LearnPress\TemplateHooks\Notification\NotificationTemplate;
 use LearnPress\TemplateHooks\Table\TableListTemplate;
 use LearnPress\TemplateHooks\TemplateAJAX;
+use LP_Profile;
 use stdClass;
 use Throwable;
 
 defined( 'ABSPATH' ) || exit;
 
-class AdminNotificationsTemplate {
+class UserNotificationsTemplate {
 	use Singleton;
 
 	const PAGE_SLUG        = 'learn-press-notifications';
 	const CB_SLUG          = 'notifications';
+	const PROFILE_SCREEN   = 'profile';
 	const TABLE_METHOD     = 'render_html_notifications';
 	const PER_PAGE         = 20;
 	const PER_PAGE_OPTIONS = array( 10, 20, 50 );
 
 	public function init(): void {
 		add_filter( 'lp/rest/ajax/allow_callback', array( $this, 'allow_callback' ) );
-		add_action( 'learn-press/course-builder/' . self::CB_SLUG . '/layout', array( $this, 'course_builder_layout' ) );
+		add_action(
+			'learn-press/course-builder/' . self::CB_SLUG . '/layout',
+			array( $this, 'course_builder_layout' )
+		);
 	}
 
 	public function allow_callback( array $callbacks ): array {
@@ -69,48 +73,48 @@ class AdminNotificationsTemplate {
 	 * Course Builder tab. `admin_only` of the menu only hides the link, html_content() checks again.
 	 */
 	public function course_builder_layout() {
-		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-		echo $this->html_content( self::CB_SLUG );
-	}
-
-	/**
-	 * Shell: the filter and table are personal data, fetched by AJAX.
-	 *
-	 * @param string $screen '' for wp-admin, self::CB_SLUG for Course Builder.
-	 *
-	 * @return string Empty for non-administrators.
-	 */
-	public function html_content( string $screen = '' ): string {
-		if ( ! current_user_can( UserModel::ROLE_ADMINISTRATOR ) ) {
-			return '';
+		$content = $this->html_content( self::CB_SLUG );
+		if ( '' === $content ) {
+			return;
 		}
 
-		// The filter arrives by AJAX, so its scripts are enqueued with the page.
-		wp_enqueue_style( 'lp-notifications' );
-		wp_enqueue_script( AdminInputSearchSuggest::SCRIPT_HANDLE );
-		wp_enqueue_script( 'lp-profile-notifications' );
-
-		return self::html_shell(
-			'' === $screen ? '' : sprintf( '<h2 class="lp-profile-notifications__title">%s</h2>', esc_html__( 'Notifications', 'learnpress' ) ),
-			array( 'noti_screen' => $screen ),
-			self::class,
-			self::TABLE_METHOD
+		// Same header as the other Course Builder tabs.
+		echo Template::combine_components( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			array(
+				'wrapper'     => '<div class="cb-tab-notifications">',
+				'header'      => '<div class="cb-tab-header">'
+					. sprintf( '<h2 class="lp-cb-tab__title">%s</h2>', esc_html__( 'Notifications', 'learnpress' ) )
+					. '</div>',
+				'content'     => $content,
+				'wrapper_end' => '</div>',
+			)
 		);
 	}
 
 	/**
-	 * Wrapper profile/notifications.js binds to, with the table loaded by AJAX. Shared with the Profile tab.
+	 * Content of the screen, without a heading: each screen prints its own. The filter and table are
+	 * personal data, so they are fetched by AJAX and never printed into a cacheable page.
 	 *
-	 * @param string $title  Heading HTML, '' for none.
-	 * @param array  $args   Extra args of the callback.
-	 * @param string $owner  Callback class.
-	 * @param string $method Callback method.
+	 * @param string $screen '' for wp-admin, self::CB_SLUG for Course Builder, self::PROFILE_SCREEN for the Profile tab.
 	 *
-	 * @return string
+	 * @return string Empty for guests, and on the admin screens for non-administrators.
 	 */
-	public static function html_shell( string $title, array $args, string $owner, string $method ): string {
+	public function html_content( string $screen = '' ): string {
+		$is_profile = self::PROFILE_SCREEN === $screen;
+		if ( $is_profile ? ! is_user_logged_in() : ! current_user_can( UserModel::ROLE_ADMINISTRATOR ) ) {
+			return '';
+		}
+
+		// The filter arrives by AJAX, so its scripts are enqueued with the page.
+		wp_enqueue_style( 'lp-user-notifications-manager' );
+		wp_enqueue_script( 'lp-user-notifications-manager' );
+		if ( ! $is_profile ) {
+			wp_enqueue_script( AdminInputSearchSuggest::SCRIPT_HANDLE );
+		}
+
 		// The filter and pagination are sent by JS in these args, never in the page URL.
-		$args += array(
+		$args = array(
+			'noti_screen'           => $screen,
 			'paged'                 => 1,
 			// Keep `paged` out of the page URL: WordPress reserves it.
 			'enableUpdateParamsUrl' => false,
@@ -125,7 +129,6 @@ class AdminNotificationsTemplate {
 					esc_attr__( 'Yes', 'learnpress' ),
 					esc_attr__( 'Cancel', 'learnpress' )
 				),
-				'title'   => $title,
 				'error'   => Template::print_message(
 					__( 'Could not update the notification. Please try again.', 'learnpress' ),
 					'error',
@@ -135,8 +138,8 @@ class AdminNotificationsTemplate {
 				'content' => TemplateAJAX::load_content_via_ajax(
 					$args,
 					array(
-						'class'  => $owner,
-						'method' => $method,
+						'class'  => self::class,
+						'method' => self::TABLE_METHOD,
 					)
 				),
 				'end'     => '</div>',
@@ -145,7 +148,8 @@ class AdminNotificationsTemplate {
 	}
 
 	/**
-	 * AJAX callback: filter form, result count, table and pagination. Administrator only.
+	 * AJAX callback: filter form, result count, table and pagination of the current user.
+	 * The course filter is for administrators, on the wp-admin and Course Builder screens only.
 	 *
 	 * @param array<string, mixed> $args noti_status, noti_per_page, noti_course (ID or text),
 	 *                                   noti_type, noti_screen, paged.
@@ -156,22 +160,30 @@ class AdminNotificationsTemplate {
 		$response = new stdClass();
 
 		try {
-			if ( ! current_user_can( UserModel::ROLE_ADMINISTRATOR ) ) {
-				throw new Exception( __( 'You do not have permission to manage notifications.', 'learnpress' ) );
+			if ( ! is_user_logged_in() ) {
+				throw new Exception( __( 'Please log in.', 'learnpress' ) );
 			}
 
-			$query = self::get_query( $args );
+			$query  = self::get_query( $args );
+			$screen = (string) ( $args['noti_screen'] ?? '' );
 
-			// The course field sends a course ID once a suggestion is picked, otherwise the typed text.
-			// Digits only = exact course ID, anything else = course name (LIKE).
-			$course                 = trim( sanitize_text_field( (string) ( $args['noti_course'] ?? '' ) ) );
-			$is_digits              = ctype_digit( $course );
-			$query['course_id']     = $is_digits ? (int) $course : 0;
-			$query['course_search'] = $is_digits ? '' : $course;
+			// Course filter: administrators, on their wp-admin and Course Builder screens.
+			if ( self::PROFILE_SCREEN !== $screen && current_user_can( UserModel::ROLE_ADMINISTRATOR ) ) {
+				// The course field sends a course ID once a suggestion is picked, otherwise the typed text.
+				// Digits only = exact course ID, anything else = course name (LIKE).
+				$course                 = trim( sanitize_text_field( (string) ( $args['noti_course'] ?? '' ) ) );
+				$is_digits              = ctype_digit( $course );
+				$query['course_id']     = $is_digits ? (int) $course : 0;
+				$query['course_search'] = $is_digits ? '' : $course;
+			}
 
-			$url = self::CB_SLUG === ( $args['noti_screen'] ?? '' )
-				? CourseBuilder::get_tab_link( self::CB_SLUG )
-				: admin_url( 'admin.php?page=' . self::PAGE_SLUG );
+			if ( self::PROFILE_SCREEN === $screen ) {
+				$url = (string) LP_Profile::instance( get_current_user_id() )->get_tab_link( 'notifications' );
+			} elseif ( self::CB_SLUG === $screen ) {
+				$url = CourseBuilder::get_tab_link( self::CB_SLUG );
+			} else {
+				$url = admin_url( 'admin.php?page=' . self::PAGE_SLUG );
+			}
 
 			$response->content = self::html_list( $query, $url );
 		} catch ( Throwable $e ) {
@@ -185,7 +197,7 @@ class AdminNotificationsTemplate {
 	}
 
 	/**
-	 * Sanitized filter of a request. Shared with the Profile tab.
+	 * Sanitized filter of a request.
 	 *
 	 * @param array<string, mixed> $args noti_type, noti_status, noti_per_page, paged.
 	 *
@@ -245,7 +257,7 @@ class AdminNotificationsTemplate {
 	}
 
 	/**
-	 * Filter form, built with the shared LearnPress filter helper. Submitted by profile/notifications.js.
+	 * Filter form, built with the shared LearnPress filter helper. Submitted by user-notifications-manager.js.
 	 *
 	 * @param array  $query Sanitized query; with course_id the course filter is shown.
 	 * @param string $url   Notifications screen URL.

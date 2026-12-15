@@ -40,6 +40,7 @@ class ProfileNotificationsTemplateTest extends BrainMonkeyTestCase {
 	protected function setUp(): void {
 		parent::setUp();
 
+		Functions\when( 'is_user_logged_in' )->justReturn( true );
 		Functions\when( 'apply_filters' )->returnArg( 2 );
 		Functions\when( 'wp_kses_post' )->returnArg( 1 );
 		Functions\when( 'htmlentities2' )->returnArg( 1 );
@@ -129,7 +130,8 @@ class ProfileNotificationsTemplateTest extends BrainMonkeyTestCase {
 		// Immediate load via the shared loader (not lazy first-open like the dropdown).
 		$this->assertStringContainsString( 'lp-load-ajax-element', $html );
 		$this->assertStringContainsString( 'lp-target', $html );
-		$this->assertStringContainsString( 'html_table_notifications', $html );
-		$this->assertStringContainsString( 'ProfileNotificationsTemplate', $html );
+		$this->assertStringContainsString( 'render_html_notifications', $html );
+		$this->assertStringContainsString( 'UserNotificationsTemplate', $html );
+		$this->assertStringContainsString( 'noti_screen', $html );
 	}
 }
