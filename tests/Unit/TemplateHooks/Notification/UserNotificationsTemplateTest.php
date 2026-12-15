@@ -47,8 +47,7 @@ class UserNotificationsTemplateTest extends BrainMonkeyTestCase {
 		$prop->setValue( null, $this->service );
 	}
 
-	public function test_guest_gets_error_and_no_query_and_non_administrator_gets_no_shell(): void {
-		Functions\when( 'current_user_can' )->justReturn( false );
+	public function test_guest_gets_error_and_no_query_and_no_shell(): void {
 		Functions\when( 'is_user_logged_in' )->justReturn( false );
 		Functions\when( 'wp_kses_post' )->returnArg( 1 );
 		Functions\when( 'wp_kses_allowed_html' )->justReturn( array() );
@@ -62,13 +61,13 @@ class UserNotificationsTemplateTest extends BrainMonkeyTestCase {
 		$this->assertSame( '', UserNotificationsTemplate::instance()->html_content() );
 	}
 
-	public function test_course_builder_layout_has_the_tab_header_and_nothing_for_non_administrators(): void {
-		Functions\when( 'current_user_can' )->justReturn( false );
+	public function test_course_builder_layout_has_the_tab_header_and_nothing_for_guests(): void {
+		Functions\when( 'is_user_logged_in' )->justReturn( false );
 		ob_start();
 		UserNotificationsTemplate::instance()->course_builder_layout();
 		$this->assertSame( '', ob_get_clean() );
 
-		Functions\when( 'current_user_can' )->justReturn( true );
+		Functions\when( 'is_user_logged_in' )->justReturn( true );
 		Functions\when( 'wp_enqueue_style' )->justReturn( null );
 		Functions\when( 'wp_enqueue_script' )->justReturn( null );
 		Functions\when( 'apply_filters' )->returnArg( 2 );
@@ -91,10 +90,9 @@ class UserNotificationsTemplateTest extends BrainMonkeyTestCase {
 		$this->assertLessThan( strpos( $html, 'lp-profile-notifications' ), strpos( $html, 'cb-tab-header' ) );
 	}
 
-	public function test_profile_screen_needs_login_only_and_prints_no_heading(): void {
-		Functions\when( 'current_user_can' )->justReturn( false );
+	public function test_content_needs_login_only_and_prints_no_heading(): void {
 		Functions\when( 'is_user_logged_in' )->justReturn( false );
-		$this->assertSame( '', UserNotificationsTemplate::instance()->html_content( UserNotificationsTemplate::PROFILE_SCREEN ) );
+		$this->assertSame( '', UserNotificationsTemplate::instance()->html_content() );
 
 		Functions\when( 'is_user_logged_in' )->justReturn( true );
 		Functions\when( 'wp_enqueue_style' )->justReturn( null );
@@ -110,7 +108,7 @@ class UserNotificationsTemplateTest extends BrainMonkeyTestCase {
 			}
 		);
 
-		$html = UserNotificationsTemplate::instance()->html_content( UserNotificationsTemplate::PROFILE_SCREEN );
+		$html = UserNotificationsTemplate::instance()->html_content();
 
 		$this->assertStringContainsString( 'lp-profile-notifications', $html );
 		$this->assertStringContainsString( 'render_html_notifications', $html );
@@ -130,45 +128,6 @@ class UserNotificationsTemplateTest extends BrainMonkeyTestCase {
 		$this->assert_course_query( '15', 15, '' );
 	}
 
-	/**
-	 * @dataProvider provider_no_course_filter
-	 */
-	public function test_course_filter_is_for_administrators_on_admin_screens_only( bool $is_admin, string $screen ): void {
-		Functions\when( 'current_user_can' )->justReturn( $is_admin );
-		Functions\when( 'is_user_logged_in' )->justReturn( true );
-		Functions\when( 'get_current_user_id' )->justReturn( 7 );
-		Functions\when( 'admin_url' )->returnArg( 1 );
-		$this->service->shouldReceive( 'get_page' )->once()->with(
-			7,
-			array(
-				'type'     => '',
-				'status'   => '',
-				'per_page' => 20,
-				'paged'    => 1,
-			)
-		)->andThrow( new \Exception( 'stop after the query args' ) );
-		Functions\when( 'wp_kses_post' )->returnArg( 1 );
-		Functions\when( 'wp_kses_allowed_html' )->justReturn( array() );
-		Functions\when( 'wp_kses' )->returnArg( 1 );
-		Functions\when( 'apply_filters' )->returnArg( 2 );
-
-		$response = UserNotificationsTemplate::render_html_notifications(
-			array(
-				'noti_course' => '30',
-				'noti_screen' => $screen,
-			)
-		);
-
-		$this->assertSame( 'stop after the query args', $response->message );
-	}
-
-	public static function provider_no_course_filter(): array {
-		return array(
-			'student, wp-admin screen'      => array( false, '' ),
-			'administrator, profile screen' => array( true, UserNotificationsTemplate::PROFILE_SCREEN ),
-		);
-	}
-
 	public function test_course_field_zero_filters_nothing(): void {
 		$this->assert_course_query( '0', 0, '' );
 	}
@@ -181,10 +140,8 @@ class UserNotificationsTemplateTest extends BrainMonkeyTestCase {
 	 * @param string $searched Expected course name text, '' for none.
 	 */
 	private function assert_course_query( string $raw, int $course, string $searched ): void {
-		Functions\when( 'current_user_can' )->justReturn( true );
 		Functions\when( 'is_user_logged_in' )->justReturn( true );
 		Functions\when( 'get_current_user_id' )->justReturn( 7 );
-		Functions\when( 'admin_url' )->returnArg( 1 );
 		$this->service->shouldReceive( 'get_page' )->once()->with(
 			7,
 			array(

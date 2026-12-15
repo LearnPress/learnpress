@@ -751,7 +751,7 @@ export class Notifications {
 		const mutationAtStart = this.mutationSeq;
 
 		window.lpAJAXG.fetchAJAX(
-			{ action: ACTION_COUNT, args: {} },
+			{ action: ACTION_COUNT, args: { 'id_url': 'notification-count' } },
 			{
 				success: ( { status, data } ) => {
 					if ( requestId !== this.pollSeq ) {

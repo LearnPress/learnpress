@@ -12,12 +12,10 @@
 namespace LearnPress\TemplateHooks\Notification;
 
 use Exception;
-use LearnPress\CourseBuilder\CourseBuilder;
 use LearnPress\Helpers\LPDateTime;
 use LearnPress\Helpers\Singleton;
 use LearnPress\Helpers\Template;
 use LearnPress\Models\Notification\NotificationUserModel;
-use LearnPress\Models\UserModel;
 use LearnPress\Services\NotificationService;
 use LearnPress\TemplateHooks\Admin\AdminTemplate;
 use LearnPress\TemplateHooks\Admin\InputSuggest\AdminInputSearchCourseSuggest;
@@ -35,7 +33,6 @@ class UserNotificationsTemplate {
 
 	const PAGE_SLUG        = 'learn-press-notifications';
 	const CB_SLUG          = 'notifications';
-	const PROFILE_SCREEN   = 'profile';
 	const TABLE_METHOD     = 'render_html_notifications';
 	const PER_PAGE         = 20;
 	const PER_PAGE_OPTIONS = array( 10, 20, 50 );
@@ -70,10 +67,10 @@ class UserNotificationsTemplate {
 	}
 
 	/**
-	 * Course Builder tab. `admin_only` of the menu only hides the link, html_content() checks again.
+	 * Course Builder tab (the menu's `admin_only` hides the link).
 	 */
 	public function course_builder_layout() {
-		$content = $this->html_content( self::CB_SLUG );
+		$content = $this->html_content();
 		if ( '' === $content ) {
 			return;
 		}
@@ -92,29 +89,25 @@ class UserNotificationsTemplate {
 	}
 
 	/**
-	 * Content of the screen, without a heading: each screen prints its own. The filter and table are
-	 * personal data, so they are fetched by AJAX and never printed into a cacheable page.
+	 * Content of the screen (Profile tab, wp-admin page, Course Builder tab), without a heading: each
+	 * screen prints its own. The filter and table are personal data, so they are fetched by AJAX and
+	 * never printed into a cacheable page.
 	 *
-	 * @param string $screen '' for wp-admin, self::CB_SLUG for Course Builder, self::PROFILE_SCREEN for the Profile tab.
-	 *
-	 * @return string Empty for guests, and on the admin screens for non-administrators.
+	 * @return string Empty for guests.
 	 */
-	public function html_content( string $screen = '' ): string {
-		$is_profile = self::PROFILE_SCREEN === $screen;
-		if ( $is_profile ? ! is_user_logged_in() : ! current_user_can( UserModel::ROLE_ADMINISTRATOR ) ) {
+	public function html_content(): string {
+		if ( ! is_user_logged_in() ) {
 			return '';
 		}
 
 		// The filter arrives by AJAX, so its scripts are enqueued with the page.
 		wp_enqueue_style( 'lp-user-notifications-manager' );
 		wp_enqueue_script( 'lp-user-notifications-manager' );
-		if ( ! $is_profile ) {
-			wp_enqueue_script( AdminInputSearchSuggest::SCRIPT_HANDLE );
-		}
+		wp_enqueue_script( AdminInputSearchSuggest::SCRIPT_HANDLE );
 
 		// The filter and pagination are sent by JS in these args, never in the page URL.
 		$args = array(
-			'noti_screen'           => $screen,
+			'id_url' => 'notifications-manager',
 			'paged'                 => 1,
 			// Keep `paged` out of the page URL: WordPress reserves it.
 			'enableUpdateParamsUrl' => false,
@@ -149,10 +142,9 @@ class UserNotificationsTemplate {
 
 	/**
 	 * AJAX callback: filter form, result count, table and pagination of the current user.
-	 * The course filter is for administrators, on the wp-admin and Course Builder screens only.
 	 *
 	 * @param array<string, mixed> $args noti_status, noti_per_page, noti_course (ID or text),
-	 *                                   noti_type, noti_screen, paged.
+	 *                                   noti_type, paged.
 	 *
 	 * @return stdClass { content, status?, message? }
 	 */
@@ -164,26 +156,17 @@ class UserNotificationsTemplate {
 				throw new Exception( __( 'Please log in.', 'learnpress' ) );
 			}
 
-			$query  = self::get_query( $args );
-			$screen = (string) ( $args['noti_screen'] ?? '' );
+			$query = self::get_query( $args );
 
-			// Course filter: administrators, on their wp-admin and Course Builder screens.
-			if ( self::PROFILE_SCREEN !== $screen && current_user_can( UserModel::ROLE_ADMINISTRATOR ) ) {
-				// The course field sends a course ID once a suggestion is picked, otherwise the typed text.
-				// Digits only = exact course ID, anything else = course name (LIKE).
-				$course                 = trim( sanitize_text_field( (string) ( $args['noti_course'] ?? '' ) ) );
-				$is_digits              = ctype_digit( $course );
-				$query['course_id']     = $is_digits ? (int) $course : 0;
-				$query['course_search'] = $is_digits ? '' : $course;
-			}
+			// The course field sends a course ID once a suggestion is picked, otherwise the typed text.
+			// Digits only = exact course ID, anything else = course name (LIKE).
+			$course                 = trim( sanitize_text_field( (string) ( $args['noti_course'] ?? '' ) ) );
+			$is_digits              = ctype_digit( $course );
+			$query['course_id']     = $is_digits ? (int) $course : 0;
+			$query['course_search'] = $is_digits ? '' : $course;
 
-			if ( self::PROFILE_SCREEN === $screen ) {
-				$url = (string) LP_Profile::instance( get_current_user_id() )->get_tab_link( 'notifications' );
-			} elseif ( self::CB_SLUG === $screen ) {
-				$url = CourseBuilder::get_tab_link( self::CB_SLUG );
-			} else {
-				$url = admin_url( 'admin.php?page=' . self::PAGE_SLUG );
-			}
+			// Base of the page links, the lists are paged by AJAX.
+			$url = (string) LP_Profile::instance( get_current_user_id() )->get_tab_link( 'notifications' );
 
 			$response->content = self::html_list( $query, $url );
 		} catch ( Throwable $e ) {
@@ -228,7 +211,7 @@ class UserNotificationsTemplate {
 	public static function html_list( array $query, string $url ): string {
 		$data = NotificationService::instance()->get_page( get_current_user_id(), $query );
 
-		return self::html_filter( $query, $url )
+		return self::html_filter( $query )
 			. ( $data['items']
 				? self::html_table( $data['items'], $query, $data['total'], $url )
 				: Template::print_message( __( 'No notifications found.', 'learnpress' ), 'info', false ) );
@@ -259,12 +242,11 @@ class UserNotificationsTemplate {
 	/**
 	 * Filter form, built with the shared LearnPress filter helper. Submitted by user-notifications-manager.js.
 	 *
-	 * @param array  $query Sanitized query; with course_id the course filter is shown.
-	 * @param string $url   Notifications screen URL.
+	 * @param array $query Sanitized query.
 	 *
 	 * @return string
 	 */
-	public static function html_filter( array $query, string $url ): string {
+	public static function html_filter( array $query ): string {
 		$field = static function ( string $name, string $label, string $input ): string {
 			return sprintf(
 				'<div class="filter-field"><label for="%1$s">%2$s</label>%3$s</div>',
@@ -318,9 +300,8 @@ class UserNotificationsTemplate {
 				'fields'       => $fields,
 				'btn_actions'  => sprintf(
 					'<button type="submit" class="lp-button lp-profile-notifications__submit">%1$s</button>
-						<button class="lp-button lp-btn-reset" href="%2$s">%3$s</button>',
+						<button type="button" class="lp-button lp-btn-reset">%2$s</button>',
 					esc_html__( 'Filter', 'learnpress' ),
-					esc_url( $url ),
 					esc_html__( 'Reset', 'learnpress' )
 				),
 			)

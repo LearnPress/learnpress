@@ -67,6 +67,6 @@ class ProfileNotificationsTemplate {
 			return '';
 		}
 
-		return UserNotificationsTemplate::instance()->html_content( UserNotificationsTemplate::PROFILE_SCREEN );
+		return UserNotificationsTemplate::instance()->html_content();
 	}
 }

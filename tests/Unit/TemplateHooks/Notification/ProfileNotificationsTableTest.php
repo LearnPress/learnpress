@@ -40,6 +40,13 @@ class ProfileNotificationsTableTest extends BrainMonkeyTestCase {
 		}
 
 		Functions\when( 'apply_filters' )->returnArg( 2 );
+		Functions\when( 'wp_enqueue_script' )->justReturn( null );
+		Functions\when( 'htmlentities2' )->returnArg( 1 );
+		Functions\when( 'lp_skeleton_animation_html' )->alias(
+			static function () {
+				echo 'Loading';
+			}
+		);
 		Functions\when( 'get_current_user_id' )->justReturn( 7 );
 		Functions\when( 'current_user_can' )->justReturn( false );
 		Functions\when( 'wp_kses_post' )->returnArg( 1 );
@@ -90,7 +97,7 @@ class ProfileNotificationsTableTest extends BrainMonkeyTestCase {
 		Functions\when( 'is_user_logged_in' )->justReturn( false );
 		$this->service->shouldNotReceive( 'get_page' );
 
-		$response = UserNotificationsTemplate::render_html_notifications( array( 'noti_screen' => 'profile' ) );
+		$response = UserNotificationsTemplate::render_html_notifications( array() );
 
 		$this->assertSame( 'error', $response->status );
 		$this->assertStringContainsString( 'learn-press-message error', $response->content );
@@ -101,10 +108,12 @@ class ProfileNotificationsTableTest extends BrainMonkeyTestCase {
 		$this->service->shouldReceive( 'get_page' )->once()->with(
 			7,
 			array(
-				'type'     => 'course_finished',
-				'status'   => '',
-				'per_page' => 20,
-				'paged'    => 1,
+				'type'          => 'course_finished',
+				'status'        => '',
+				'per_page'      => 20,
+				'paged'         => 1,
+				'course_id'     => 0,
+				'course_search' => '',
 			)
 		)->andReturn(
 			array(
@@ -115,7 +124,6 @@ class ProfileNotificationsTableTest extends BrainMonkeyTestCase {
 
 		$html = UserNotificationsTemplate::render_html_notifications(
 			array(
-				'noti_screen'   => 'profile',
 				'noti_status'   => 'bogus',
 				'noti_type'     => 'course_finished',
 				'noti_per_page' => 999,
@@ -143,7 +151,7 @@ class ProfileNotificationsTableTest extends BrainMonkeyTestCase {
 			)
 		);
 
-		$html = UserNotificationsTemplate::render_html_notifications( array( 'noti_screen' => 'profile' ) )->content;
+		$html = UserNotificationsTemplate::render_html_notifications( array() )->content;
 
 		$this->assertStringContainsString( 'learn-press-message info', $html );
 		$this->assertStringNotContainsString( '<table', $html );

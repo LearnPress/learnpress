@@ -3,10 +3,10 @@
 namespace LearnPress\Ajax;
 
 use Exception;
+use LearnPress\Helpers\Response;
 use LearnPress\Services\NotificationService;
 use LP_Helper;
 use LP_Request;
-use LP_REST_Response;
 use Throwable;
 
 defined( 'ABSPATH' ) || exit;
@@ -45,7 +45,7 @@ class NotificationAjax extends AbstractAjax {
 	 * Unread badge count of the current user.
 	 */
 	public function notification_count() {
-		$response = new LP_REST_Response();
+		$response = new Response();
 
 		try {
 			$this->check_logged_in();
@@ -87,7 +87,7 @@ class NotificationAjax extends AbstractAjax {
 	 * @param bool $read True: mark read, false: mark unread.
 	 */
 	protected function send_read_state( bool $read ) {
-		$response = new LP_REST_Response();
+		$response = new Response();
 
 		try {
 			$params          = $this->get_params();
@@ -123,7 +123,7 @@ class NotificationAjax extends AbstractAjax {
 	 * Mark all notifications of the current user as read.
 	 */
 	public function notification_mark_all_read() {
-		$response = new LP_REST_Response();
+		$response = new Response();
 
 		try {
 			$this->check_logged_in();
@@ -147,7 +147,7 @@ class NotificationAjax extends AbstractAjax {
 	 * data: { notification_id }
 	 */
 	public function notification_delete() {
-		$response = new LP_REST_Response();
+		$response = new Response();
 
 		try {
 			$params          = $this->get_params();
@@ -219,9 +219,9 @@ class NotificationAjax extends AbstractAjax {
 	/**
 	 * Send a JSON response that caches must never store (personal data).
 	 *
-	 * @param LP_REST_Response $response Response object.
+	 * @param Response $response Response object.
 	 */
-	protected function send_json( LP_REST_Response $response ) {
+	protected function send_json( Response $response ) {
 		nocache_headers();
 		wp_send_json( $response );
 	}

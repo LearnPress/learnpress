@@ -132,6 +132,5 @@ class ProfileNotificationsTemplateTest extends BrainMonkeyTestCase {
 		$this->assertStringContainsString( 'lp-target', $html );
 		$this->assertStringContainsString( 'render_html_notifications', $html );
 		$this->assertStringContainsString( 'UserNotificationsTemplate', $html );
-		$this->assertStringContainsString( 'noti_screen', $html );
 	}
 }
