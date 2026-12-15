@@ -113,10 +113,7 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 							&& 'course_enrolled:55' === $data['event_key']
 							&& '2026-12-02 10:00:00' === $data['created_at']
 							&& ! array_key_exists( 'expires_at', $data )
-							&& 1 === $decoded['version']
-							&& 'Enrolled in PHP & MySQL' === $decoded['title']
-							&& ! array_key_exists( 'content_html', $data )
-							&& false === strpos( $data['payload'], '<script>' );
+							&& array( 'user_id' => 7, 'course_id' => 77 ) === $decoded;
 					}
 				)
 			)
@@ -132,21 +129,18 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 			->with(
 				101,
 				array( 7, 8 ),
-				Mockery::on( static fn( array $p ) => 1 === $p['version'] && 'Enrolled in PHP & MySQL' === $p['title'] ),
+				array(
+					'user_id'   => 7,
+					'course_id' => 77,
+				),
 				'course_enrolled'
 			);
 
 		$id = $service->create(
 			'course_enrolled',
 			array(
-				'title'       => '<b>Enrolled</b> in PHP & MySQL <script>alert(1)</script>',
-				'description' => 'Start learning today!',
-				'image'       => 'https://example.com/thumb.jpg',
-				'action'      => array(
-					'label' => 'Continue Course',
-					'url'   => 'https://example.com/courses/php-mysql/',
-				),
-				'data'        => array( 'course_id' => 77 ),
+				'user_id'   => 7,
+				'course_id' => 77,
 			),
 			array( 7, '8', 7, 0, -3 ),
 			array(
@@ -158,74 +152,14 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 		$this->assertSame( 101, $id );
 	}
 
-	public function test_create_rejects_unsafe_urls_and_malformed_payloads(): void {
+	public function test_create_rejects_empty_payload_and_oversized_event_key(): void {
 		$service = NotificationService::instance();
 
-		$unsafe_urls = array(
-			'javascript:alert(1)',
-			'data:text/html;base64,PHNjcmlwdD4=',
-			'vbscript:msgbox(1)',
-			'/relative/course/link',
-			'//evil.example.com/phish',
-			'example.com/missing-scheme',
-			'ftp://files.example.com/archive.zip',
-			"https://example.com/bad\nheader",
-		);
-
-		foreach ( $unsafe_urls as $bad_url ) {
-			try {
-				$service->create(
-					'custom',
-					array(
-						'title'  => 'Test',
-						'action' => array(
-							'label' => 'Open',
-							'url'   => $bad_url,
-						),
-					),
-					array( 5 )
-				);
-				$this->fail( "Expected exception for unsafe action.url: {$bad_url}" );
-			} catch ( Exception $e ) {
-				$this->assertStringContainsString( 'action.url', $e->getMessage() );
-			}
-
-			try {
-				$service->create(
-					'custom',
-					array(
-						'title' => 'Test',
-						'image' => $bad_url,
-					),
-					array( 5 )
-				);
-				$this->fail( "Expected exception for unsafe image: {$bad_url}" );
-			} catch ( Exception $e ) {
-				$this->assertStringContainsString( 'image', $e->getMessage() );
-			}
-		}
-
-		// Unsupported payload version.
 		try {
-			$service->create(
-				'custom',
-				array(
-					'version' => 2,
-					'title'   => 'Future',
-				),
-				array( 5 )
-			);
-			$this->fail( 'Expected exception for version 2.' );
+			$service->create( 'custom', array(), array( 5 ) );
+			$this->fail( 'Expected exception for empty payload.' );
 		} catch ( Exception $e ) {
-			$this->assertStringContainsString( 'version', $e->getMessage() );
-		}
-
-		// Empty title after stripping tags.
-		try {
-			$service->create( 'custom', array( 'title' => '<script></script>   ' ), array( 5 ) );
-			$this->fail( 'Expected exception for empty title.' );
-		} catch ( Exception $e ) {
-			$this->assertStringContainsString( 'title', $e->getMessage() );
+			$this->assertStringContainsString( 'payload', $e->getMessage() );
 		}
 
 		// Oversized event_key (> 191 chars).

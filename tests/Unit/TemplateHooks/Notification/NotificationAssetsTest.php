@@ -53,6 +53,7 @@ class NotificationAssetsTest extends BrainMonkeyTestCase {
 		$this->enqueued_scripts = array();
 
 		Functions\when( 'apply_filters' )->returnArg( 2 );
+		Functions\when( 'wp_kses_post' )->returnArg( 1 );
 		Functions\when( 'htmlentities2' )->returnArg( 1 );
 		Functions\when( 'lp_skeleton_animation_html' )->alias(
 			static function () {
@@ -125,6 +126,7 @@ class NotificationAssetsTest extends BrainMonkeyTestCase {
 		\LP_Profile::$instance->user_current = $this->user( 7 );
 		ProfileNotificationsTemplate::tab_content();
 		$this->assertContains( 'lp-notifications', $this->enqueued_scripts );
+		$this->assertContains( 'lp-profile-notifications', $this->enqueued_scripts );
 
 		$this->enqueued_scripts = array();
 		\LP_Profile::$instance->user         = $this->user( 8 );

@@ -8,7 +8,12 @@
 	"description": "Renders the LearnPress in-app notification bell for logged-in users.",
 	"textdomain": "learnpress",
 	"keywords": [ "learnpress notifications", "learnpress" ],
-	"attributes": {},
+	"attributes": {
+		"position": {
+			"type": "string",
+			"default": "bottom-left"
+		}
+	},
 	"supports": {
 		"multiple": true,
 		"align": [ "wide", "full" ],

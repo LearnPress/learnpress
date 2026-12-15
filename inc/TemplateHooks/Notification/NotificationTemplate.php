@@ -17,7 +17,10 @@ use LearnPress\Helpers\Singleton;
 use LearnPress\Helpers\Template;
 use LearnPress\Models\Notification\NotificationUserModel;
 use LearnPress\Services\NotificationService;
+use LearnPress\TemplateHooks\Profile\ProfileNotificationsTemplate;
 use LearnPress\TemplateHooks\TemplateAJAX;
+use LearnPress\Models\Notification\NotificationMessageModel;
+use LP_Debug;
 use LP_Profile;
 use stdClass;
 use Throwable;
@@ -32,13 +35,21 @@ class NotificationTemplate {
 	const POSITION       = 'bottom-left';
 	const LIST_METHOD    = 'html_list_notifications';
 	const CALLBACK_LIMIT = 20;
+	const MENU_ITEM_URL  = '#lp-notifications';
 
 	public function init() {
 		add_filter( 'lp/rest/ajax/allow_callback', array( $this, 'allow_callback' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_bar_assets' ), 100 );
+		// Just before "my account" (9991): the right group lists nodes left to right.
+		add_action( 'admin_bar_menu', array( $this, 'add_admin_bar_bell' ), 9990 );
+		add_action( 'load-nav-menus.php', array( $this, 'add_menu_meta_box' ) );
+		add_filter( 'wp_nav_menu_objects', array( $this, 'remove_menu_item_for_guest' ) );
+		add_filter( 'walker_nav_menu_start_el', array( $this, 'render_menu_item' ), 10, 4 );
 	}
 
 	public function allow_callback( array $callbacks ): array {
 		$callbacks[] = self::class . ':' . self::LIST_METHOD;
+		$callbacks[] = ProfileNotificationsTemplate::class . ':' . ProfileNotificationsTemplate::TABLE_METHOD;
 
 		return $callbacks;
 	}
@@ -53,6 +64,124 @@ class NotificationTemplate {
 	public static function enqueue_assets() {
 		wp_enqueue_style( 'lp-notifications' );
 		wp_enqueue_script( 'lp-notifications' );
+	}
+
+	/**
+	 * Enqueued with the page, not when the admin bar renders, so the bar does not flash unstyled.
+	 */
+	public function enqueue_admin_bar_assets() {
+		if ( ! is_admin_bar_showing() || ! is_user_logged_in() ) {
+			return;
+		}
+
+		wp_enqueue_style( 'lp-notifications-admin-bar' );
+		wp_enqueue_script( 'lp-notifications' );
+	}
+
+	/**
+	 * Bell in the wp-admin bar. The front-end admin bar has none.
+	 *
+	 * @param \WP_Admin_Bar $wp_admin_bar Admin bar.
+	 */
+	public function add_admin_bar_bell( $wp_admin_bar ) {
+		if ( ! is_admin() || ! is_user_logged_in() ) {
+			return;
+		}
+
+		$wp_admin_bar->add_node(
+			array(
+				'id'     => 'lp-notifications',
+				'parent' => 'top-secondary',
+				'title'  => '',
+				'meta'   => array( 'html' => $this->html_icon_notification() ),
+			)
+		);
+	}
+
+	/**
+	 * Box on Appearance > Menus, so admin can drag the bell into any menu.
+	 */
+	public function add_menu_meta_box() {
+		add_meta_box(
+			'lp-notifications-menu',
+			__( 'LearnPress Notifications', 'learnpress' ),
+			array( $this, 'html_menu_meta_box' ),
+			'nav-menus',
+			'side'
+		);
+	}
+
+	/**
+	 * Markup core's nav-menu.js expects: it adds the ticked item as a custom link.
+	 * The button id must be "submit-" + the wrapper id.
+	 */
+	public function html_menu_meta_box() {
+		$label = __( 'Notifications', 'learnpress' );
+
+		printf(
+			'<div id="lp-notifications-menu-item" class="posttypediv">
+				<div class="tabs-panel tabs-panel-active">
+					<ul class="categorychecklist form-no-clear">
+						<li>
+							<label class="menu-item-title">
+								<input type="checkbox" class="menu-item-checkbox" name="menu-item[-1][menu-item-object-id]" value="-1"> %1$s
+							</label>
+							<input type="hidden" class="menu-item-type" name="menu-item[-1][menu-item-type]" value="custom">
+							<input type="hidden" class="menu-item-title" name="menu-item[-1][menu-item-title]" value="%2$s">
+							<input type="hidden" class="menu-item-url" name="menu-item[-1][menu-item-url]" value="%3$s">
+						</li>
+					</ul>
+				</div>
+				<p class="button-controls">
+					<span class="add-to-menu">
+						<input type="submit" class="button submit-add-to-menu right" value="%4$s" name="add-post-type-menu-item" id="submit-lp-notifications-menu-item">
+						<span class="spinner"></span>
+					</span>
+				</p>
+			</div>',
+			esc_html( $label ),
+			esc_attr( $label ),
+			esc_attr( self::MENU_ITEM_URL ),
+			esc_attr__( 'Add to Menu', 'learnpress' )
+		);
+	}
+
+	/**
+	 * Guests have no bell, so drop the item instead of leaving an empty <li>.
+	 *
+	 * @param array $items Menu item objects.
+	 *
+	 * @return array
+	 */
+	public function remove_menu_item_for_guest( $items ) {
+		if ( is_user_logged_in() ) {
+			return $items;
+		}
+
+		return array_filter(
+			$items,
+			function ( $item ) {
+				return self::MENU_ITEM_URL !== $item->url;
+			}
+		);
+	}
+
+	/**
+	 * Print the bell in place of the menu item's link.
+	 *
+	 * @param string   $item_output Link HTML.
+	 * @param object   $item        Menu item.
+	 * @param int      $depth       Menu depth.
+	 * @param stdClass $args        wp_nav_menu() arguments.
+	 *
+	 * @return string
+	 */
+	public function render_menu_item( $item_output, $item, $depth = 0, $args = null ) {
+		if ( self::MENU_ITEM_URL !== $item->url ) {
+			return $item_output;
+		}
+
+		return ( $args->before ?? '' ) . $this->html_icon_notification() . ( $args->after ?? '' );
 	}
 
 	/**
@@ -107,7 +236,7 @@ class NotificationTemplate {
 
 	/**
 	 * Dropdown shell: header (title + mark-all-read), list, footer profile link,
-	 * and empty/loading/error state containers — all empty until JS fills them.
+	 * and loading/error state containers — all empty until JS fills them.
 	 *
 	 * @param string $instance_id Unique instance identifier.
 	 * @param string $position    bottom-left (default), bottom-right, top-left, top-right.
@@ -143,10 +272,8 @@ class NotificationTemplate {
 				) . '</div>',
 			'states'  => sprintf(
 				'<div class="lp-notifications__loading lp-hidden">%1$s</div>
-					<p class="lp-notifications__empty" hidden>%2$s</p>
-					<div class="lp-notifications__error lp-hidden">%3$s</div>',
+					<div class="lp-notifications__error lp-hidden">%2$s</div>',
 				esc_html__( 'Loading…', 'learnpress' ),
-				esc_html__( 'You have no notifications yet.', 'learnpress' ),
 				esc_html__( 'Could not load notifications. Please try again.', 'learnpress' )
 			),
 			'footer'  => '' !== $profile_url
@@ -155,7 +282,7 @@ class NotificationTemplate {
 						<a class="lp-notifications__view-all" href="%s">%s</a>
 					</div>',
 					esc_url( $profile_url ),
-					esc_html__( 'View all', 'learnpress' )
+					esc_html__( 'View All Notifications', 'learnpress' )
 				)
 				: '',
 			'end'     => '</div>',
@@ -197,9 +324,12 @@ class NotificationTemplate {
 			$response->content     = ! empty( $data['items'] )
 				? self::html_items( $data['items'] )
 				: Template::print_message(
-					$only_unread ? __( 'You have no unread notifications.', 'learnpress' ) : __( 'You have no notifications yet.', 'learnpress' ),
+					$only_unread
+						? __( 'You have no unread notifications.', 'learnpress' )
+						: __( 'You have no notifications yet.', 'learnpress' ),
 					'info',
-					false
+					false,
+					[ 'classes' => 'hidden-icon' ]
 				);
 			$response->has_more    = (bool) $data['has_more'];
 			$response->next_cursor = $data['next_cursor'];
@@ -214,8 +344,7 @@ class NotificationTemplate {
 	}
 
 	/**
-	 * Render one page of inbox items from each row's payload keys (title, description,
-	 * image, action.url), escaped on output.
+	 * Render one page of inbox items; each row's content comes from get_item_content().
 	 *
 	 * @param NotificationUserModel[] $items Inbox items.
 	 *
@@ -225,62 +354,193 @@ class NotificationTemplate {
 		$html = '<ul class="lp-notifications__items">';
 
 		foreach ( $items as $item ) {
-			if ( ! $item instanceof NotificationUserModel ) {
+			if ( ! $item instanceof NotificationUserModel || ! $item->message ) {
 				continue;
 			}
+
+			$content = self::get_item_content( $item->message, $item->user_id );
 
 			$timestamp  = $item->get_created_timestamp();
 			$time_label = $timestamp
 				// translators: %s: human-readable time difference.
 				? sprintf( __( '%s ago', 'learnpress' ), human_time_diff( $timestamp, time() ) )
 				: '';
-			// Rendered from the payload (title / description / image apart, time is relative).
-			$payload    = $item->message ? $item->message->payload : array();
-			$url        = (string) ( $payload['action']['url'] ?? '' );
-			$image      = (string) ( $payload['image'] ?? '' );
+			$url        = (string) $content['url'];
+			$image      = (string) $content['image'];
 			$main_open  = '' !== $url
 				? sprintf( '<a class="lp-notification-item__main" href="%s">', esc_url( $url, array( 'http', 'https' ) ) )
 				: '<div class="lp-notification-item__main">';
 			$main_close = '' !== $url ? '</a>' : '</div>';
 
-			$html .= Template::combine_components(
-				array(
-					'wrapper'  => sprintf(
-						'<li class="lp-notification-item%1$s" data-recipient-id="%2$d" data-notification-id="%3$d">',
-						$item->is_unread() ? ' lp-notification-item--unread' : '',
-						$item->get_id(),
-						$item->notification_id
-					),
-					'main'     => $main_open,
-					'thumb'    => sprintf(
-						'<div class="lp-notification-item__thumb%1$s"><img src="%2$s" alt="" width="40" height="40" loading="lazy" /></div>',
-						'' !== $image ? '' : ' lp-notification-item__thumb--default',
-						esc_url( '' !== $image ? $image : LP_PLUGIN_URL . 'assets/images/icon-128x128.png', array( 'http', 'https' ) )
-					),
-					'info'     => sprintf(
-						'<div class="lp-notification-item__info">
+			$components = array(
+				'wrapper'  => sprintf(
+					'<li class="lp-notification-item%1$s"
+							data-recipient-id="%2$d" data-notification-id="%3$d">',
+					$item->is_unread() ? ' lp-notification-item--unread' : '',
+					$item->get_id(),
+					$item->notification_id
+				),
+				'main'     => $main_open,
+				'thumb'    => sprintf(
+					'<div class="lp-notification-item__thumb%1$s">
+							<img src="%2$s" alt="" width="40" height="40" loading="lazy" />
+						</div>',
+					'' !== $image ? '' : ' lp-notification-item__thumb--default',
+					esc_url( '' !== $image ? $image : LP_PLUGIN_URL . 'assets/images/icon-128x128.png', array( 'http', 'https' ) )
+				),
+				'info'     => sprintf(
+					'<div class="lp-notification-item__info">
 							<div class="lp-notification-item__title">%1$s</div>
 							<div class="lp-notification-item__desc">%2$s</div>
 							<time class="lp-notification-item__time" datetime="%3$s">%4$s</time>
 						</div>',
-						esc_html( (string) ( $payload['title'] ?? '' ) ),
-						esc_html( (string) ( $payload['description'] ?? '' ) ),
-						esc_attr( $item->created_at ),
-						esc_html( $time_label )
-					),
-					'main_end' => $main_close,
-					// Both read/unread buttons render; CSS shows the one matching the --unread state.
-					'actions' => '<div class="lp-notification-item__actions">'
-						. self::html_action_button( 'mark-read', 'lp-icon-check', __( 'Mark as read', 'learnpress' ) )
-						. self::html_action_button( 'mark-unread', 'lp-icon-envelope-o', __( 'Mark as unread', 'learnpress' ) )
-						. self::html_action_button( 'archive', 'lp-icon-file-archive', __( 'Archive', 'learnpress' ) )
-						. '</div>',
-					'end'     => '</li>',
-				)
+					$content['title'],
+					$content['description'],
+					esc_attr( $item->created_at ),
+					esc_html( $time_label )
+				),
+				'main_end' => $main_close,
+				// Both read/unread buttons render; CSS shows the one matching the --unread state.
+				'actions' => '<div class="lp-notification-item__actions">'
+					. self::html_action_button( 'mark-read', 'lp-icon-check', __( 'Mark as read', 'learnpress' ) )
+					. self::html_action_button( 'mark-unread', 'lp-icon-envelope-o', __( 'Mark as unread', 'learnpress' ) )
+					. self::html_action_button( 'archive', 'lp-icon-file-archive', __( 'Archive', 'learnpress' ) )
+					. '</div>',
+				'end'     => '</li>',
+			);
+
+			$html .= Template::combine_components(
+				apply_filters( 'learn-press/notification/html-item', $components, $item )
 			);
 		}
 
 		return $html . '</ul>';
+	}
+
+	/**
+	 * What one row shows, decided by the notification type. Shared by the dropdown and
+	 * the Profile table. Add-on types use the `learn-press/notification/render` filter.
+	 *
+	 * @param NotificationMessageModel $message      Message.
+	 * @param int                      $recipient_id Recipient, for the order link.
+	 *
+	 * @return array{title:string, description:string, label:string, image:string, url:string}
+	 *         title, description and label are safe HTML.
+	 */
+	public static function get_item_content( NotificationMessageModel $message, int $recipient_id ): array {
+		$content = null;
+
+		try {
+			switch ( $message->type ) {
+				case 'course_enrolled':
+				case 'course_finished':
+					$content = self::html_item_type_course_action( $message );
+					break;
+				case 'order_completed':
+				case 'order_completed_admin':
+					$content = self::html_item_type_order( $message, $recipient_id );
+					break;
+			}
+		} catch ( Throwable $e ) {
+			LP_Debug::error_log( $e );
+		}
+
+		$content = apply_filters( 'learn-press/notification/render', $content, $message, $recipient_id );
+		// Rows are already counted: show a plain one so the user can still see and remove it.
+		$types     = NotificationService::get_types();
+		$type_name = esc_html( ucwords( str_replace( '_', ' ', $message->type ) ) );
+		if ( ! is_array( $content ) || empty( $content['title'] ) ) {
+			$content = array( 'title' => $type_name );
+		}
+
+		return array(
+			'title'       => wp_kses_post( (string) $content['title'] ),
+			'description' => wp_kses_post( (string) ( $content['description'] ?? '' ) ),
+			'label'       => wp_kses_post( (string) ( $content['label'] ?? $types[ $message->type ] ?? $type_name ) ),
+			'image'       => (string) ( $content['image'] ?? '' ),
+			'url'         => (string) ( $content['url'] ?? '' ),
+		);
+	}
+
+	/**
+	 * Course enrolled / finished. Payload: user_id (student), course_id.
+	 *
+	 * @param NotificationMessageModel $message Message.
+	 *
+	 * @return array|null Null when the payload has no course_id.
+	 */
+	public static function html_item_type_course_action( NotificationMessageModel $message ): ?array {
+		$course_id = (int) ( $message->payload['course_id'] ?? 0 );
+		if ( $course_id <= 0 ) {
+			return null;
+		}
+
+		$user_id = (int) ( $message->payload['user_id'] ?? 0 );
+		$service = NotificationService::instance();
+		$course  = $service->find_course( $course_id );
+		$student = $user_id > 0 ? get_userdata( $user_id ) : false;
+
+		if ( 'course_enrolled' === $message->type ) {
+			$title = __( 'New Student Enrolled', 'learnpress' );
+			// translators: 1: student display name, 2: course title.
+			$description = __( '%1$s has enrolled in your course: %2$s', 'learnpress' );
+		} else {
+			$title = __( 'Student Completed Course', 'learnpress' );
+			// translators: 1: student display name, 2: course title.
+			$description = __( '%1$s has completed your course: %2$s', 'learnpress' );
+		}
+
+		return array(
+			'title'       => esc_html( $title ),
+			'description' => sprintf(
+				esc_html( $description ),
+				esc_html( $student ? $student->display_name : '#' . $user_id ),
+				esc_html( $course ? $course->get_title() : '#' . $course_id )
+			),
+			'image'       => $user_id > 0 ? $service->get_avatar( $user_id ) : '',
+			'url'         => $course ? (string) $course->get_permalink() : '',
+		);
+	}
+
+	/**
+	 * Order completed, for the buyer or the administrators. Payload: user_id (buyer), order_id.
+	 *
+	 * @param NotificationMessageModel $message      Message.
+	 * @param int                      $recipient_id Recipient, for the profile order link.
+	 *
+	 * @return array|null Null when the payload has no order_id.
+	 */
+	public static function html_item_type_order( NotificationMessageModel $message, int $recipient_id ): ?array {
+		$order_id = (int) ( $message->payload['order_id'] ?? 0 );
+		if ( $order_id <= 0 ) {
+			return null;
+		}
+
+		$user_id  = (int) ( $message->payload['user_id'] ?? 0 );
+		$order    = learn_press_get_order( $order_id );
+		$number   = $order ? $order->get_order_number() : '#' . $order_id;
+		$is_admin = 'order_completed_admin' === $message->type;
+		$url      = '';
+		if ( $order ) {
+			$url = $is_admin
+				? admin_url( 'post.php?post=' . $order_id . '&action=edit' )
+				: (string) $order->get_view_order_url( $recipient_id );
+		}
+
+		if ( $is_admin ) {
+			// translators: %s: order number.
+			$title = __( 'Order %s has been completed.', 'learnpress' );
+		} else {
+			// translators: %s: order number.
+			$title = __( 'Your order %s has been completed.', 'learnpress' );
+		}
+
+		return array(
+			'title'       => sprintf( esc_html( $title ), esc_html( $number ) ),
+			'description' => '',
+			'image'       => $user_id > 0 ? NotificationService::instance()->get_avatar( $user_id ) : '',
+			'url'         => $url,
+		);
 	}
 
 	/**
@@ -336,9 +596,13 @@ class NotificationTemplate {
 	 *
 	 * @return string
 	 */
-	protected static function html_action_button( string $action, string $icon, string $label ): string {
+	public static function html_action_button( string $action, string $icon, string $label ): string {
 		return sprintf(
-			'<a href="#" role="button" class="lp-notification-item__%1$s lp-button lp-tooltip" data-tip="%2$s" aria-label="%2$s"><span class="%3$s" aria-hidden="true"></span></a>',
+			'<a href="#" role="button"
+				class="lp-notification-item__%1$s lp-button lp-tooltip"
+				data-tip="%2$s" aria-label="%2$s">
+				<span class="%3$s" aria-hidden="true"></span>
+			</a>',
 			esc_attr( $action ),
 			esc_attr( $label ),
 			esc_attr( $icon )

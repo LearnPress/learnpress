@@ -7,6 +7,7 @@ namespace LearnPress\Tests\Unit\TemplateHooks\Notification;
 use Brain\Monkey\Functions;
 use LearnPress\Gutenberg\Blocks\Notifications\NotificationsBlockType;
 use LearnPress\TemplateHooks\Notification\NotificationTemplate;
+use LearnPress\Shortcodes\NotificationsShortcode;
 use LearnPress\Widgets\NotificationsWidget;
 use LearnPress\Tests\Helpers\BrainMonkeyTestCase;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
@@ -83,10 +84,6 @@ class NotificationIntegrationsTest extends BrainMonkeyTestCase {
 		);
 
 		\LP_Profile::$instance = new \LP_Profile();
-
-		if ( ! class_exists( 'LP_Shortcodes', false ) ) {
-			require_once dirname( __DIR__, 4 ) . '/inc/class-lp-shortcodes.php';
-		}
 	}
 
 	private function template(): NotificationTemplate {
@@ -113,7 +110,8 @@ class NotificationIntegrationsTest extends BrainMonkeyTestCase {
 	public function test_shortcode_delegates_to_template(): void {
 		Functions\when( 'is_user_logged_in' )->justReturn( true );
 
-		$html = \LP_Shortcodes::notifications();
+		$shortcode = ( new ReflectionClass( NotificationsShortcode::class ) )->newInstanceWithoutConstructor();
+		$html      = $shortcode->render( '' );
 		$this->assertStringContainsString( 'lp-notifications', $html );
 		$this->assertStringContainsString( 'data-notification-instance', $html );
 	}
@@ -151,6 +149,15 @@ class NotificationIntegrationsTest extends BrainMonkeyTestCase {
 		$this->assertStringContainsString( 'lp-notifications__bell', $html );
 	}
 
+	public function test_block_passes_position_to_dropdown(): void {
+		Functions\when( 'is_user_logged_in' )->justReturn( true );
+		Functions\when( 'get_block_wrapper_attributes' )->justReturn( '' );
+
+		$html = $this->block()->render_content_block_template( array( 'position' => 'top-right' ), '', null );
+
+		$this->assertStringContainsString( 'lp-notifications__dropdown--top-right', $html );
+	}
+
 	public function test_block_renders_empty_for_guests_and_uses_path_block_json(): void {
 		Functions\when( 'is_user_logged_in' )->justReturn( false );
 		Functions\when( 'get_block_wrapper_attributes' )->justReturn( 'class="wp-block-learnpress-notifications"' );
@@ -182,5 +189,46 @@ class NotificationIntegrationsTest extends BrainMonkeyTestCase {
 		);
 		$load_ajax = preg_match( "/'loadAjax'\s*=>.*?\]\s*\)/s", $src, $m ) ? $m[0] : '';
 		$this->assertStringNotContainsString( 'NotificationsElementor', $load_ajax );
+	}
+
+	public function test_widget_and_shortcode_pass_position_to_dropdown(): void {
+		Functions\when( 'is_user_logged_in' )->justReturn( true );
+		$shortcode = ( new ReflectionClass( NotificationsShortcode::class ) )->newInstanceWithoutConstructor();
+
+		ob_start();
+		$this->widget()->widget( array(), array( 'position' => 'top-left' ) );
+		$this->assertStringContainsString( 'lp-notifications__dropdown--top-left', ob_get_clean() );
+
+		$this->assertStringContainsString(
+			'lp-notifications__dropdown--top-right',
+			$shortcode->render( array( 'position' => 'top-right' ) )
+		);
+	}
+
+	public function test_shortcode_renders_nothing_for_guests(): void {
+		Functions\when( 'is_user_logged_in' )->justReturn( false );
+		$shortcode = ( new ReflectionClass( NotificationsShortcode::class ) )->newInstanceWithoutConstructor();
+
+		$this->assertSame( '', $shortcode->render( '' ) );
+	}
+
+	public function test_menu_item_is_removed_for_guests_only(): void {
+		$template = ( new ReflectionClass( NotificationTemplate::class ) )->newInstanceWithoutConstructor();
+		$items    = array(
+			(object) array( 'url' => NotificationTemplate::MENU_ITEM_URL ),
+			(object) array( 'url' => '/courses/' ),
+		);
+
+		Functions\when( 'is_user_logged_in' )->justReturn( false );
+		$this->assertCount( 1, $template->remove_menu_item_for_guest( $items ) );
+
+		Functions\when( 'is_user_logged_in' )->justReturn( true );
+		$this->assertCount( 2, $template->remove_menu_item_for_guest( $items ) );
+	}
+
+	public function test_other_menu_items_keep_their_link(): void {
+		$template = ( new ReflectionClass( NotificationTemplate::class ) )->newInstanceWithoutConstructor();
+
+		$this->assertSame( '<a>x</a>', $template->render_menu_item( '<a>x</a>', (object) array( 'url' => '/x/' ) ) );
 	}
 }

@@ -7,9 +7,9 @@ use LearnPress\Databases\Notification\NotificationMessageDB;
 use LearnPress\Databases\Notification\NotificationUserDB;
 use LearnPress\Helpers\Singleton;
 use LearnPress\Models\CourseModel;
-use LearnPress\Models\Notification\NotificationMessageModel;
 use LearnPress\Models\Notification\NotificationUserModel;
 use LearnPress\Models\UserItems\UserCourseModel;
+use LearnPress\Models\UserModel;
 use LP_Debug;
 
 defined( 'ABSPATH' ) || exit;
@@ -17,9 +17,9 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Core service API for LearnPress in-app notifications.
  *
- * Payload (version 1) is the single source of truth, validated and sanitized at
- * creation time; the web UI renders from its keys. Every read/mutation method scopes strictly
- * to the explicit $user_id parameter.
+ * The payload stores only IDs (user, course, order); the text is built at render time
+ * by NotificationTemplate. Every read/mutation method scopes strictly to the explicit
+ * $user_id parameter.
  *
  * @since 4.5.2
  * @version 1.0.0
@@ -32,14 +32,10 @@ class NotificationService {
 	const CLEANUP_BATCH_LIMIT     = 500;
 	const CLEANUP_MAX_BATCHES     = 5;
 	const ARCHIVED_RETENTION_DAYS = 30;
-	const PAYLOAD_VERSION         = 1;
 	const DEFAULT_LIST_LIMIT      = 20;
 	const MAX_LIST_LIMIT          = 50;
 	const MAX_TYPE_LENGTH         = 100;
 	const MAX_EVENT_KEY_LEN       = 191;
-	const MAX_TITLE_LENGTH        = 500;
-	const MAX_DESC_LENGTH         = 2000;
-	const MAX_LABEL_LENGTH        = 120;
 
 	/**
 	 * Initialize hooks: core events creating notifications (Step 12 adds maintenance).
@@ -248,39 +244,16 @@ class NotificationService {
 			}
 
 			// Notify the course author/instructor, not the enrolling student.
-			// post_author on learnpress_courses can be stale/0 for courses created
-			// before the table was synced — fall back to the post record.
-			$author_id = (int) $course->post_author;
-			if ( $author_id <= 0 ) {
-				$author_id = (int) get_post_field( 'post_author', $course_id );
-			}
+			$author_id = $this->get_course_author_id( $course, $course_id );
 			if ( $author_id <= 0 ) {
 				return;
 			}
 
-			$student      = get_userdata( $user_id );
-			$student_name = $student ? $student->display_name : '';
-
 			$this->create(
 				'course_enrolled',
 				array(
-					'title'       => sprintf(
-						// translators: 1: student display name, 2: course title.
-						__( '%1$s has enrolled in %2$s', 'learnpress' ),
-						$student_name,
-						$course->get_title()
-					),
-					'description' => '',
-					'image'       => $this->safe_image_url( $course->get_image_url() ),
-					'action'      => array(
-						'label' => __( 'View course', 'learnpress' ),
-						'url'   => $course->get_permalink(),
-					),
-					'data'        => array(
-						'course_id'    => $course_id,
-						'user_item_id' => $user_item_id,
-						'student_id'   => $user_id,
-					),
+					'user_id'   => $user_id,
+					'course_id' => $course_id,
 				),
 				array( $author_id ),
 				array( 'event_key' => 'course_enrolled:' . $user_item_id )
@@ -291,7 +264,7 @@ class NotificationService {
 	}
 
 	/**
-	 * Create a `course_finished` notification for the student.
+	 * Create a `course_finished` notification for the course author/instructor.
 	 *
 	 * Core fires this hook twice with different third arguments: UserCourseModel
 	 * passes the user_item_id (int), LP_Abstract_User passes the complete() result
@@ -323,32 +296,42 @@ class NotificationService {
 			}
 
 			$course = $this->find_course( $course_id );
+			if ( ! $course instanceof CourseModel ) {
+				return;
+			}
+
+			$author_id = $this->get_course_author_id( $course, $course_id );
+			if ( $author_id <= 0 ) {
+				return;
+			}
 
 			$this->create(
 				'course_finished',
 				array(
-					'title'       => sprintf(
-						// translators: %s: course title.
-						__( 'You have finished the course "%s".', 'learnpress' ),
-						$course ? $course->get_title() : ''
-					),
-					'description' => '',
-					'image'       => $course ? $this->safe_image_url( $course->get_image_url() ) : null,
-					'action'      => array(
-						'label' => __( 'Review course', 'learnpress' ),
-						'url'   => $course ? $course->get_permalink() : null,
-					),
-					'data'        => array(
-						'course_id'    => $course_id,
-						'user_item_id' => $user_item_id,
-					),
+					'user_id'   => $user_id,
+					'course_id' => $course_id,
 				),
-				array( $user_id ),
+				array( $author_id ),
 				array( 'event_key' => 'course_finished:' . $user_item_id )
 			);
 		} catch ( Exception $e ) {
 			LP_Debug::error_log( $e );
 		}
+	}
+
+	/**
+	 * Course author ID. post_author on learnpress_courses can be stale/0 for courses
+	 * created before the table was synced — fall back to the post record.
+	 *
+	 * @param CourseModel $course    Course.
+	 * @param int         $course_id Course ID.
+	 *
+	 * @return int
+	 */
+	protected function get_course_author_id( CourseModel $course, int $course_id ): int {
+		$author_id = (int) $course->post_author;
+
+		return $author_id > 0 ? $author_id : (int) get_post_field( 'post_author', $course_id );
 	}
 
 	/**
@@ -388,18 +371,8 @@ class NotificationService {
 				$this->create(
 					'order_completed',
 					array(
-						'title'       => sprintf(
-							// translators: %s: order number.
-							__( 'Your order %s has been completed.', 'learnpress' ),
-							$order->get_order_number()
-						),
-						'description' => '',
-						'image'       => null,
-						'action'      => array(
-							'label' => __( 'View order', 'learnpress' ),
-							'url'   => $order->get_view_order_url( $user_id ),
-						),
-						'data'        => array( 'order_id' => $order_id ),
+						'user_id'  => $user_id,
+						'order_id' => $order_id,
 					),
 					array( $user_id ),
 					array( 'event_key' => 'order_completed:' . $order_id . ':' . $user_id )
@@ -411,18 +384,9 @@ class NotificationService {
 				$this->create(
 					'order_completed_admin',
 					array(
-						'title'       => sprintf(
-							// translators: %s: order number.
-							__( 'Order %s has been completed.', 'learnpress' ),
-							$order->get_order_number()
-						),
-						'description' => '',
-						'image'       => null,
-						'action'      => array(
-							'label' => __( 'View order', 'learnpress' ),
-							'url'   => admin_url( 'post.php?post=' . $order_id . '&action=edit' ),
-						),
-						'data'        => array( 'order_id' => $order_id ),
+						// Buyer (0 for a guest order).
+						'user_id'  => $user_ids ? (int) reset( $user_ids ) : 0,
+						'order_id' => $order_id,
 					),
 					$admin_ids,
 					array( 'event_key' => 'order_completed_admin:' . $order_id )
@@ -451,22 +415,6 @@ class NotificationService {
 		);
 
 		return $this->sanitize_positive_ids( $ids );
-	}
-
-	/**
-	 * Course image for a notification: decoration only, so an URL that fails the strict
-	 * http/https check (e.g. protocol-relative CDN `//cdn...`) drops the image, not the notification.
-	 *
-	 * @param mixed $url Raw image URL.
-	 *
-	 * @return string|null
-	 */
-	protected function safe_image_url( $url ): ?string {
-		try {
-			return $this->validate_http_url( $url, 'image' );
-		} catch ( Exception $e ) {
-			return null;
-		}
 	}
 
 	/**
@@ -504,7 +452,7 @@ class NotificationService {
 	 *
 	 * @return CourseModel|false
 	 */
-	protected function find_course( int $course_id ) {
+	public function find_course( int $course_id ) {
 		return $course_id > 0 ? CourseModel::find( $course_id, true ) : false;
 	}
 
@@ -517,7 +465,7 @@ class NotificationService {
 	 * only when at least one new recipient row was inserted.
 	 *
 	 * @param string               $type     Notification type slug (e.g. course_enrolled).
-	 * @param array<string, mixed> $payload  Version-1 payload data.
+	 * @param array<string, mixed> $payload  IDs the type needs, e.g. user_id, course_id.
 	 * @param array<int, mixed>    $user_ids Recipient user IDs.
 	 * @param array<string, mixed> $args     Optional: event_key, created_at.
 	 *
@@ -526,9 +474,12 @@ class NotificationService {
 	 */
 	public function create( string $type, array $payload, array $user_ids, array $args = array() ): int {
 		$normalized_type    = $this->validate_type( $type );
-		$normalized_payload = $this->normalize_payload( $payload );
-		$event_key          = $this->validate_event_key( $args['event_key'] ?? null );
-		$created_at         = $this->validate_optional_utc_datetime( $args['created_at'] ?? null, 'created_at' )
+		$normalized_payload = $this->sanitize_data_tree( $payload );
+		if ( empty( $normalized_payload ) ) {
+			throw new Exception( 'Notification payload cannot be empty.' );
+		}
+		$event_key  = $this->validate_event_key( $args['event_key'] ?? null );
+		$created_at = $this->validate_optional_utc_datetime( $args['created_at'] ?? null, 'created_at' )
 			?? gmdate( 'Y-m-d H:i:s' );
 
 		$normalized_users = $this->sanitize_positive_ids( $user_ids );
@@ -616,6 +567,8 @@ class NotificationService {
 			$rows
 		);
 
+		$this->prime_display_cache( $items );
+
 		$last_item   = ! empty( $items ) ? end( $items ) : null;
 		$next_cursor = $has_more && $last_item instanceof NotificationUserModel ? $last_item->get_id() : null;
 
@@ -624,6 +577,82 @@ class NotificationService {
 			'has_more'    => $has_more,
 			'next_cursor' => $next_cursor,
 		);
+	}
+
+	/**
+	 * One numbered page of the inbox for the Profile table.
+	 *
+	 * @param int   $user_id User ID.
+	 * @param array $args    See NotificationUserDB::get_inbox_page().
+	 *
+	 * @return array{items:NotificationUserModel[], total:int}
+	 * @throws Exception
+	 */
+	public function get_page( int $user_id, array $args ): array {
+		$total = 0;
+		$rows  = NotificationUserDB::getInstance()->get_inbox_page( $user_id, $args, $total );
+
+		$items = array_map( static fn( $row ) => new NotificationUserModel( $row ), $rows );
+		$this->prime_display_cache( $items );
+
+		return array(
+			'items' => $items,
+			'total' => $total,
+		);
+	}
+
+	/**
+	 * Notification types and their labels, used by the type filter and the item labels.
+	 *
+	 * @return array<string, string> [ 'key_type' => 'label_type' ]
+	 */
+	public static function get_types(): array {
+		return (array) apply_filters(
+			'learn-press/notification/types',
+			array(
+				'course_enrolled'       => __( 'Student Enrolled', 'learnpress' ),
+				'course_finished'       => __( 'Course Completed', 'learnpress' ),
+				'order_completed'       => __( 'Order Completed', 'learnpress' ),
+				'order_completed_admin' => __( 'New Order', 'learnpress' ),
+			)
+		);
+	}
+
+	/**
+	 * @param int $user_id User ID.
+	 *
+	 * @return string Avatar URL, '' when the user is gone.
+	 */
+	public function get_avatar( int $user_id ): string {
+		$user = UserModel::find( $user_id, true );
+
+		return $user ? $user->get_avatar_url() : '';
+	}
+
+	/**
+	 * Load the users and posts of one page in one query each.
+	 * shortcut: covers WordPress caches only, not LearnPress model or order item reads.
+	 *
+	 * @param NotificationUserModel[] $items Page rows.
+	 *
+	 * @return void
+	 */
+	protected function prime_display_cache( array $items ): void {
+		if ( ! function_exists( 'cache_users' ) || ! function_exists( '_prime_post_caches' ) ) {
+			return;
+		}
+
+		$user_ids = array();
+		$post_ids = array();
+		foreach ( $items as $item ) {
+			$payload    = $item->message ? $item->message->payload : array();
+			$user_ids[] = (int) ( $payload['user_id'] ?? 0 );
+			$post_ids[] = (int) ( $payload['course_id'] ?? 0 );
+			$post_ids[] = (int) ( $payload['order_id'] ?? 0 );
+		}
+
+		cache_users( $this->sanitize_positive_ids( $user_ids ) );
+		_prime_post_caches( $this->sanitize_positive_ids( $post_ids ) );
 	}
 
 	/**
@@ -745,125 +774,6 @@ class NotificationService {
 	}
 
 	/**
-	 * Validate and normalize version-1 payload structure.
-	 *
-	 * @param array<string, mixed> $payload Raw payload.
-	 *
-	 * @return array<string, mixed>
-	 * @throws Exception
-	 */
-	public function normalize_payload( array $payload ): array {
-		if ( isset( $payload['version'] ) ) {
-			if ( ! is_numeric( $payload['version'] ) || (int) $payload['version'] !== self::PAYLOAD_VERSION ) {
-				throw new Exception( 'Unsupported notification payload version.' );
-			}
-		}
-
-		if ( ! isset( $payload['title'] ) || ! is_scalar( $payload['title'] ) ) {
-			throw new Exception( 'Notification payload title is required.' );
-		}
-
-		$title = $this->sanitize_plain_text( (string) $payload['title'], self::MAX_TITLE_LENGTH );
-		if ( '' === $title ) {
-			throw new Exception( 'Notification payload title cannot be empty.' );
-		}
-
-		$description = '';
-		if ( isset( $payload['description'] ) ) {
-			if ( ! is_scalar( $payload['description'] ) ) {
-				throw new Exception( 'Notification payload description must be plain text.' );
-			}
-			$description = $this->sanitize_plain_text( (string) $payload['description'], self::MAX_DESC_LENGTH );
-		}
-
-		$image = $this->validate_http_url( $payload['image'] ?? null, 'image' );
-
-		$action_label = '';
-		$action_url   = null;
-		if ( array_key_exists( 'action', $payload ) && null !== $payload['action'] ) {
-			if ( ! is_array( $payload['action'] ) ) {
-				throw new Exception( 'Notification payload action must be an associative array or null.' );
-			}
-
-			if ( isset( $payload['action']['label'] ) ) {
-				if ( ! is_scalar( $payload['action']['label'] ) ) {
-					throw new Exception( 'Notification payload action.label must be plain text.' );
-				}
-				$action_label = $this->sanitize_plain_text( (string) $payload['action']['label'], self::MAX_LABEL_LENGTH );
-			}
-
-			$action_url = $this->validate_http_url( $payload['action']['url'] ?? null, 'action.url' );
-		}
-
-		$data = array();
-		if ( array_key_exists( 'data', $payload ) && null !== $payload['data'] ) {
-			if ( ! is_array( $payload['data'] ) ) {
-				throw new Exception( 'Notification payload data must be an array.' );
-			}
-			$data = $this->sanitize_data_tree( $payload['data'] );
-		}
-
-		return array(
-			'version'     => self::PAYLOAD_VERSION,
-			'title'       => $title,
-			'description' => $description,
-			'image'       => $image,
-			'action'      => array(
-				'label' => $action_label,
-				'url'   => $action_url,
-			),
-			'data'        => $data,
-		);
-	}
-
-	/**
-	 * Strictly validate an optional absolute http/https URL.
-	 * Rejects missing schemes, relative URLs, protocol-relative URLs, and non-http(s) schemes (javascript:, data:, etc.).
-	 *
-	 * @param mixed  $url        Raw URL or null.
-	 * @param string $field_name Field label for error reporting.
-	 *
-	 * @return string|null Validated URL or null.
-	 * @throws Exception When a non-empty URL is not a valid absolute http/https URL.
-	 */
-	public function validate_http_url( $url, string $field_name = 'url' ): ?string {
-		if ( null === $url ) {
-			return null;
-		}
-
-		if ( ! is_scalar( $url ) ) {
-			throw new Exception( sprintf( 'Invalid notification %s: must be a string or null.', $field_name ) );
-		}
-
-		$raw = trim( (string) $url );
-		if ( '' === $raw ) {
-			return null;
-		}
-
-		// Reject embedded ASCII control characters or whitespace.
-		if ( preg_match( '/[\x00-\x20\x7f]/', $raw ) ) {
-			throw new Exception( sprintf( 'Invalid notification %s: contains unsafe characters.', $field_name ) );
-		}
-
-		$parsed = function_exists( 'wp_parse_url' ) ? wp_parse_url( $raw ) : parse_url( $raw );
-		if ( ! is_array( $parsed ) || empty( $parsed['scheme'] ) || empty( $parsed['host'] ) ) {
-			throw new Exception( sprintf( 'Invalid notification %s: must be an absolute http/https URL.', $field_name ) );
-		}
-
-		$scheme = strtolower( (string) $parsed['scheme'] );
-		if ( ! in_array( $scheme, array( 'http', 'https' ), true ) ) {
-			throw new Exception( sprintf( 'Invalid notification %s: only http and https URLs are allowed.', $field_name ) );
-		}
-
-		$sanitized = esc_url_raw( $raw, array( 'http', 'https' ) );
-		if ( '' === $sanitized || ! preg_match( '#^https?://#i', $sanitized ) ) {
-			throw new Exception( sprintf( 'Invalid notification %s.', $field_name ) );
-		}
-
-		return $sanitized;
-	}
-
-	/**
 	 * Validate notification type slug.
 	 *
 	 * @param string $type Raw type.
@@ -941,29 +851,7 @@ class NotificationService {
 	}
 
 	/**
-	 * Normalize plain text string, stripping HTML tags and capping length.
-	 *
-	 * @param string $text       Raw text.
-	 * @param int    $max_length Maximum characters.
-	 *
-	 * @return string
-	 */
-	protected function sanitize_plain_text( string $text, int $max_length ): string {
-		$cleaned = wp_strip_all_tags( $text, true );
-		$cleaned = trim( preg_replace( '/\s+/u', ' ', $cleaned ) ?? $cleaned );
-
-		$len = function_exists( 'mb_strlen' ) ? mb_strlen( $cleaned ) : strlen( $cleaned );
-		if ( $len > $max_length ) {
-			$cleaned = function_exists( 'mb_substr' )
-				? mb_substr( $cleaned, 0, $max_length )
-				: substr( $cleaned, 0, $max_length );
-		}
-
-		return $cleaned;
-	}
-
-	/**
-	 * Recursively normalize `payload.data` values so only JSON-safe scalars/arrays are stored.
+	 * Recursively normalize payload values so only JSON-safe scalars/arrays are stored.
 	 *
 	 * @param array<mixed> $data Raw data array.
 	 * @param int          $depth Recursion depth.

@@ -22,10 +22,21 @@ class NotificationsWidget extends LPWidgetBase {
 		$this->lp_widget_name        = __( 'LearnPress - Notifications', 'learnpress' );
 		$this->lp_widget_description = __( 'Show the in-app notification bell for logged-in users.', 'learnpress' );
 		$this->lp_widget_setting     = array(
-			'title' => array(
+			'title'    => array(
 				'label' => __( 'Title', 'learnpress' ),
 				'type'  => LPMetaBoxField::TEXT,
 				'std'   => '',
+			),
+			'position' => array(
+				'label'   => __( 'List position', 'learnpress' ),
+				'type'    => LPMetaBoxField::SELECT,
+				'std'     => NotificationTemplate::POSITION,
+				'options' => array(
+					'bottom-left'  => __( 'Bottom left', 'learnpress' ),
+					'bottom-right' => __( 'Bottom right', 'learnpress' ),
+					'top-left'     => __( 'Top left', 'learnpress' ),
+					'top-right'    => __( 'Top right', 'learnpress' ),
+				),
 			),
 		);
 
@@ -37,7 +48,9 @@ class NotificationsWidget extends LPWidgetBase {
 	 * @param array $instance
 	 */
 	public function widget( $args, $instance ) {
-		$html = NotificationTemplate::instance()->html_icon_notification();
+		$html = NotificationTemplate::instance()->html_icon_notification(
+			array( 'position' => $instance['position'] ?? '' )
+		);
 		if ( '' === $html ) {
 			return; // Guests get nothing.
 		}

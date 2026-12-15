@@ -12,9 +12,15 @@ const utils = read( 'assets/src/js/utils.js' );
 const events = utils
 	.slice( utils.indexOf( 'export const eventHandlers =' ), utils.indexOf( '/**\n * Debounce' ) )
 	.replace( 'export const', 'const' );
+// Strip ESM syntax for vm eval.
+const profileSource = read( 'assets/src/js/frontend/profile/notifications.js' )
+	.replace( /^export /gm, '' )
+	.replace( /^import .*$/gm, '' );
 const source =
 	events +
 	'\nlpUtils.eventHandlers = eventHandlers;\n' +
+	profileSource +
+	'\nglobalThis.ProfileNotifications = ProfileNotifications;\n' +
 	read( 'assets/src/js/frontend/notifications.js' )
 		.replace( /^export /gm, '' ) // strip ESM exports for vm eval
 		.replace( /^import .*$/gm, '' )
@@ -39,7 +45,6 @@ const BELL_HTML = ( id ) => `
 			</div>
 			<div class="lp-notifications__list"><div class="lp-target" data-send='{"args":{},"callback":{"class":"LearnPress\\\\TemplateHooks\\\\Notification\\\\NotificationTemplate","method":"html_list_notifications"}}'></div></div>
 			<div class="lp-notifications__loading lp-hidden">Loading</div>
-			<p class="lp-notifications__empty" hidden>None</p>
 			<div class="lp-notifications__error lp-hidden"></div>
 		</div>
 	</div>`;
@@ -68,6 +73,8 @@ function setup( t, { html = '', responses = [] } ) {
 	const queue = [ ...responses ];
 	const lpAJAXG = {
 		getDataSetCurrent: ( el ) => JSON.parse( el.dataset.send ),
+		setDataSetCurrent: ( el, data ) => ( el.dataset.send = JSON.stringify( data ) ),
+		showHideLoading: ( el, status ) => el.classList.toggle( 'is-busy', !! status ),
 		fetchAJAX: ( params, cb ) => {
 			calls.push( params );
 			const next = queue.length ? queue.shift() : { status: 'success', data: {} };
@@ -84,7 +91,16 @@ function setup( t, { html = '', responses = [] } ) {
 	};
 
 	const observed = [];
+	// Confirm dialog stub: tests set `dialog.confirm` and read `dialog.asked`.
+	const dialog = { confirm: true, asked: [] };
 	const context = {
+		SweetAlert: {
+			fire: ( options ) => {
+				dialog.asked.push( options );
+				return Promise.resolve( { isConfirmed: dialog.confirm } );
+			},
+		},
+		dialog,
 		window: dom.window,
 		document: dom.window.document,
 		lpAJAXG,
@@ -121,13 +137,6 @@ function setup( t, { html = '', responses = [] } ) {
 
 	return { dom, calls, lpNotifications: context.lpNotifications, observed, context };
 }
-
-const PROFILE_HTML = ( content ) => `
-	<div class="lp-notifications lp-profile-notifications" data-notification-instance="p">
-		<div class="lp-notifications__list lp-profile-notifications__list">
-			<div class="lp-load-ajax-element loaded"><div class="lp-target" data-send='{"callback":{"class":"LearnPress\\\\TemplateHooks\\\\Notification\\\\NotificationTemplate","method":"html_list_notifications"}}'>${ content }</div></div>
-		</div>
-	</div>`;
 
 const range = ( from, n ) => Array.from( { length: n }, ( _, i ) => from - i );
 
@@ -306,7 +315,7 @@ test( 'empty first page shows empty state', async ( t ) => {
 	lpNotifications.ensureList( lpNotifications.instances.keys().next().value );
 	await flush();
 
-	assert.equal( dom.window.document.querySelector( '.lp-notifications__empty' ).hidden, false );
+	assert.match( dom.window.document.querySelector( '.lp-notifications__list' ).textContent, /Empty/ );
 } );
 
 test( 'outside click closes an open dropdown', async ( t ) => {
@@ -562,50 +571,6 @@ test( 'sentinel sits inside the scroll list and keeps paging past page 2', async
 		1,
 		'sentinel is not mistaken for an instance'
 	);
-} );
-
-test( 'profile list preloaded by loadAJAX paginates with before_id', async ( t ) => {
-	const { dom, calls, lpNotifications, observed } = setup( t, {
-		html: PROFILE_HTML( ITEMS( range( 50, 20 ) ) ),
-		responses: [
-			{ status: 'success', data: { count: 0 } },
-			{ status: 'success', data: { content: ITEMS( [ 30 ] ), has_more: false } },
-		],
-	} );
-
-	lpNotifications.init();
-	await flush();
-	assert.ok( observed[ 0 ]?.el, 'profile sentinel observed' );
-
-	observed[ 0 ].trigger();
-	await flush();
-
-	const listCalls = calls.filter( ( c ) => c.callback?.method === 'html_list_notifications' );
-	assert.equal( listCalls.length, 1 );
-	assert.equal( listCalls[ 0 ].args.before_id, 31 );
-	assert.equal( listCalls[ 0 ].callback.method, 'html_list_notifications' );
-	assert.equal( dom.window.document.querySelectorAll( '.lp-notification-item' ).length, 21 );
-} );
-
-test( 'profile list refreshes when new notifications arrive', async ( t ) => {
-	const { dom, lpNotifications } = setup( t, {
-		html: PROFILE_HTML( ITEMS( [ 5 ] ) ),
-		responses: [
-			{ status: 'success', data: { count: 1 } },
-			{ status: 'success', data: { count: 2 } },
-			{ status: 'success', data: { content: ITEMS( [ 6, 5 ] ), has_more: false } },
-		],
-	} );
-
-	lpNotifications.init();
-	await flush();
-	lpNotifications.refreshCount();
-	await flush();
-
-	const ids = [ ...dom.window.document.querySelectorAll( '.lp-notification-item' ) ].map(
-		( li ) => li.dataset.recipientId
-	);
-	assert.deepEqual( ids, [ '6', '5' ] );
 } );
 
 test( 'new arrival during a page fetch reloads the list once that fetch ends', async ( t ) => {
@@ -971,4 +936,88 @@ test( 'href="#" controls never navigate; Space activates them', async ( t ) => {
 
 	bell.dispatchEvent( new env.dom.window.KeyboardEvent( 'keydown', { key: ' ', bubbles: true, cancelable: true } ) );
 	assert.equal( bell.getAttribute( 'aria-expanded' ), 'false', 'Space toggles like a button' );
+} );
+
+test( 'profile table: select all shows bulk buttons, bulk delete archives every checked row', async ( t ) => {
+	const row = ( id ) =>
+		`<tr class="lp-notification-item lp-notification-item--unread" data-notification-id="${ id }"><td><input type="checkbox" class="lp-profile-notifications__check"></td></tr>`;
+	const html = `<div class="lp-notifications lp-profile-notifications" data-notification-instance="p">
+		<div class="lp-profile-notifications__bulk" hidden><button type="button" class="lp-profile-notifications__bulk-archive">Delete</button></div>
+		<input type="checkbox" class="lp-profile-notifications__check-all">
+		<table><tbody>${ row( 1 ) }${ row( 2 ) }</tbody></table></div>`;
+	const { context, calls } = setup( t, { html } );
+	context.lpNotifications.init();
+	new context.ProfileNotifications( context.lpNotifications ).init();
+	const { document } = context;
+
+	document.querySelector( '.lp-profile-notifications__check-all' ).click();
+	await flush();
+	assert.equal( document.querySelector( '.lp-profile-notifications__bulk' ).hidden, false );
+
+	const archived = () =>
+		calls.filter( ( c ) => 'notification_archive' === c.action ).map( ( c ) => c.notification_id );
+
+	context.dialog.confirm = false;
+	document.querySelector( '.lp-profile-notifications__bulk-archive' ).click();
+	await flush();
+	assert.deepEqual( [ ...archived() ], [] );
+
+	context.dialog.confirm = true;
+	document.querySelector( '.lp-profile-notifications__bulk-archive' ).click();
+	await flush();
+	assert.equal( context.dialog.asked.length, 2 );
+	assert.deepEqual(
+		calls.filter( ( c ) => 'notification_archive' === c.action ).map( ( c ) => c.notification_id ),
+		[ 1, 2 ]
+	);
+} );
+
+test( 'profile table: deleting a row refetches the same page', async ( t ) => {
+	const html = `<div class="lp-notifications lp-profile-notifications" data-notification-instance="p">
+		<div class="lp-target" data-send='{"args":{"paged":2},"callback":{}}'><table class="lp-profile-notifications__table"><tbody>
+		<tr class="lp-notification-item" data-notification-id="1"><td><a href="#" class="lp-notification-item__archive">x</a></td></tr>
+		<tr class="lp-notification-item" data-notification-id="2"><td></td></tr></tbody></table></div></div>`;
+	const { context, calls } = setup( t, { html } );
+	context.lpNotifications.init();
+	new context.ProfileNotifications( context.lpNotifications ).init();
+	context.dialog.confirm = true;
+
+	context.document.querySelector( '.lp-notification-item__archive' ).click();
+	await flush();
+	await flush();
+
+	const reload = calls.filter( ( c ) => 'load_content_via_ajax' === c.action );
+	assert.equal( reload.length, 1 );
+	assert.equal( reload[ 0 ].args.paged, 2 );
+} );
+
+test( 'profile filter: submit and reset refetch page 1 through .lp-target', async ( t ) => {
+	const form = `<form class="lp-profile-notifications__filter"><input name="noti_search" value="web">
+		<select name="noti_status"><option value="unread" selected></option></select>
+		<button type="submit" class="lp-profile-notifications__submit">Filter</button>
+		<a class="lp-profile-notifications__reset" href="http://localhost/reset">Reset</a></form>`;
+	const html = `<div class="lp-notifications lp-profile-notifications" data-notification-instance="p">
+		<div class="lp-target" data-send='{"args":{"paged":3},"callback":{}}'>${ form }</div></div>`;
+	// First queued response answers the unread count request of init().
+	const responses = [ { status: 'success', data: {} }, { status: 'success', data: { content: form + 'filtered' } } ];
+	const { context, calls } = setup( t, { html, responses } );
+	context.lpNotifications.init();
+	new context.ProfileNotifications( context.lpNotifications ).init();
+	const { document } = context;
+	const target = document.querySelector( '.lp-target' );
+
+	const submit = document.querySelector( '.lp-profile-notifications__submit' );
+	submit.click();
+	assert.ok( submit.classList.contains( 'loading' ) );
+	assert.ok( target.classList.contains( 'is-busy' ) );
+	await flush();
+	assert.ok( ! target.classList.contains( 'is-busy' ) );
+	assert.deepEqual( { ...calls.at( -1 ).args }, { paged: 1, noti_search: 'web', noti_status: 'unread' } );
+	assert.equal( calls.at( -1 ).action, 'load_content_via_ajax' );
+	assert.match( target.textContent, /filtered/ );
+
+	document.querySelector( '.lp-profile-notifications__reset' ).click();
+	await flush();
+	assert.equal( calls.at( -1 ).args.noti_search, '' );
+	assert.equal( JSON.parse( target.dataset.send ).args.noti_status, '' );
 } );

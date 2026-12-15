@@ -522,6 +522,15 @@ class LP_Assets extends LP_Abstract_Assets {
 					'',
 					array( 'strategy' => 'defer' )
 				),
+				'lp-profile-notifications'  => new LP_Asset_Key(
+					self::url( 'js/dist/frontend/profile-notifications' . self::$_min_assets . '.js' ),
+					array( 'lp-notifications' ),
+					array(),
+					1,
+					0,
+					'',
+					array( 'strategy' => 'defer' )
+				),
 				'lp-user-quiz'              => new LP_Asset_Key(
 					self::url( 'dist/js/frontend/user-quiz' . self::$_min_assets . '.js' ),
 					array( 'lp-load-ajax', 'wp-hooks', 'lp-single-curriculum' ),

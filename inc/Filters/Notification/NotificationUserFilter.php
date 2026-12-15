@@ -92,6 +92,34 @@ class NotificationUserFilter extends FilterBase {
 	public bool $only_unread = false;
 
 	/**
+	 * Restrict recipient query to read rows (`read_at IS NOT NULL`).
+	 *
+	 * @var bool
+	 */
+	public bool $only_read = false;
+
+	/**
+	 * Search term for the course name. Needs `join_message`.
+	 *
+	 * @var string
+	 */
+	public string $search = '';
+
+	/**
+	 * Message type. Needs `join_message`.
+	 *
+	 * @var string
+	 */
+	public string $type = '';
+
+	/**
+	 * Rows about this course: the payload course, or an item of the payload order. Needs `join_message`.
+	 *
+	 * @var int
+	 */
+	public int $course_id = 0;
+
+	/**
 	 * Exclude archived recipient rows (`archived_at IS NULL`).
 	 *
 	 * @var bool

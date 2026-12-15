@@ -4,6 +4,7 @@ namespace LearnPress\Databases\Notification;
 
 use Exception;
 use LearnPress\Databases\DataBase;
+use LearnPress\Filters\FilterBase;
 use LearnPress\Filters\Notification\NotificationUserFilter;
 use LP_Helper;
 
@@ -273,12 +274,63 @@ class NotificationUserDB extends DataBase {
 		}
 
 		$filter->order_by        = 'u.id';
-		$filter->order           = NotificationUserFilter::ORDER_DESC;
+		$filter->order           = FilterBase::ORDER_DESC;
 		$filter->limit           = $limit;
 		$filter->page            = 1;
 		$filter->run_query_count = false;
 
 		$rows = $this->get_user_notifications( $filter );
+
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
+	 * One numbered page of a user's inbox with status, search and type (Profile table).
+	 *
+	 * @param int    $user_id    User ID.
+	 * @param array  $args       status: all|unread|read, search, type, paged, per_page.
+	 * @param int    $total_rows Total matching rows.
+	 *
+	 * @return object[]
+	 * @throws Exception
+	 */
+	public function get_inbox_page( int $user_id, array $args, int &$total_rows = 0 ): array {
+		if ( $user_id <= 0 ) {
+			return array();
+		}
+
+		$filter                   = new NotificationUserFilter();
+		$filter->collection       = $this->tb_lp_notification_users;
+		$filter->collection_alias = 'u';
+		$filter->join_message     = true;
+		$filter->user_id          = $user_id;
+		$filter->course_id        = max( 0, (int) ( $args['course_id'] ?? 0 ) );
+		$filter->exclude_archived = true;
+		$filter->type             = (string) ( $args['type'] ?? '' );
+		$filter->only_unread      = 'unread' === ( $args['status'] ?? '' );
+		$filter->only_read        = 'read' === ( $args['status'] ?? '' );
+		$filter->search           = (string) ( $args['search'] ?? '' );
+		$filter->only_fields      = array(
+			'u.id',
+			'u.notification_id',
+			'u.user_id',
+			'u.read_at',
+			'u.archived_at',
+			'u.created_at',
+			'm.type',
+			'm.payload',
+			'm.event_key',
+			'm.created_at AS message_created_at',
+		);
+
+		$filter->order_by = 'u.id';
+		$filter->order    = NotificationUserFilter::ORDER_DESC;
+
+		$filter->limit           = $this->clamp_inbox_limit( (int) ( $args['per_page'] ?? 20 ) );
+		$filter->page            = max( 1, (int) ( $args['paged'] ?? 1 ) );
+		$filter->run_query_count = true;
+
+		$rows = $this->get_user_notifications( $filter, $total_rows );
 
 		return is_array( $rows ) ? $rows : array();
 	}
@@ -621,6 +673,53 @@ class NotificationUserDB extends DataBase {
 		if ( $filter->only_unread ) {
 			$filter->where[] = "AND {$alias}.read_at IS NULL";
 		}
+
+		if ( $filter->only_read ) {
+			$filter->where[] = "AND {$alias}.read_at IS NOT NULL";
+		}
+
+		if ( '' !== $filter->type && $filter->join_message ) {
+			$filter->where[] = $this->wpdb->prepare( 'AND m.type = %s', $filter->type );
+		}
+
+		if ( $filter->course_id > 0 && $filter->join_message ) {
+			$course_id = $this->payload_id_sql( 'course_id' );
+			$order_id  = $this->payload_id_sql( 'order_id' );
+			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed SQL fragments, values are placeholders.
+			$filter->where[] = $this->wpdb->prepare(
+				"AND ( {$course_id} = %d
+				OR EXISTS ( SELECT 1 FROM {$this->tb_lp_order_items} AS oi WHERE oi.order_id = {$order_id} AND oi.item_id = %d ) )",
+				$filter->course_id,
+				$filter->course_id
+			);
+			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		}
+
+		if ( '' !== $filter->search && $filter->join_message ) {
+			// shortcut: parses JSON per row of the user, add indexed ID columns if inboxes get large.
+			$like      = '%' . $this->wpdb->esc_like( $filter->search ) . '%';
+			$course_id = $this->payload_id_sql( 'course_id' );
+			$order_id  = $this->payload_id_sql( 'order_id' );
+			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed SQL fragments, values are placeholders.
+			$filter->where[] = $this->wpdb->prepare(
+				"AND ( EXISTS ( SELECT 1 FROM {$this->tb_posts} AS p WHERE p.ID = {$course_id} AND p.post_type = 'lp_course' AND p.post_title LIKE %s )
+				OR EXISTS ( SELECT 1 FROM {$this->tb_lp_order_items} AS oi WHERE oi.order_id = {$order_id} AND oi.order_item_name LIKE %s ) )",
+				$like,
+				$like
+			);
+			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		}
+	}
+
+	/**
+	 * SQL reading a numeric ID of the message payload.
+	 *
+	 * @param string $key Fixed payload key, never user input.
+	 *
+	 * @return string
+	 */
+	protected function payload_id_sql( string $key ): string {
+		return "CAST( JSON_UNQUOTE( JSON_EXTRACT( m.payload, '$.{$key}' ) ) AS UNSIGNED )";
 	}
 
 	/**

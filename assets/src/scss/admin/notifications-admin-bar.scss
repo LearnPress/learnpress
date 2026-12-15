@@ -1,0 +1,112 @@
+/**
+ * Notification bell in the wp-admin bar. `#wpadminbar *` resets position, size and font,
+ * so the bell styles are compiled again under the id to win over it.
+ */
+// Two ids: beats `#wpadminbar .quicklinks a` and friends.
+#wpadminbar #wp-admin-bar-lp-notifications {
+	// Undo admin bar element rules; the class rules below still win over these.
+	// `#wpadminbar *` forces 13px/32px on every element: give the em sizes their parent back.
+	* {
+		box-sizing: border-box;
+		font-size: inherit;
+		font-weight: inherit;
+		line-height: inherit;
+	}
+
+	// No dark box behind the bell.
+	&:hover,
+	&.hover {
+		background: transparent;
+	}
+
+	ul,
+	li {
+		float: none;
+		z-index: auto; // Else items paint over the sticky header and footer.
+	}
+
+	// No :hover/:focus here: it would outrank the class rules below and make things jump.
+	a {
+		float: none;
+		display: inline;
+		height: auto;
+		min-width: 0;
+		margin: 0;
+		padding: 0;
+		white-space: normal;
+		color: inherit;
+	}
+
+	@import "../frontend/notifications";
+
+	// `#wpadminbar *` also replaces the icon font.
+	[class^="lp-icon-"] {
+		font-family: "lp-icon" !important;
+		font-size: inherit;
+		line-height: 1;
+	}
+
+	// Text and controls inside the white dropdown keep the plugin look, not the dark bar.
+	.lp-notifications__dropdown {
+		text-shadow: none;
+		text-align: left;
+		font-size: 20px; // Front-end body size, the dropdown sizes itself in em.
+		line-height: 1.7;
+		color: #28303d; // Front-end body colour.
+	}
+
+	.lp-notifications {
+		display: block;
+	}
+
+	// Empty title item that WordPress prints before the node HTML.
+	> .ab-empty-item {
+		display: none;
+	}
+
+	.lp-notifications__bell {
+		width: 40px;
+		height: 32px;
+		color: #f0f0f1;
+		font-size: 20px;
+		padding-top: 4px; // Lowers the icon so the badge sits as on the front end without being cut.
+
+		&:hover,
+		&:focus-visible {
+			color: $color-primary;
+		}
+	}
+
+	.lp-notifications__badge {
+		box-sizing: border-box; // `#wpadminbar *` sets content-box.
+		top: 0;
+		right: 0;
+		line-height: 18px;
+		text-shadow: none;
+	}
+
+	// WordPress hides unknown toolbar items on phones; its bar is 46px there.
+	@media screen and (max-width: 782px) {
+		display: block;
+
+		.lp-notifications__bell {
+			width: 52px;
+			height: 46px;
+			padding-top: 0;
+		}
+
+		.lp-notifications__badge {
+			top: 5px;
+		}
+
+		// Anchored to the bell it would leave the screen on the left.
+		.lp-notifications__dropdown {
+			position: fixed;
+			top: 46px;
+			right: 8px;
+			left: 8px;
+			width: auto;
+			max-width: none;
+		}
+	}
+}

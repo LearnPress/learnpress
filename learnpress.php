@@ -54,6 +54,7 @@ use LearnPress\Models\UserModel;
 use LearnPress\Shortcodes\Course\FilterCourseShortcode;
 use LearnPress\Shortcodes\CourseButtonShortcode;
 use LearnPress\Shortcodes\CourseMaterialShortcode;
+use LearnPress\Shortcodes\NotificationsShortcode;
 use LearnPress\Shortcodes\Courses\ListCoursesShortcode;
 use LearnPress\Shortcodes\ListInstructorsShortcode;
 use LearnPress\Shortcodes\SingleInstructorShortcode;
@@ -107,6 +108,7 @@ use LearnPress\TemplateHooks\Profile\ProfileStudentEnrolledTemplate;
 use LearnPress\TemplateHooks\Profile\ProfileNotesTemplate;
 use LearnPress\TemplateHooks\Profile\ProfileNotificationsTemplate;
 use LearnPress\TemplateHooks\Notification\NotificationTemplate;
+use LearnPress\TemplateHooks\Admin\Notifications\AdminNotificationsTemplate;
 use LearnPress\TemplateHooks\Profile\ProfileStudentStatisticsTemplate;
 use LearnPress\TemplateHooks\Course\CourseAIAssistantTemplate;
 use LearnPress\TemplateHooks\Course\CourseNoteTemplate;
@@ -431,6 +433,7 @@ if ( ! class_exists( 'LearnPress' ) ) {
 			ProfileNotesTemplate::instance();
 			ProfileNotificationsTemplate::instance();
 			NotificationTemplate::instance();
+			AdminNotificationsTemplate::instance();
 
 			// Admin template hooks.
 			AdminEditCurriculumTemplate::instance();
@@ -575,6 +578,7 @@ if ( ! class_exists( 'LearnPress' ) ) {
 			SingleInstructorShortcode::instance();
 			ListInstructorsShortcode::instance();
 			CourseMaterialShortcode::instance();
+			NotificationsShortcode::instance();
 			CourseButtonShortcode::instance();
 			FilterCourseShortcode::instance();
 			ListCoursesShortcode::instance();

@@ -2,8 +2,8 @@
  * In-app notifications frontend — singleton store.
  *
  * One count poller drives every bell badge on the page. Dropdown lists load
- * lazily on first open; the private Profile list is loaded by loadAJAX itself
- * (.lp-load-ajax-element). Pagination uses the recipient `before_id` cursor via
+ * lazily on first open. The private Profile table has its own script: ./profile/notifications.js.
+ * Pagination uses the recipient `before_id` cursor via
  * IntersectionObserver. Item/header actions show lp-button `loading` until the server answers.
  *
  * Uses window.lpAJAXG.fetchAJAX (provided by the 'lp-load-ajax' dependency) so the
@@ -75,7 +75,6 @@ export class Notifications {
 		elDropdown: '.lp-notifications__dropdown',
 		elList: '.lp-notifications__list',
 		elLoading: '.lp-notifications__loading',
-		elEmpty: '.lp-notifications__empty',
 		elError: '.lp-notifications__error',
 		elMarkAll: '.lp-notifications__mark-all',
 		elRefresh: '.lp-notifications__refresh',
@@ -115,7 +114,7 @@ export class Notifications {
 			return; // Singleton, or nothing to drive.
 		}
 
-		this.initSentinelObserver(); // before registering: preloaded profile lists observe their sentinel
+		this.initSentinelObserver(); // before registering instances
 		document.querySelectorAll( elInstance ).forEach( ( el ) => this.registerInstance( el ) );
 		this.initDomObserver();
 		this.events();
@@ -146,13 +145,6 @@ export class Notifications {
 			}
 		} );
 		window.addEventListener( 'focus', () => this.refreshOnReturn() );
-		// loadAJAX filled a .lp-load-ajax-element: adopt the profile list it rendered.
-		window.wp?.hooks?.addAction( 'lp-ajax-completed', 'learnpress/notifications', ( element ) => {
-			const el = element?.closest?.( selectors.elInstance );
-			if ( el ) {
-				this.adoptPreloadedList( el );
-			}
-		} );
 	}
 
 	// ---------------------------------------------------------------------
@@ -182,9 +174,11 @@ export class Notifications {
 	clickArchive( args ) {
 		const btn = args.target.closest( Notifications.selectors.elItemArchive );
 		const item = btn.closest( Notifications.selectors.elItem );
-		if ( item ) {
-			this.archive( item, btn );
+		if ( ! item ) {
+			return;
 		}
+
+		this.beforeArchive( btn, () => this.archive( item, btn ) );
 	}
 
 	clickMarkAll( args ) {
@@ -271,6 +265,13 @@ export class Notifications {
 		}
 	}
 
+	// Overridden by ProfileNotifications (confirm, then refill its table).
+	beforeArchive( btn, run ) {
+		run();
+	}
+
+	afterArchive() {}
+
 	// Overridable in tests.
 	navigate( url ) {
 		window.location.assign( url );
@@ -286,9 +287,7 @@ export class Notifications {
 		}
 
 		const { selectors } = Notifications;
-		const isProfile = el.classList.contains( 'lp-profile-notifications' );
 		this.instances.set( el, {
-			isProfile,
 			filter: 'all', // 'all' | 'unread' (tabs)
 			loaded: false,
 			stale: false,
@@ -296,36 +295,11 @@ export class Notifications {
 			hasMore: true,
 			listEl: el.querySelector( selectors.elList ),
 			loadingEl: el.querySelector( selectors.elLoading ),
-			emptyEl: el.querySelector( selectors.elEmpty ),
 			errorEl: el.querySelector( selectors.elError ),
 		} );
 
 		this.syncBadges(); // A late-registered bell must show the current count.
 
-		// Profile items already rendered (loadAJAX finished before this script ran).
-		if ( isProfile && el.querySelector( selectors.elItem ) ) {
-			this.adoptPreloadedList( el );
-		}
-	}
-
-	/**
-	 * Profile list is loaded by loadAJAX (.lp-load-ajax-element), not by this store:
-	 * adopt it as loaded so pagination and stale refresh work. loadAJAX returns no
-	 * has_more, so a full first page assumes more (an empty next page ends it).
-	 *
-	 * @param {Element} el
-	 */
-	adoptPreloadedList( el ) {
-		const state = this.instances.get( el );
-		if ( ! state?.isProfile || ! state.listEl || state.loaded || state.loading ) {
-			return;
-		}
-
-		state.loaded = true;
-		state.hasMore = state.listEl.querySelectorAll( Notifications.selectors.elItem ).length >= LIST_LIMIT;
-		if ( state.hasMore ) {
-			this.ensureSentinel( state.listEl );
-		}
 	}
 
 	isOpen( el ) {
@@ -477,7 +451,6 @@ export class Notifications {
 					// Trust the server's has_more; guess from page size for callbacks that omit it.
 					state.hasMore = 'boolean' === typeof data.has_more ? data.has_more : added >= LIST_LIMIT;
 
-					this.updateEmptyState( state );
 					lpUtils.lpShowHideEl( state.errorEl, 0 );
 					if ( state.hasMore && state.listEl.querySelector( selectors.elItem ) ) {
 						this.ensureSentinel( state.listEl );
@@ -497,7 +470,7 @@ export class Notifications {
 					state.loading = false;
 					lpUtils.lpShowHideEl( state.loadingEl, 0 );
 					// New arrivals while this page loaded: ensureList skipped them, reload now.
-					if ( state.stale && ( state.isProfile || this.isOpen( el ) ) ) {
+					if ( state.stale && this.isOpen( el ) ) {
 						this.ensureList( el );
 					}
 				},
@@ -545,12 +518,6 @@ export class Notifications {
 
 		this.sentinelObserver?.unobserve( sentinel );
 		this.sentinelObserver?.observe( sentinel );
-	}
-
-	updateEmptyState( state ) {
-		if ( state.emptyEl ) {
-			state.emptyEl.hidden = !! state.listEl?.querySelector( Notifications.selectors.elItem );
-		}
 	}
 
 	/**
@@ -608,15 +575,19 @@ export class Notifications {
 		this.refreshCount( false );
 	}
 
-	/** New notifications arrived: mark loaded lists stale; reload the visible ones. */
-	invalidateLists() {
+	/**
+	 * Mark loaded lists stale and reload the visible ones.
+	 *
+	 * @param {boolean} onlyEmpty only lists that lost their last item (the server sends the empty message)
+	 */
+	invalidateLists( onlyEmpty = false ) {
 		this.instances.forEach( ( state, el ) => {
-			if ( ! state.loaded ) {
+			if ( ! state.loaded || ( onlyEmpty && state.listEl.querySelector( Notifications.selectors.elItem ) ) ) {
 				return;
 			}
 			Object.assign( state, { stale: true, hasMore: true } );
-			// Profile list is always visible; dropdowns only refetch when open.
-			if ( state.isProfile || this.isOpen( el ) ) {
+			// Dropdowns only refetch when open.
+			if ( this.isOpen( el ) ) {
 				this.ensureList( el );
 			}
 		} );
@@ -718,7 +689,8 @@ export class Notifications {
 	archive( item, btn = null ) {
 		this.runItemAction( item, btn, ACTION_ARCHIVE, ( copies ) => {
 			copies.forEach( ( el ) => el.remove() );
-			this.instances.forEach( ( state ) => this.updateEmptyState( state ) );
+			this.invalidateLists( true );
+			this.afterArchive();
 		} );
 	}
 
@@ -844,3 +816,4 @@ export class Notifications {
 
 const lpNotifications = new Notifications();
 lpNotifications.init();
+window.lpNotifications = lpNotifications; // for profile/notifications.js

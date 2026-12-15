@@ -14,8 +14,6 @@ defined( 'ABSPATH' ) || exit;
  * @version 1.0.0
  */
 class NotificationMessageModel {
-	const PAYLOAD_VERSION = 1;
-
 	/**
 	 * Message primary key.
 	 *
@@ -31,7 +29,7 @@ class NotificationMessageModel {
 	public string $type = '';
 
 	/**
-	 * Decoded JSON payload contract (version 1).
+	 * Decoded JSON payload: the IDs the type needs.
 	 *
 	 * @var array<string, mixed>
 	 */

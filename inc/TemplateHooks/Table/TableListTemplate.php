@@ -101,7 +101,11 @@ class TableListTemplate {
 			}
 		}
 
-		$title = wp_kses_post( $item['title'] ?? '' );
+		// Post tags plus <input>, for a "select all" checkbox.
+		$allowed          = wp_kses_allowed_html( 'post' );
+		$allowed['input'] = array_fill_keys( array( 'type', 'class', 'aria-label' ), true );
+
+		$title = wp_kses( $item['title'] ?? '', $allowed );
 		$class = implode( ' ', $classes );
 
 		if ( ! $sortable ) {

@@ -55,7 +55,8 @@ class LPWidgetBase extends WP_Widget {
 				];
 			} else {
 				$html_wrapper = [
-					'<p style="display:flex;flex-direction:column">' => '</p>',
+					// stretch: `.widget-content p` in admin.css centers flex items.
+					'<p style="display:flex;flex-direction:column;align-items:stretch">' => '</p>',
 					'<label for="' . $extra['id'] . '">' . ( $setting['label'] ?? '' ) . '</label>' => '',
 				];
 			}

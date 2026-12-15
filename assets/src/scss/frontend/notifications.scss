@@ -10,11 +10,13 @@
 @import "../variables";
 @import "../tooltip"; // learnpress.css (which has it) is not loaded on every page with a bell.
 @import "../mixin";
+@import "../formFilter";
 @import "../buttons";
+@import "../input_search_suggest"; // Course filter of the admin screen in Course Builder.
 @include lp-button-styles(); // `.lp-button.loading` spinner for action buttons
 
 // Solid (not translucent): the hover actions use `background: inherit`.
-$lp-notification-unread: var(--lp-notification-unread-bg, #eef8fd);
+$lp-notification-unread: var(--lp-notification-unread-bg, #E3F1FE);
 $lp-noti-thumb: 40px;
 $lp-noti-pad: 16px;
 
@@ -29,6 +31,11 @@ $lp-noti-pad: 16px;
 .lp-notifications {
 	position: relative;
 	display: inline;
+
+	// Open: lift the wrapper too, the dropdown's own z-index cannot escape a lower parent.
+	&:has(> .lp-notifications__bell[aria-expanded="true"]) {
+		z-index: 9999;
+	}
 
 	&__bell {
 		position: relative;
@@ -155,6 +162,7 @@ $lp-noti-pad: 16px;
 		cursor: pointer;
 
 		&:hover,
+		&:focus,
 		&:focus-visible {
 			border: 0;
 			border-bottom: 2px solid transparent;
@@ -228,16 +236,10 @@ $lp-noti-pad: 16px;
 	}
 
 	&__loading,
-	&__error,
-	&__empty {
+	&__error {
 		padding: 24px $lp-noti-pad;
 		color: $text-color-meta;
 		text-align: center;
-	}
-
-	&__empty {
-		margin: 0;
-		font-size: $font-size-small;
 	}
 
 	&__footer {
@@ -265,7 +267,7 @@ $lp-noti-pad: 16px;
 	// Small screens: full-width sheet whatever the position (same specificity as the
 	// position modifiers, so reset all sides).
 	@media (max-width: 480px) {
-		& &__dropdown {
+		& .lp-notifications__dropdown {
 			position: fixed;
 			top: auto;
 			right: 8px;
@@ -290,7 +292,7 @@ $lp-noti-pad: 16px;
 
 	// Unread: tinted background + dot at the right of row 1.
 	&--unread {
-		background: $lp-notification-unread;
+		//background: $lp-notification-unread;
 
 		&::after {
 			content: "";
@@ -300,7 +302,7 @@ $lp-noti-pad: 16px;
 			width: 8px;
 			height: 8px;
 			border-radius: 50%;
-			background: var(--lp-notification-dot, #1e9bf0);
+			background: var(--lp-notification-dot, #2E91FA);
 		}
 
 		.lp-notification-item__title {
@@ -385,18 +387,19 @@ $lp-noti-pad: 16px;
 	&__title {
 		font-size: 15px;
 		font-weight: 600;
+		color: #111111;
 	}
 
 	&__desc {
 		margin-top: 2px;
-		color: $text-color-accent;
+		color: #4F4F4F;
 		font-size: $font-size-label;
 	}
 
 	&__time {
 		display: block;
 		margin-top: 2px;
-		color: $text-color-meta;
+		color: #AAAAAA;
 		font-size: 12px;
 		white-space: nowrap;
 	}
@@ -421,43 +424,295 @@ $lp-noti-pad: 16px;
 		}
 	}
 
-	&:hover &__actions,
-	&:focus-within &__actions {
+	&:hover .lp-notification-item__actions,
+	&:focus-within .lp-notification-item__actions {
 		opacity: 1;
 		visibility: visible;
 	}
 
 	// Read state decides which toggle shows.
-	&--unread &__mark-unread,
-	&:not(&--unread) &__mark-read {
+	&--unread .lp-notification-item__mark-unread,
+	&:not(.lp-notification-item--unread) .lp-notification-item__mark-read {
 		display: none !important;
 	}
 }
 
-// Private Profile tab: full-width list, no dropdown positioning; tabs left, icons right.
+// Private Profile tab: filter form, table and numbered pagination.
 .lp-profile-notifications {
 	display: block;
 
-	.lp-notifications__header {
-		align-items: flex-end;
+	&__title {
+		margin: 0 0 24px;
+	}
+
+	.lp-form-filter {
+		.lp-form-filter__fields {
+			flex: 1 1 600px; // Filter / Reset stay on the same row when there is room.
+		}
+
+		.filter-field {
+			max-width: none;
+
+			label {
+				font-weight: 500;
+			}
+		}
+
+		input[type="search"],
+		select {
+			width: 100%;
+			min-height: 52px;
+			border: 1px solid $border-color;
+			border-radius: 12px;
+		}
+	}
+
+	// Filter / Reset / bulk / row buttons: flat, so themes do not restyle them.
+	&__submit,
+	&__bulk button {
+		padding: 8px 16px;
+		border: 0;
+		border-radius: 8px;
+		background: #FAF6FE;
+		color: #712DB3;
+		font-weight: 500;
+		cursor: pointer;
+
+		&:hover,
+		&:focus {
+			background: #712DB3;
+			color: $color-white;
+		}
+	}
+
+	&__reset {
+		border: 0;
+		background: none;
+		color: #712DB3;
+		text-decoration: none;
+	}
+
+	&__count {
+		margin: 0 0 12px;
+		color: $text-color-meta;
+		font-size: $font-size-small;
+	}
+
+	&__bulk:not([hidden]) {
+		display: flex;
+		gap: 8px;
 		margin-bottom: 12px;
-		padding: 0;
 	}
 
-	.lp-notifications__tabs {
-		flex-basis: auto;
-		margin-top: 0;
-	}
-
-	.lp-notifications__header-actions {
-		margin-bottom: 6px;
-	}
-
-	.lp-notifications__list {
-		max-height: none;
-		overflow: visible;
+	.lp-table-wrap {
+		overflow-x: auto;
 		border: 1px solid $border-color;
-		border-radius: $border-radius-global;
+		border-radius: 12px;
 		background: $color-white;
+	}
+
+	table.lp-profile-notifications__table {
+		width: 100%;
+		margin: 0;
+		border: 0;
+		border-collapse: collapse;
+
+		th,
+		td {
+			padding: 14px 16px;
+			border: 0;
+			border-bottom: 1px solid $border-color;
+			text-align: left;
+			vertical-align: middle;
+		}
+
+		th {
+			background: $bg-grey;
+			font-weight: 600;
+		}
+
+		tbody tr:last-child td {
+			border-bottom: 0;
+		}
+
+		.lp-col-check {
+			width: 24px;
+		}
+
+		.lp-col-info {
+			width: 100%;
+			max-width: 0;
+			min-width: 220px;
+		}
+
+		.lp-col-date {
+			white-space: nowrap;
+			font-size: $font-size-label;
+		}
+
+		// Rows reuse the item classes for the script: drop the list look.
+		tr.lp-notification-item {
+			position: static;
+			padding: 0;
+
+			&::after {
+				content: none;
+			}
+		}
+
+		tr.lp-notification-item--unread {
+			//background: $lp-notification-unread;
+
+			.lp-notification-item__title {
+				padding-right: 0;
+			}
+		}
+	}
+
+	&__type {
+		display: inline-block;
+		padding: 6px 14px;
+		border-radius: 10px;
+		background: #F7F7F7;
+		white-space: nowrap;
+	}
+
+	&__status {
+		white-space: nowrap;
+
+		&::before {
+			content: "";
+			display: inline-block;
+			width: 8px;
+			height: 8px;
+			margin-right: 8px;
+			border-radius: 50%;
+			background: $border-color;
+		}
+
+		&.is-unread {
+			display: none;
+			color: #2E91FA;
+
+			&::before {
+				background: #2E91FA;
+			}
+		}
+	}
+
+	.lp-notification-item--unread &__status {
+		&.is-unread {
+			display: inline;
+		}
+
+		&.is-read {
+			display: none;
+		}
+	}
+
+	&__actions {
+		display: flex;
+		gap: 8px;
+
+		a.lp-button {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 40px;
+			height: 40px;
+			padding: 0;
+			border: 0;
+			border-radius: 10px;
+			background: $bg-grey;
+			color: $text-color-meta;
+			text-decoration: none;
+
+			&:hover,
+			&:focus {
+				color: $color-primary;
+			}
+		}
+	}
+
+	.learn-press-pagination {
+		margin-top: 24px;
+		text-align: center;
+	}
+}
+
+// Themes underline and ring focused links, e.g. Twenty Twenty-One `.site a:focus:not():not()`,
+// which outranks any sane selector here.
+.lp-notifications {
+	a:focus {
+		text-decoration: none !important;
+	}
+
+	// Mouse click leaves no ring; keyboard focus keeps it.
+	a:focus:not(:focus-visible),
+	a:focus:not(:focus-visible) img,
+	button:focus:not(:focus-visible) {
+		outline: 0 !important;
+		box-shadow: none;
+	}
+}
+
+// Theme menus style every link (`.primary-navigation a`): inside a menu item give
+// the dropdown links their own box back.
+.menu-item .lp-notifications__dropdown {
+	a {
+		display: inline-flex;
+		padding: 0;
+		color: inherit;
+		font-size: inherit;
+		line-height: inherit;
+	}
+
+	a.lp-notification-item__main {
+		display: flex;
+	}
+
+	a.lp-notifications__tab {
+		padding: 6px 2px 10px;
+		color: $text-color-base;
+		font-size: $font-size-small;
+		line-height: 1.2;
+
+		&:hover,
+		&.is-active {
+			color: $color-primary;
+		}
+	}
+
+	a.lp-notifications__view-all {
+		color: $color-primary;
+		font-size: 15px;
+	}
+
+	.lp-notifications__header-actions a,
+	.lp-notification-item__actions a {
+		justify-content: center;
+		color: $text-color-meta;
+		font-size: 16px;
+		line-height: 1;
+
+		&:hover:not([aria-disabled="true"]) {
+			color: $color-primary;
+		}
+	}
+}
+
+// Same for the bell itself, else the icon and badge sit off.
+.menu-item .lp-notifications {
+	display: flex;
+	align-items: center; // Line up with the menu text.
+
+	a.lp-notifications__bell {
+		display: inline-flex;
+		padding: 0;
+
+		&:hover,
+		&:focus-visible {
+			color: $color-primary;
+		}
 	}
 }

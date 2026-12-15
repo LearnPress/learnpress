@@ -146,6 +146,38 @@ class NotificationUserDBTest extends BrainMonkeyTestCase {
 		$this->assertStringContainsString( 'AND u.read_at IS NULL', $this->last_query() );
 	}
 
+	public function test_get_inbox_page_filters_searches_and_paginates(): void {
+		$db    = NotificationUserDB::getInstance();
+		$total = 0;
+
+		$this->assertSame( array(), $db->get_inbox_page( 0, array(), $total ) );
+		$this->assertSame( array(), $this->wpdb->queries );
+
+		$this->wpdb->var_result = 24;
+		$db->get_inbox_page(
+			7,
+			array(
+				'status'   => 'read',
+				'search'   => 'Web_%',
+				'paged'    => 3,
+				'per_page' => 10,
+			),
+			$total
+		);
+		$sql = $this->normalize_sql( $this->wpdb->queries[0] );
+
+		$this->assertSame( 24, $total );
+		$this->assertStringContainsString( 'AND u.user_id = 7', $sql );
+		$this->assertStringContainsString( 'AND u.archived_at IS NULL', $sql );
+		$this->assertStringContainsString( 'AND u.read_at IS NOT NULL', $sql );
+		$this->assertStringContainsString( "p.post_title LIKE '%Web\\_\\%%'", $sql );
+		$this->assertStringContainsString( "oi.order_item_name LIKE '%Web\\_\\%%'", $sql );
+		$this->assertStringContainsString( "'$.course_id'", $sql );
+		$this->assertStringContainsString( 'ORDER BY u.id DESC', $sql );
+		$this->assertStringNotContainsString( '$.title', $sql );
+		$this->assertStringContainsString( 'LIMIT 20, 10', $sql );
+	}
+
 	public function test_count_inbox_returns_total_and_unread_in_one_query(): void {
 		$db = NotificationUserDB::getInstance();
 
@@ -227,6 +259,25 @@ class NotificationUserDBTest extends BrainMonkeyTestCase {
 			"UPDATE wp_learnpress_notification_users SET archived_at = '2026-12-02 12:10:00' WHERE 1=1 AND user_id = 5 AND notification_id = 101 AND archived_at IS NULL",
 			$this->last_query()
 		);
+	}
+
+	public function test_get_inbox_page_filters_by_course_within_the_user(): void {
+		$total = 0;
+
+		NotificationUserDB::getInstance()->get_inbox_page( 7, array( 'course_id' => 30 ), $total );
+		$sql = $this->normalize_sql( $this->wpdb->queries[0] );
+
+		$this->assertStringContainsString( 'AND u.user_id = 7', $sql );
+		$this->assertStringContainsString( "'$.course_id' ) ) AS UNSIGNED ) = 30", $sql );
+		$this->assertStringContainsString( 'oi.item_id = 30', $sql );
+	}
+
+	public function test_get_inbox_page_filters_by_type(): void {
+		$total = 0;
+
+		NotificationUserDB::getInstance()->get_inbox_page( 7, array( 'type' => 'course_enrolled' ), $total );
+
+		$this->assertStringContainsString( "AND m.type = 'course_enrolled'", $this->normalize_sql( $this->wpdb->queries[0] ) );
 	}
 
 	public function test_cleanup_queries_and_db_error_handling(): void {

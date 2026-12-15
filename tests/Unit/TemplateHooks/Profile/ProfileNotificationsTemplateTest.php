@@ -41,6 +41,7 @@ class ProfileNotificationsTemplateTest extends BrainMonkeyTestCase {
 		parent::setUp();
 
 		Functions\when( 'apply_filters' )->returnArg( 2 );
+		Functions\when( 'wp_kses_post' )->returnArg( 1 );
 		Functions\when( 'htmlentities2' )->returnArg( 1 );
 		Functions\when( 'wp_enqueue_style' )->justReturn( null );
 		Functions\when( 'wp_enqueue_script' )->justReturn( null );
@@ -125,12 +126,10 @@ class ProfileNotificationsTemplateTest extends BrainMonkeyTestCase {
 		$html = ProfileNotificationsTemplate::tab_content();
 
 		$this->assertStringContainsString( 'lp-profile-notifications', $html );
-		$this->assertStringContainsString( 'lp-notifications__mark-all lp-button lp-tooltip', $html );
-		$this->assertStringContainsString( 'lp-notifications__refresh lp-button lp-tooltip', $html );
 		// Immediate load via the shared loader (not lazy first-open like the dropdown).
 		$this->assertStringContainsString( 'lp-load-ajax-element', $html );
 		$this->assertStringContainsString( 'lp-target', $html );
-		$this->assertStringContainsString( 'html_list_notifications', $html );
-		$this->assertStringContainsString( 'NotificationTemplate', $html );
+		$this->assertStringContainsString( 'html_table_notifications', $html );
+		$this->assertStringContainsString( 'ProfileNotificationsTemplate', $html );
 	}
 }

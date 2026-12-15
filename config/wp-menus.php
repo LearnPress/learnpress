@@ -13,6 +13,7 @@ use LearnPress\TemplateHooks\Admin\AdminSettingsPage;
 use LearnPress\TemplateHooks\Admin\AdminStatisticsReportTable;
 use LearnPress\TemplateHooks\Admin\AdminStudentNotesTemplate;
 use LearnPress\TemplateHooks\Admin\AdminToolsPage;
+use LearnPress\TemplateHooks\Admin\Notifications\AdminNotificationsTemplate;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -45,6 +46,15 @@ $menu_items = apply_filters(
 			'capability' => 'edit_' . LP_COURSE_CPT . 's',
 			'priority'   => 20,
 			'callback'   => [ AdminStudentNotesTemplate::instance(), 'admin_page_output' ],
+		],
+		// The administrator's own notifications.
+		'notifications'    => [
+			'id'         => AdminNotificationsTemplate::PAGE_SLUG,
+			'menu_title' => __( 'Notifications', 'learnpress' ),
+			'page_title' => __( 'Notifications', 'learnpress' ),
+			'capability' => 'manage_options',
+			'priority'   => 20,
+			'callback'   => [ AdminNotificationsTemplate::instance(), 'admin_page_output' ],
 		],
 		// Add-ons.
 		'addons'           => [
@@ -132,6 +142,7 @@ $group_menus = apply_filters(
 			'orders'     => 'edit.php?post_type=' . LP_ORDER_CPT,
 			'students'   => 'learn-press-students-enrolled',
 			'student_notes' => AdminStudentNotesTemplate::PAGE_SLUG,
+			'notifications' => AdminNotificationsTemplate::PAGE_SLUG,
 			'statistics' => 'learn-press-statistics',
 		],
 		'system'     => [

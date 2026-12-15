@@ -273,7 +273,7 @@ return array(
 		CREATE TABLE IF NOT EXISTS {$lp_db->tb_lp_notification_messages} (
 			notification_id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			type varchar(100) NOT NULL DEFAULT '',
-			payload longtext NOT NULL COMMENT 'JSON data for apps: version, title, description, image, action, data.',
+			payload longtext NOT NULL COMMENT 'JSON data.',
 			event_key varchar(191) NULL DEFAULT NULL,
 			created_at datetime NOT NULL,
 			PRIMARY KEY (notification_id),

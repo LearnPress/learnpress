@@ -15,6 +15,7 @@ use LearnPress\Helpers\Singleton;
 use LearnPress\Helpers\Template;
 use LearnPress\Models\UserModel;
 use LearnPress\TemplateHooks\CourseBuilder\Course\BuilderCourseTemplate;
+use LearnPress\TemplateHooks\Notification\NotificationTemplate;
 use LearnPress\TemplateHooks\TemplateAJAX;
 use LP_Profile;
 use LP_Settings;
@@ -263,6 +264,7 @@ class CourseBuilderTemplate {
 			),
 			'user'        => sprintf(
 				'<div class="lp-cb-top-header__user">
+					%s
 					<div class="lp-cb-top-header__user-avatar">
 						<img src="%s" class="lp-cb-top-header__user-avatar-image">
 						<span class="lp-cb-top-header__online-dot"></span>
@@ -275,6 +277,7 @@ class CourseBuilderTemplate {
 						%s
 					</a>
 				</div>',
+				NotificationTemplate::instance()->html_icon_notification(),
 				$avatar,
 				esc_html( $display_name ),
 				esc_url( $profile_url ),

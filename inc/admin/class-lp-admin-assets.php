@@ -609,6 +609,24 @@ class LP_Admin_Assets extends LP_Abstract_Assets {
 					'',
 					array( 'strategy' => 'defer' )
 				),
+				'lp-notifications'          => new LP_Asset_Key(
+					$this->url( 'js/dist/frontend/notifications' . self::$_min_assets . '.js' ),
+					array( 'lp-load-ajax' ),
+					array(),
+					0,
+					1, // Only register.
+					'',
+					array( 'strategy' => 'defer' )
+				),
+				'lp-profile-notifications'  => new LP_Asset_Key(
+					$this->url( 'js/dist/frontend/profile-notifications' . self::$_min_assets . '.js' ),
+					array( 'lp-notifications' ),
+					array( 'learnpress_page_learn-press-notifications' ),
+					0,
+					0,
+					'',
+					array( 'strategy' => 'defer' )
+				),
 				// Only register, enqueued by AdminInputSearchSuggest::layout().
 				'lp-input-search-suggest'   => new LP_Asset_Key(
 					$this->url( 'dist/js/admin/lp-input-search-suggest' . self::$_min_assets . '.js' ),
@@ -716,6 +734,20 @@ class LP_Admin_Assets extends LP_Abstract_Assets {
 					$this->url( 'css/admin/help-center' . $is_rtl . self::$_min_assets . '.css' ),
 					array(),
 					array( 'learnpress_page_learn-press-help-center' ),
+					0
+				),
+				// Enqueued by NotificationTemplate for the admin bar bell.
+				'lp-notifications-admin-bar' => new LP_Asset_Key(
+					$this->url( 'css/admin/notifications-admin-bar' . $is_rtl . self::$_min_assets . '.css' ),
+					array(),
+					array(),
+					1
+				),
+				// Icon font and input suggest styles come from learn-press-admin.
+				'lp-notifications'      => new LP_Asset_Key(
+					$this->url( 'css/frontend/notifications' . $is_rtl . self::$_min_assets . '.css' ),
+					array(),
+					array( 'learnpress_page_learn-press-notifications' ),
 					0
 				),
 				'lp-themes'             => new LP_Asset_Key(

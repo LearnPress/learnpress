@@ -67,7 +67,7 @@ class TestableNotificationService extends NotificationService {
 		return $this->user_item_ids[ "{$user_id}:{$course_id}" ] ?? 0;
 	}
 
-	protected function find_course( int $course_id ) {
+	public function find_course( int $course_id ) {
 		return $this->course;
 	}
 }
@@ -154,31 +154,14 @@ class NotificationEventsTest extends BrainMonkeyTestCase {
 		// Recipient is the course author, not the enrolling student.
 		$this->assertSame( array( 42 ), $call['user_ids'] );
 		$this->assertSame( 'course_enrolled:88', $call['args']['event_key'] );
-		$this->assertSame( 'Student #7 has enrolled in PHP & MySQL', $call['payload']['title'] );
-		$this->assertSame( 'https://example.com/course.jpg', $call['payload']['image'] );
-		$this->assertSame( 'https://example.com/courses/php-mysql/', $call['payload']['action']['url'] );
-		$this->assertSame( 30, $call['payload']['data']['course_id'] );
-		$this->assertSame( 88, $call['payload']['data']['user_item_id'] );
-		$this->assertSame( 7, $call['payload']['data']['student_id'] );
-	}
+		$this->assertSame(
+			array(
+				'user_id'   => 7,
+				'course_id' => 30,
+			),
+			$call['payload']
+		);
 
-	public function test_invalid_course_image_drops_the_image_not_the_notification(): void {
-		$service = $this->make_service();
-		$course  = Mockery::mock( CourseModel::class );
-		$course->shouldReceive( 'get_title' )->andReturn( 'PHP & MySQL' );
-		$course->shouldReceive( 'get_image_url' )->andReturn( '//cdn.example.com/course.jpg' ); // protocol-relative
-		$course->shouldReceive( 'get_permalink' )->andReturn( 'https://example.com/courses/php-mysql/' );
-		$course->post_author            = 42;
-		$service->course                = $course;
-		$service->user_item_ids['7:30'] = 88;
-
-		$service->on_course_enrolled( 55, 30, 7 );
-		$service->on_course_finished( 30, 7, 88 );
-
-		$this->assertCount( 2, $service->created );
-		$this->assertNull( $service->created[0]['payload']['image'] );
-		$this->assertNull( $service->created[1]['payload']['image'] );
-		$this->assertSame( array(), \LP_Debug::$logged );
 	}
 
 	public function test_course_enrolled_skips_invalid_args_and_missing_enrollment(): void {
@@ -230,7 +213,15 @@ class NotificationEventsTest extends BrainMonkeyTestCase {
 		// Only the bool variant needed the lookup.
 		$this->assertSame( array( array( 7, 30 ) ), $service->find_user_item_calls );
 		$this->assertSame( 'course_finished', $service->created[0]['type'] );
-		$this->assertSame( array( 7 ), $service->created[0]['user_ids'] );
+		// Recipient is the course author, not the student.
+		$this->assertSame( array( 42 ), $service->created[0]['user_ids'] );
+		$this->assertSame(
+			array(
+				'user_id'   => 7,
+				'course_id' => 30,
+			),
+			$service->created[0]['payload']
+		);
 	}
 
 	public function test_retake_creates_new_enrolled_and_finished_notifications(): void {
@@ -271,16 +262,25 @@ class NotificationEventsTest extends BrainMonkeyTestCase {
 		$this->assertSame( 'order_completed_admin', $admin['type'] );
 		$this->assertSame( array( 1, 3 ), $admin['user_ids'] );
 		$this->assertSame( 'order_completed_admin:50', $admin['args']['event_key'] );
-		$this->assertSame( 'https://example.com/wp-admin/post.php?post=50&action=edit', $admin['payload']['action']['url'] );
-		$this->assertSame( 'Order #0050 has been completed.', $admin['payload']['title'] );
+		$this->assertSame(
+			array(
+				'user_id'  => 7,
+				'order_id' => 50,
+			),
+			$admin['payload']
+		);
 		foreach ( array( 7, 8 ) as $i => $user_id ) {
 			$call = $service->created[ $i ];
 			$this->assertSame( 'order_completed', $call['type'] );
 			$this->assertSame( array( $user_id ), $call['user_ids'] );
 			$this->assertSame( "order_completed:50:{$user_id}", $call['args']['event_key'] );
-			$this->assertSame( "https://example.com/profile/u{$user_id}/order-details/50/", $call['payload']['action']['url'] );
-			$this->assertStringContainsString( '#0050', $call['payload']['title'] );
-			$this->assertSame( 50, $call['payload']['data']['order_id'] );
+			$this->assertSame(
+				array(
+					'user_id'  => $user_id,
+					'order_id' => 50,
+				),
+				$call['payload']
+			);
 		}
 	}
 
