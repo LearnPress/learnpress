@@ -1692,5 +1692,14 @@ function lp_archive_skeleton_get_args(): array {
 		$args = [];
 	}
 
-	return LP_Helper::sanitize_params_submitted( $args, 'sanitize_text_field' );
+	$args = LP_Helper::sanitize_params_submitted( $args, 'sanitize_text_field' );
+
+	// Scripts put the language code in request URLs, so it must not carry other query args.
+	foreach ( [ 'lang', 'pll-current-lang' ] as $key ) {
+		if ( isset( $args[ $key ] ) && ( ! is_string( $args[ $key ] ) || ! preg_match( '/^[a-zA-Z0-9_-]{1,20}$/D', $args[ $key ] ) ) ) {
+			unset( $args[ $key ] );
+		}
+	}
+
+	return $args;
 }

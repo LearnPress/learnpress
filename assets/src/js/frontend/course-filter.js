@@ -159,7 +159,7 @@ window.lpCourseFilter = {
 		}
 
 		const widgetData = parent.dataset.widget ? JSON.parse( parent.dataset.widget ) : '';
-		const lang = lpData.urlParams.lang ? `?lang=${ lpData.urlParams.lang }` : '';
+		const lang = lpData.urlParams.lang ? `?lang=${ encodeURIComponent( lpData.urlParams.lang ) }` : '';
 		const url = API.frontend.apiWidgets + lang;
 		const formData = new FormData( widgetForm );
 		const filterCourses = { paged: 1 };
