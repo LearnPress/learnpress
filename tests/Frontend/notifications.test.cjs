@@ -948,30 +948,30 @@ test( 'href="#" controls never navigate; Space activates them', async ( t ) => {
 
 test( 'profile table: select all shows bulk buttons, bulk delete removes every checked row', async ( t ) => {
 	const row = ( id ) =>
-		`<tr class="lp-notification-item lp-notification-item--unread" data-notification-id="${ id }"><td><input type="checkbox" class="lp-profile-notifications__check"></td></tr>`;
-	const html = `<div class="lp-notifications lp-profile-notifications" data-notification-instance="p">
-		<div class="lp-profile-notifications__bulk" hidden><button type="button" class="lp-profile-notifications__bulk-delete">Delete</button></div>
-		<input type="checkbox" class="lp-profile-notifications__check-all">
+		`<tr class="lp-notification-item lp-notification-item--unread" data-notification-id="${ id }"><td><input type="checkbox" class="lp-user-notifications__check"></td></tr>`;
+	const html = `<div class="lp-notifications lp-user-notifications" data-notification-instance="p">
+		<div class="lp-user-notifications__bulk" hidden><button type="button" class="lp-user-notifications__bulk-delete">Delete</button></div>
+		<input type="checkbox" class="lp-user-notifications__check-all">
 		<table><tbody>${ row( 1 ) }${ row( 2 ) }</tbody></table></div>`;
 	const { context, calls } = setup( t, { html } );
 	context.lpNotifications.init();
 	new context.UserNotifications().init();
 	const { document } = context;
 
-	document.querySelector( '.lp-profile-notifications__check-all' ).click();
+	document.querySelector( '.lp-user-notifications__check-all' ).click();
 	await flush();
-	assert.equal( document.querySelector( '.lp-profile-notifications__bulk' ).hidden, false );
+	assert.equal( document.querySelector( '.lp-user-notifications__bulk' ).hidden, false );
 
 	const deleted = () =>
 		calls.filter( ( c ) => 'notification_delete' === c.action ).map( ( c ) => c.notification_id );
 
 	context.dialog.confirm = false;
-	document.querySelector( '.lp-profile-notifications__bulk-delete' ).click();
+	document.querySelector( '.lp-user-notifications__bulk-delete' ).click();
 	await flush();
 	assert.deepEqual( [ ...deleted() ], [] );
 
 	context.dialog.confirm = true;
-	document.querySelector( '.lp-profile-notifications__bulk-delete' ).click();
+	document.querySelector( '.lp-user-notifications__bulk-delete' ).click();
 	await flush();
 	assert.equal( context.dialog.asked.length, 2 );
 	assert.deepEqual(
@@ -981,8 +981,8 @@ test( 'profile table: select all shows bulk buttons, bulk delete removes every c
 } );
 
 test( 'profile table: deleting a row needs no confirm and refetches the same page', async ( t ) => {
-	const html = `<div class="lp-notifications lp-profile-notifications" data-notification-instance="p">
-		<div class="lp-target" data-send='{"args":{"paged":2},"callback":{}}'><table class="lp-profile-notifications__table"><tbody>
+	const html = `<div class="lp-notifications lp-user-notifications" data-notification-instance="p">
+		<div class="lp-target" data-send='{"args":{"paged":2},"callback":{}}'><table class="lp-user-notifications__table"><tbody>
 		<tr class="lp-notification-item" data-notification-id="1"><td><a href="#" class="lp-notification-item__delete">x</a></td></tr>
 		<tr class="lp-notification-item" data-notification-id="2"><td></td></tr></tbody></table></div></div>`;
 	const { context, calls } = setup( t, { html } );
@@ -1000,12 +1000,12 @@ test( 'profile table: deleting a row needs no confirm and refetches the same pag
 } );
 
 test( 'profile filter: submit and reset refetch page 1 through .lp-target', async ( t ) => {
-	const form = `<form class="lp-profile-notifications__filter">
+	const form = `<form class="lp-user-notifications__filter">
 		<select name="noti_status"><option value=""></option><option value="unread" selected></option></select>
 		<input type="search" id="noti_course_text" value="PHP">
-		<button type="submit" class="lp-profile-notifications__submit">Filter</button>
+		<button type="submit" class="lp-user-notifications__submit">Filter</button>
 		<button class="lp-button lp-btn-reset">Reset</button></form>`;
-	const html = `<div class="lp-notifications lp-profile-notifications" data-notification-instance="p">
+	const html = `<div class="lp-notifications lp-user-notifications" data-notification-instance="p">
 		<div class="lp-target" data-send='{"args":{"paged":3},"callback":{}}'>${ form }</div></div>`;
 	// First queued response answers the unread count request of init().
 	const responses = [ { status: 'success', data: {} }, { status: 'success', data: { content: form + 'filtered' } } ];
@@ -1015,7 +1015,7 @@ test( 'profile filter: submit and reset refetch page 1 through .lp-target', asyn
 	const { document } = context;
 	const target = document.querySelector( '.lp-target' );
 
-	const submit = document.querySelector( '.lp-profile-notifications__submit' );
+	const submit = document.querySelector( '.lp-user-notifications__submit' );
 	submit.click();
 	assert.ok( submit.classList.contains( 'loading' ) );
 	assert.ok( target.classList.contains( 'is-busy' ) );
@@ -1034,8 +1034,8 @@ test( 'profile filter: submit and reset refetch page 1 through .lp-target', asyn
 } );
 
 test( 'user notifications manager works alone: row delete, mark read and control links need no bell script', async ( t ) => {
-	const html = `<div class="lp-notifications lp-profile-notifications" data-notification-instance="p">
-		<div class="lp-target" data-send='{"args":{"paged":1},"callback":{}}'><table class="lp-profile-notifications__table"><tbody>
+	const html = `<div class="lp-notifications lp-user-notifications" data-notification-instance="p">
+		<div class="lp-target" data-send='{"args":{"paged":1},"callback":{}}'><table class="lp-user-notifications__table"><tbody>
 		<tr class="lp-notification-item lp-notification-item--unread" data-notification-id="1"><td>
 			<a href="#" role="button" class="lp-notification-item__mark-read">r</a>
 			<a href="#" role="button" class="lp-notification-item__delete">x</a></td></tr>
@@ -1068,8 +1068,8 @@ test( 'user notifications manager works alone: row delete, mark read and control
 } );
 
 test( 'with the bell script too, a table row action runs once, not twice', async ( t ) => {
-	const html = `<div class="lp-notifications lp-profile-notifications" data-notification-instance="p">
-		<div class="lp-target" data-send='{"args":{"paged":1},"callback":{}}'><table class="lp-profile-notifications__table"><tbody>
+	const html = `<div class="lp-notifications lp-user-notifications" data-notification-instance="p">
+		<div class="lp-target" data-send='{"args":{"paged":1},"callback":{}}'><table class="lp-user-notifications__table"><tbody>
 		<tr class="lp-notification-item lp-notification-item--unread" data-notification-id="1"><td>
 			<a href="#" role="button" class="lp-notification-item__mark-read">r</a></td></tr></tbody></table></div></div>`;
 	const { context, calls } = setup( t, { html, responses: [ { status: 'success', data: { count: 1 } } ] } );

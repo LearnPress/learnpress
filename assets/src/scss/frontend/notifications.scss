@@ -322,7 +322,7 @@ $lp-noti-pad: 16px;
 	}
 
 	&:hover {
-		background: $bg-grey;
+		//background: $bg-grey;
 	}
 
 	&[data-pending] {
@@ -404,7 +404,7 @@ $lp-noti-pad: 16px;
 	&__desc {
 		margin-top: 2px;
 		color: #4F4F4F;
-		font-size: $font-size-label;
+		//font-size: $font-size-label;
 	}
 
 	&__time {

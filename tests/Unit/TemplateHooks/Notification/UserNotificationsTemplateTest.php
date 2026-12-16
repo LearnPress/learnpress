@@ -88,8 +88,8 @@ class UserNotificationsTemplateTest extends BrainMonkeyTestCase {
 		$html = ob_get_clean();
 
 		$this->assertStringContainsString( '<div class="cb-tab-header"><h2 class="lp-cb-tab__title">Notifications</h2></div>', $html );
-		$this->assertStringContainsString( 'lp-profile-notifications', $html );
-		$this->assertLessThan( strpos( $html, 'lp-profile-notifications' ), strpos( $html, 'cb-tab-header' ) );
+		$this->assertStringContainsString( 'lp-user-notifications', $html );
+		$this->assertLessThan( strpos( $html, 'lp-user-notifications' ), strpos( $html, 'cb-tab-header' ) );
 	}
 
 	public function test_course_builder_layout_prints_nothing_for_users_who_are_not_admin_or_instructor(): void {
@@ -150,9 +150,8 @@ class UserNotificationsTemplateTest extends BrainMonkeyTestCase {
 
 		$html = UserNotificationsTemplate::instance()->html_content();
 
-		$this->assertStringContainsString( 'lp-profile-notifications', $html );
+		$this->assertStringContainsString( 'lp-user-notifications', $html );
 		$this->assertStringContainsString( 'render_html_notifications', $html );
-		$this->assertStringContainsString( 'profile', $html );
 		$this->assertStringNotContainsString( '<h2', $html );
 	}
 

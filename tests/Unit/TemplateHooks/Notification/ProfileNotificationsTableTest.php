@@ -131,10 +131,10 @@ class ProfileNotificationsTableTest extends BrainMonkeyTestCase {
 			)
 		)->content;
 
-		$this->assertStringContainsString( 'lp-form-filter lp-profile-notifications__filter', $html );
+		$this->assertStringContainsString( 'lp-form-filter lp-user-notifications__filter', $html );
 		$this->assertStringContainsString( '<strong>1-1</strong>', $html );
-		$this->assertStringContainsString( 'lp-list-table lp-profile-notifications__table', $html );
-		$this->assertStringContainsString( 'class="lp-profile-notifications__check-all"', $html );
+		$this->assertStringContainsString( 'lp-list-table lp-user-notifications__table', $html );
+		$this->assertStringContainsString( 'class="lp-user-notifications__check-all"', $html );
 		$this->assertStringContainsString( 'data-notification-id="9"', $html );
 		$this->assertStringContainsString( 'December 2, 2026 9:00 am', $html );
 		$this->assertStringContainsString( 'Student Enrolled', $html );
