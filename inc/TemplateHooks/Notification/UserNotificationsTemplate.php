@@ -35,7 +35,7 @@ class UserNotificationsTemplate {
 	const PAGE_SLUG        = 'learn-press-notifications';
 	const CB_SLUG          = 'notifications';
 	const TABLE_METHOD     = 'render_html_notifications';
-	const PER_PAGE         = 20;
+	const PER_PAGE         = 1;
 	const PER_PAGE_OPTIONS = array( 10, 20, 50 );
 
 	public function init(): void {
@@ -127,7 +127,11 @@ class UserNotificationsTemplate {
 		return Template::combine_components(
 			array(
 				'wrapper' => sprintf(
-					'<div class="lp-notifications lp-profile-notifications" data-notification-instance="%1$s" data-confirm-title="%2$s" data-confirm-yes="%3$s" data-confirm-cancel="%4$s">',
+					'<div class="lp-notifications lp-user-notifications"
+						data-notification-instance="%1$s"
+						data-confirm-title="%2$s"
+						data-confirm-yes="%3$s"
+						data-confirm-cancel="%4$s">',
 					esc_attr( 'lp-notifications-' . uniqid() ),
 					esc_attr__( 'Are you sure?', 'learnpress' ),
 					esc_attr__( 'Yes', 'learnpress' ),
@@ -325,11 +329,11 @@ class UserNotificationsTemplate {
 
 		return AdminTemplate::html_form_filter(
 			array(
-				'form_classes' => 'lp-profile-notifications__filter',
+				'form_classes' => 'lp-user-notifications__filter',
 				'fields'       => $fields,
 				'btn_actions'  => sprintf(
 					'<button type="submit"
-						class="lp-button lp-btn-filter lp-profile-notifications__submit">%1$s</button>
+						class="lp-button lp-btn-filter lp-user-notifications__submit">%1$s</button>
 						<button type="button" class="lp-button lp-btn-reset">%2$s</button>',
 					esc_html__( 'Filter', 'learnpress' ),
 					esc_html__( 'Reset', 'learnpress' )
@@ -360,7 +364,7 @@ class UserNotificationsTemplate {
 		return Template::combine_components(
 			array(
 				'count'      => sprintf(
-					'<p class="lp-profile-notifications__count">%s</p>',
+					'<p class="lp-user-notifications__count">%s</p>',
 					wp_kses_post(
 						sprintf(
 							// translators: 1: range of rows shown, 2: total rows.
@@ -371,21 +375,21 @@ class UserNotificationsTemplate {
 					)
 				),
 				'bulk'       => sprintf(
-					'<div class="lp-profile-notifications__bulk" hidden>
-						<button type="button" class="lp-profile-notifications__bulk-read">%1$s</button>
-						<button type="button" class="lp-profile-notifications__bulk-delete">%2$s</button>
+					'<div class="lp-user-notifications__bulk" hidden>
+						<button type="button" class="lp-user-notifications__bulk-read">%1$s</button>
+						<button type="button" class="lp-user-notifications__bulk-delete">%2$s</button>
 					</div>',
 					esc_html__( 'Mark as read', 'learnpress' ),
 					esc_html__( 'Delete', 'learnpress' )
 				),
 				'table'      => TableListTemplate::instance()->html_table(
 					array(
-						'class_table' => 'lp-profile-notifications__table',
+						'class_table' => 'lp-user-notifications__table',
 						'header'      => array(
 							array(
 								'class'      => 'lp-col-check',
 								'title'      => sprintf(
-									'<input type="checkbox" class="lp-profile-notifications__check-all" aria-label="%s">',
+									'<input type="checkbox" class="lp-user-notifications__check-all" aria-label="%s">',
 									esc_attr__( 'Select all', 'learnpress' )
 								),
 							),
@@ -446,7 +450,7 @@ class UserNotificationsTemplate {
 				),
 				'check'   => sprintf(
 					'<td class="lp-col-check">
-						<input type="checkbox" class="lp-profile-notifications__check" aria-label="%s">
+						<input type="checkbox" class="lp-user-notifications__check" aria-label="%s">
 					</td>',
 					esc_attr( $title )
 				),
@@ -459,11 +463,11 @@ class UserNotificationsTemplate {
 					$content['description']
 				),
 				'type'    => sprintf(
-					'<td><span class="lp-profile-notifications__type">%s</span></td>',
+					'<td><span class="lp-user-notifications__type">%s</span></td>',
 					$content['label']
 				),
 				'status'  => sprintf(
-					'<td><span class="lp-profile-notifications__status is-unread">%1$s</span><span class="lp-profile-notifications__status is-read">%2$s</span></td>',
+					'<td><span class="lp-user-notifications__status is-unread">%1$s</span><span class="lp-user-notifications__status is-read">%2$s</span></td>',
 					esc_html__( 'Unread', 'learnpress' ),
 					esc_html__( 'Read', 'learnpress' )
 				),
@@ -477,7 +481,7 @@ class UserNotificationsTemplate {
 						? esc_html( ( new LPDateTime( $item->created_at ) )->format( LPDateTime::FORMAT_I18N_DATE_TIME, 'gmt_to_local' ) )
 						: ''
 				),
-				'actions' => '<td><div class="lp-profile-notifications__actions">'
+				'actions' => '<td><div class="lp-user-notifications__actions">'
 					. $view
 					. NotificationTemplate::html_action_button( 'mark-read', 'lp-icon-check', __( 'Mark as read', 'learnpress' ) )
 					. NotificationTemplate::html_action_button( 'mark-unread', 'lp-icon-envelope-o', __( 'Mark as unread', 'learnpress' ) )

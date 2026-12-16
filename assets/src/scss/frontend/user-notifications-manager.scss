@@ -12,9 +12,10 @@
 @import "../mixin";
 @import "../formFilter";
 @import "../buttons";
-@import "../input_search_suggest"; // Course filter of the admin and Course Builder screens.
+@import "../input_search_suggest";
+@import "../pagination";
 
-.lp-profile-notifications {
+.lp-user-notifications {
 	display: block;
 
 	// Filter / Reset / bulk / row buttons: flat, so themes do not restyle them.
@@ -53,7 +54,7 @@
 		background: $color-white;
 	}
 
-	table.lp-profile-notifications__table {
+	table.lp-user-notifications__table {
 		width: 100%;
 		margin: 0;
 		border: 0;
@@ -183,7 +184,7 @@
 }
 
 // Row states, shared with the bell items: pending request, read state decides which toggle shows.
-.lp-profile-notifications {
+.lp-user-notifications {
 	.lp-notification-item[data-pending] {
 		opacity: 0.6;
 		pointer-events: none;
@@ -198,20 +199,20 @@
 	.lp-notification-item__title,
 	.lp-notification-item__desc {
 		overflow: hidden;
-		white-space: nowrap;
+		white-space: normal;
 		text-overflow: ellipsis;
 	}
 
 	.lp-notification-item__title {
-		font-size: 15px;
-		font-weight: 600;
+		font-size: 14px;
+		font-weight: 500;
 		color: #111111;
 	}
 
 	.lp-notification-item__desc {
 		margin-top: 2px;
 		color: #4F4F4F;
-		font-size: $font-size-label;
+		font-size: 12px;
 	}
 
 	// Error of a failed row action.

@@ -27,27 +27,27 @@ const itemsFor = ( notificationId ) => [
 
 export class UserNotifications {
 	static selectors = {
-		elWrap: '.lp-profile-notifications',
-		elFilter: '.lp-profile-notifications__filter',
-		elSubmit: '.lp-profile-notifications__submit',
+		elWrap: '.lp-user-notifications',
+		elFilter: '.lp-user-notifications__filter',
+		elSubmit: '.lp-user-notifications__submit',
 		elCourse: '#noti_course_text', // course field: its typed text is the filter (digits = ID, text = name)
-		elReset: '.lp-profile-notifications .lp-btn-reset', // class of the shared filter form, scoped to this tab
-		elCheckbox: '.lp-profile-notifications input[type="checkbox"]',
-		elCheckAll: 'lp-profile-notifications__check-all',
-		elCheck: '.lp-profile-notifications__check',
-		elBulk: '.lp-profile-notifications__bulk',
-		elBulkRead: '.lp-profile-notifications__bulk-read',
-		elBulkDelete: '.lp-profile-notifications__bulk-delete',
-		elTableBody: '.lp-profile-notifications__table tbody',
+		elReset: '.lp-user-notifications .lp-btn-reset', // class of the shared filter form, scoped to this tab
+		elCheckbox: '.lp-user-notifications input[type="checkbox"]',
+		elCheckAll: 'lp-user-notifications__check-all',
+		elCheck: '.lp-user-notifications__check',
+		elBulk: '.lp-user-notifications__bulk',
+		elBulkRead: '.lp-user-notifications__bulk-read',
+		elBulkDelete: '.lp-user-notifications__bulk-delete',
+		elTableBody: '.lp-user-notifications__table tbody',
 		elTarget: '.lp-target[data-send]',
 		elItem: `.${ CLASS_ITEM }`,
-		elItemLink: `.lp-profile-notifications a.${ CLASS_ITEM }__main`,
+		elItemLink: `.lp-user-notifications a.${ CLASS_ITEM }__main`,
 		elItemMarkRead: `.${ CLASS_ITEM_MARK_READ }`,
-		elItemReadToggle: `.lp-profile-notifications .${ CLASS_ITEM_MARK_READ }, .lp-profile-notifications .${ CLASS_ITEM }__mark-unread`,
-		elItemDelete: `.lp-profile-notifications .${ CLASS_ITEM }__delete`,
+		elItemReadToggle: `.lp-user-notifications .${ CLASS_ITEM_MARK_READ }, .lp-user-notifications .${ CLASS_ITEM }__mark-unread`,
+		elItemDelete: `.lp-user-notifications .${ CLASS_ITEM }__delete`,
 		// Controls are <a href="#"> (so themes do not restyle them as buttons): never follow them.
-		elControlNoLink: '.lp-profile-notifications a[href="#"]',
-		elControlRole: '.lp-profile-notifications a[role="button"]',
+		elControlNoLink: '.lp-user-notifications a[href="#"]',
+		elControlRole: '.lp-user-notifications a[role="button"]',
 		elError: '.lp-notifications__error',
 	};
 
