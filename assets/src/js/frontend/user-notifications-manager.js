@@ -126,7 +126,7 @@ export class UserNotifications {
 		const btn = args.target.closest( selectors.elItemDelete );
 		const item = btn.closest( selectors.elItem );
 		if ( item ) {
-			this.deleteItem( item, btn );
+			this.confirmDelete( btn.closest( selectors.elWrap ), () => this.deleteItem( item, btn ) );
 		}
 	}
 
@@ -394,7 +394,7 @@ export class UserNotifications {
 	}
 
 	/**
-	 * Ask before a bulk delete. Texts come from the data attributes of the wrapper.
+	 * Ask before a delete (one row or bulk). Texts come from the data attributes of the wrapper.
 	 *
 	 * @param {Element}  el        profile instance
 	 * @param {Function} onConfirm runs only when confirmed

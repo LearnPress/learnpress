@@ -404,10 +404,9 @@ class NotificationTemplate {
 					esc_html( $time_label )
 				),
 				'main_end' => $main_close,
-				// Both read/unread buttons render; CSS shows the one matching the --unread state.
 				'actions' => '<div class="lp-notification-item__actions">'
-					. self::html_action_button( 'mark-read', 'lp-icon-envelope-o', __( 'Mark as read', 'learnpress' ) )
-					. self::html_action_button( 'mark-unread', 'lp-icon-envelope-o', __( 'Mark as unread', 'learnpress' ) )
+					. self::html_action_button( 'mark-read', 'lp-icon-envelope-o', __( 'Mark as read', 'learnpress' ), 'left' )
+					. self::html_action_button( 'mark-unread', 'lp-icon-envelope-o', __( 'Mark as unread', 'learnpress' ), 'left' )
 					. '</div>',
 				'end'     => '</li>',
 			);
@@ -602,19 +601,21 @@ class NotificationTemplate {
 	 * @param string $action Class suffix: mark-read, mark-unread, delete.
 	 * @param string $icon   lp-icon class.
 	 * @param string $label  Tooltip and accessible label.
+	 * @param string $pos    Tooltip side: top (default), bottom, left, right.
 	 *
 	 * @return string
 	 */
-	public static function html_action_button( string $action, string $icon, string $label ): string {
+	public static function html_action_button( string $action, string $icon, string $label, string $pos = 'top' ): string {
 		return sprintf(
 			'<a href="#" role="button"
 				class="lp-notification-item__%1$s lp-button lp-tooltip"
-				data-tip="%2$s" aria-label="%2$s">
+				data-tip="%2$s" data-pos="%4$s" aria-label="%2$s">
 				<span class="%3$s" aria-hidden="true"></span>
 			</a>',
 			esc_attr( $action ),
 			esc_attr( $label ),
-			esc_attr( $icon )
+			esc_attr( $icon ),
+			esc_attr( $pos )
 		);
 	}
 

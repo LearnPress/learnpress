@@ -78,36 +78,42 @@ $lp-noti-pad: 16px;
 	}
 
 	// Default (--bottom-left): below the bell, right edges aligned, opening toward the left.
-	// The dropdown scrolls (not the list) with a sticky header/footer, so the first
-	// item's top tooltip draws over the header instead of being clipped by the list.
+	// Only the list scrolls: the dropdown itself has no overflow, so the header tooltips can
+	// spill out of it. Item tooltips stay inside the list, hence their data-pos="left".
 	&__dropdown {
 		position: absolute;
 		top: calc(100% + 8px);
 		right: 0;
 		z-index: 9999;
-		width: 360px;
+		width: 400px;
 		max-width: calc(100vw - 32px);
 		border: 1px solid $border-color;
 		border-radius: $border-radius-global;
 		background: $color-white;
 		box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-		max-height: 520px;
-		overflow-x: hidden;
-		overflow-y: auto;
+		max-height: 620px;
 
-		.lp-notifications__header,
-		.lp-notifications__footer {
-			position: sticky;
-			z-index: 1;
-			background: $color-white;
+		// Not on [hidden]: display would override the attribute.
+		&:not([hidden]) {
+			display: flex;
+			flex-direction: column;
 		}
 
-		.lp-notifications__header {
-			top: 0;
+		> * {
+			flex-shrink: 0;
 		}
 
-		.lp-notifications__footer {
-			bottom: 0;
+		.lp-notifications__list {
+			flex: 1 1 auto;
+			min-height: 0;
+			overflow-y: auto;
+		}
+
+		// No overflow to clip the children: without a footer the list gets the inner
+		// corners, else an unread item's background squares the bottom corners.
+		.lp-notifications__list:not(:has(~ .lp-notifications__footer)) {
+			border-bottom-right-radius: calc(#{$border-radius-global} - 1px);
+			border-bottom-left-radius: calc(#{$border-radius-global} - 1px);
 		}
 
 		// *-right: left edges aligned, opening toward the right. top-*: above the bell.
@@ -189,7 +195,7 @@ $lp-noti-pad: 16px;
 
 	&__header-actions {
 		display: flex;
-		gap: 4px;
+		gap: 8px;
 	}
 
 	// Icon-only controls (header + item actions): only the icon changes color.
@@ -199,7 +205,7 @@ $lp-noti-pad: 16px;
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		width: 28px;
+		//width: 28px;
 		height: 28px;
 		padding: 0;
 		border-radius: 0;
@@ -220,7 +226,7 @@ $lp-noti-pad: 16px;
 		}
 	}
 
-	// Tooltips above everything in the dropdown (sticky header/footer use z-index 1),
+	// Tooltips above everything in the dropdown (the header ones overlap the list),
 	// hidden while the lp-button shows its loading spinner (::before).
 	.lp-tooltip::after {
 		z-index: 100;
@@ -358,6 +364,7 @@ $lp-noti-pad: 16px;
 			height: $lp-noti-thumb;
 			border-radius: 50%;
 			object-fit: cover;
+			border: 1px solid var(--lp-border-color, #E1E1E1);;
 		}
 
 		// LearnPress logo fallback: the circle is the wrapper, the logo sits inside it

@@ -22,7 +22,7 @@
 	ul,
 	li {
 		float: none;
-		z-index: auto; // Else items paint over the sticky header and footer.
+		z-index: auto; // Else each item traps its tooltip under the next ones.
 	}
 
 	// No :hover/:focus here: it would outrank the class rules below and make things jump.
