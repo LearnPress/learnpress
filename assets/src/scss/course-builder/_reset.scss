@@ -48,9 +48,9 @@ html {
 	input[type='time'],
 	input[type='url'],
 	input[type='week'] {
-		padding: 0;
+		/*padding: 0;
 		line-height: normal;
-		min-height: unset;
+		min-height: unset;*/
 
 		&:focus {
 			border-color: none;

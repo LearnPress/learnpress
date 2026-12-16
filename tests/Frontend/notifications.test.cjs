@@ -19,16 +19,16 @@ const resetForm = utils
 const profileSource = read( 'assets/src/js/frontend/user-notifications-manager.js' )
 	.replace( /^export /gm, '' )
 	.replace( /^import .*$/gm, '' )
-	.replace( /^new ProfileNotifications\(\)\.init\(\);\s*$/m, '' ); // strip auto-init, tests call init()
+	.replace( /^new UserNotifications\(\)\.init\(\);\s*$/m, '' ); // strip auto-init, tests call init()
 // The manager alone (a page without the bell script): same stripped source, no store.
 const managerOnlySource = events + resetForm + '\nlpUtils.eventHandlers = eventHandlers;\nlpUtils.resetForm = resetForm;\n' +
-	'{\n' + profileSource + '\nglobalThis.ProfileNotifications = ProfileNotifications;\n}\n';
+	'{\n' + profileSource + '\nglobalThis.UserNotifications = UserNotifications;\n}\n';
 // Each script is its own module in the bundles: a block keeps their top-level constants apart here.
 const source =
 	events +
 	resetForm +
 	'\nlpUtils.eventHandlers = eventHandlers;\nlpUtils.resetForm = resetForm;\n' +
-	'{\n' + profileSource + '\nglobalThis.ProfileNotifications = ProfileNotifications;\n}\n{\n' +
+	'{\n' + profileSource + '\nglobalThis.UserNotifications = UserNotifications;\n}\n{\n' +
 	read( 'assets/src/js/frontend/notifications.js' )
 		.replace( /^export /gm, '' ) // strip ESM exports for vm eval
 		.replace( /^import .*$/gm, '' )
@@ -955,7 +955,7 @@ test( 'profile table: select all shows bulk buttons, bulk delete removes every c
 		<table><tbody>${ row( 1 ) }${ row( 2 ) }</tbody></table></div>`;
 	const { context, calls } = setup( t, { html } );
 	context.lpNotifications.init();
-	new context.ProfileNotifications().init();
+	new context.UserNotifications().init();
 	const { document } = context;
 
 	document.querySelector( '.lp-profile-notifications__check-all' ).click();
@@ -987,7 +987,7 @@ test( 'profile table: deleting a row needs no confirm and refetches the same pag
 		<tr class="lp-notification-item" data-notification-id="2"><td></td></tr></tbody></table></div></div>`;
 	const { context, calls } = setup( t, { html } );
 	context.lpNotifications.init();
-	new context.ProfileNotifications().init();
+	new context.UserNotifications().init();
 	context.dialog.confirm = false; // A single row never asks.
 
 	context.document.querySelector( '.lp-notification-item__delete' ).click();
@@ -1011,7 +1011,7 @@ test( 'profile filter: submit and reset refetch page 1 through .lp-target', asyn
 	const responses = [ { status: 'success', data: {} }, { status: 'success', data: { content: form + 'filtered' } } ];
 	const { context, calls } = setup( t, { html, responses } );
 	context.lpNotifications.init();
-	new context.ProfileNotifications().init();
+	new context.UserNotifications().init();
 	const { document } = context;
 	const target = document.querySelector( '.lp-target' );
 
@@ -1046,7 +1046,7 @@ test( 'user notifications manager works alone: row delete, mark read and control
 		responses: [ { status: 'success', data: { count: 1 } }, { status: 'success', data: { count: 0 } } ],
 	} );
 	assert.equal( context.lpNotifications, undefined, 'no bell script in this page' );
-	new context.ProfileNotifications().init();
+	new context.UserNotifications().init();
 	const { document } = context;
 	const row = document.querySelector( '.lp-notification-item' );
 
@@ -1074,7 +1074,7 @@ test( 'with the bell script too, a table row action runs once, not twice', async
 			<a href="#" role="button" class="lp-notification-item__mark-read">r</a></td></tr></tbody></table></div></div>`;
 	const { context, calls } = setup( t, { html, responses: [ { status: 'success', data: { count: 1 } } ] } );
 	context.lpNotifications.init();
-	new context.ProfileNotifications().init();
+	new context.UserNotifications().init();
 	const before = calls.length;
 
 	context.document.querySelector( '.lp-notification-item__mark-read' ).click();

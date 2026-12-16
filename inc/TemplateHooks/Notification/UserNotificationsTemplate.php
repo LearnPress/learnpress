@@ -328,7 +328,8 @@ class UserNotificationsTemplate {
 				'form_classes' => 'lp-profile-notifications__filter',
 				'fields'       => $fields,
 				'btn_actions'  => sprintf(
-					'<button type="submit" class="lp-button lp-profile-notifications__submit">%1$s</button>
+					'<button type="submit"
+						class="lp-button lp-btn-filter lp-profile-notifications__submit">%1$s</button>
 						<button type="button" class="lp-button lp-btn-reset">%2$s</button>',
 					esc_html__( 'Filter', 'learnpress' ),
 					esc_html__( 'Reset', 'learnpress' )

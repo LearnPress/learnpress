@@ -25,7 +25,7 @@ const itemsFor = ( notificationId ) => [
 	...document.querySelectorAll( `.${ CLASS_ITEM }[data-notification-id="${ notificationId }"]` ),
 ];
 
-export class ProfileNotifications {
+export class UserNotifications {
 	static selectors = {
 		elWrap: '.lp-profile-notifications',
 		elFilter: '.lp-profile-notifications__filter',
@@ -52,7 +52,7 @@ export class ProfileNotifications {
 	};
 
 	init() {
-		const { selectors } = ProfileNotifications;
+		const { selectors } = UserNotifications;
 		if ( ! document.querySelector( selectors.elWrap ) ) {
 			return;
 		}
@@ -61,7 +61,7 @@ export class ProfileNotifications {
 	}
 
 	events() {
-		const { selectors } = ProfileNotifications;
+		const { selectors } = UserNotifications;
 		// Capture phase + stopPropagation: with the bell script on the page too, its own handlers (same
 		// buttons) must not run a second time for a row of this table.
 		lpUtils.eventHandlers(
@@ -102,7 +102,7 @@ export class ProfileNotifications {
 		if ( ' ' !== e.key ) {
 			return;
 		}
-		const control = e.target.closest?.( ProfileNotifications.selectors.elControlRole );
+		const control = e.target.closest?.( UserNotifications.selectors.elControlRole );
 		if ( control ) {
 			e.preventDefault();
 			e.stopPropagation();
@@ -112,7 +112,7 @@ export class ProfileNotifications {
 
 	clickReadToggle( args ) {
 		args.e.stopPropagation();
-		const { selectors } = ProfileNotifications;
+		const { selectors } = UserNotifications;
 		const btn = args.target.closest( selectors.elItemReadToggle );
 		const item = btn.closest( selectors.elItem );
 		if ( item ) {
@@ -122,7 +122,7 @@ export class ProfileNotifications {
 
 	clickDelete( args ) {
 		args.e.stopPropagation();
-		const { selectors } = ProfileNotifications;
+		const { selectors } = UserNotifications;
 		const btn = args.target.closest( selectors.elItemDelete );
 		const item = btn.closest( selectors.elItem );
 		if ( item ) {
@@ -146,7 +146,7 @@ export class ProfileNotifications {
 	 */
 	onItemLinkClick( args ) {
 		const { e } = args;
-		const { selectors } = ProfileNotifications;
+		const { selectors } = UserNotifications;
 		e.stopPropagation();
 		const link = args.target.closest( selectors.elItemLink );
 		const item = link.closest( selectors.elItem );
@@ -259,7 +259,7 @@ export class ProfileNotifications {
 	 * Refetch so the count, the pages and the rows below stay right.
 	 */
 	refillTable() {
-		const { selectors } = ProfileNotifications;
+		const { selectors } = UserNotifications;
 		const body = document.querySelector( selectors.elTableBody );
 		// Bulk delete: refetch once, after the last request.
 		if ( ! body || body.querySelector( '[data-pending]' ) ) {
@@ -280,7 +280,7 @@ export class ProfileNotifications {
 	 * @param {string}       message
 	 */
 	showError( node, message = '' ) {
-		const errorEl = node?.closest( ProfileNotifications.selectors.elWrap )?.querySelector( ProfileNotifications.selectors.elError );
+		const errorEl = node?.closest( UserNotifications.selectors.elWrap )?.querySelector( UserNotifications.selectors.elError );
 		if ( ! errorEl ) {
 			return;
 		}
@@ -291,7 +291,7 @@ export class ProfileNotifications {
 	}
 
 	onFilterSubmit( args ) {
-		const { selectors } = ProfileNotifications;
+		const { selectors } = UserNotifications;
 		args.e.preventDefault();
 		const form = args.target.closest( selectors.elFilter );
 		this.loadTable( form.closest( selectors.elWrap ), this.getFilters( form ), form.querySelector( selectors.elSubmit ) );
@@ -306,7 +306,7 @@ export class ProfileNotifications {
 	getFilters( form ) {
 		const filters = {};
 		form.querySelectorAll( '[name^="noti_"]' ).forEach( ( field ) => ( filters[ field.name ] = field.value ) );
-		const elCourse = form.querySelector( ProfileNotifications.selectors.elCourse );
+		const elCourse = form.querySelector( UserNotifications.selectors.elCourse );
 		if ( elCourse ) {
 			filters.noti_course = elCourse.value.trim();
 		}
@@ -314,7 +314,7 @@ export class ProfileNotifications {
 	}
 
 	onFilterReset( args ) {
-		const { selectors } = ProfileNotifications;
+		const { selectors } = UserNotifications;
 		args.e.preventDefault();
 		const btn = args.target.closest( selectors.elReset );
 		const wrap = btn.closest( selectors.elWrap );
@@ -333,7 +333,7 @@ export class ProfileNotifications {
 	 * @param {Element|null} btn     clicked button, shows loading
 	 */
 	loadTable( el, filters = {}, btn = null ) {
-		const { selectors } = ProfileNotifications;
+		const { selectors } = UserNotifications;
 		const elTarget = el?.querySelector( selectors.elTarget );
 		if ( ! elTarget || elTarget.dataset.loading ) {
 			return;
@@ -370,7 +370,7 @@ export class ProfileNotifications {
 
 	// "Select all", and the bulk buttons show while rows are checked.
 	onRowCheck( args ) {
-		const { selectors } = ProfileNotifications;
+		const { selectors } = UserNotifications;
 		const el = args.target.closest( selectors.elWrap );
 		const boxes = el.querySelectorAll( selectors.elCheck );
 		if ( args.target.classList.contains( selectors.elCheckAll ) ) {
@@ -381,7 +381,7 @@ export class ProfileNotifications {
 
 	// shortcut: one request per checked row (max 50), add a batch action if that gets slow.
 	clickBulk( args ) {
-		const { selectors } = ProfileNotifications;
+		const { selectors } = UserNotifications;
 		const el = args.target.closest( selectors.elWrap );
 		const items = [ ...el.querySelectorAll( `${ selectors.elCheck }:checked` ) ].map( ( box ) =>
 			box.closest( selectors.elItem )
@@ -415,4 +415,4 @@ export class ProfileNotifications {
 	}
 }
 
-new ProfileNotifications().init();
+new UserNotifications().init();

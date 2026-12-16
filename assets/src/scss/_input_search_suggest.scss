@@ -21,16 +21,16 @@
 
 	// Inside a form filter: same box as the other fields (a type="search" input otherwise
 	// keeps its browser/theme look). Selector is longer than themes' `input[type="search"]`.
-	.lp-form-filter & .lp-input-search-suggest {
+	/*.lp-form-filter & .lp-input-search-suggest {
 		box-sizing: border-box;
 		min-height: 40px;
 		padding: 0 12px;
-		border: 1px solid #949494;
+		border: 1px solid #E1E1E1;
 		border-radius: 5px;
 		background-color: #fff;
 		box-shadow: none;
 		appearance: none;
-	}
+	}*/
 
 	// Loading while fetching.
 	&.loading .lp-input-search-suggest {
