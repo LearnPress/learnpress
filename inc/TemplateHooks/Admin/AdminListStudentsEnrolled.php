@@ -362,10 +362,10 @@ class AdminListStudentsEnrolled {
 
 		$html_btn_actions = sprintf(
 			'<button type="button" class="lp-button
-				lp-enrolled-btn-search lp-be-btn lp-be-btn--outline">%s
+				lp-enrolled-btn-search lp-btn-filter">%s
 			</button>
 			<button type="button" class="lp-button lp-enrolled-btn-clear
-				lp-be-btn lp-be-btn--outline">%s
+				lp-btn-reset">%s
 			</button>',
 			esc_html__( 'Search', 'learnpress' ),
 			esc_html__( 'Clear Filter', 'learnpress' )

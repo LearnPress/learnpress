@@ -17,11 +17,6 @@
 		align-items: flex-end;
 		gap: 14px;
 
-		& > * {
-			flex: 1 1 0;
-			min-width: 0;
-		}
-
 		@media screen and (max-width: 782px) {
 			& > * {
 				flex: 1 1 calc(50%);
@@ -39,7 +34,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 5px;
-		max-width: 200px;
+		max-width: fit-content;
 
 		label {
 			text-align: left;
@@ -57,12 +52,14 @@
 			background: #FAF6FE;
 			color: #712DB3;
 			border: none;
+			font-weight: 500;
 		}
 
 		&.lp-btn-reset {
 			background: none;
 			border: none;
 			color: #712DB3;
+			font-weight: 500;
 		}
 	}
 
