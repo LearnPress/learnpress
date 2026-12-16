@@ -80,7 +80,7 @@ class NotificationTemplateTest extends BrainMonkeyTestCase {
 	}
 
 	private function make_item( int $id, int $notification_id, bool $unread = true ): NotificationUserModel {
-		return new NotificationUserModel(
+		return NotificationService::item_from_row(
 			array(
 				'id'              => $id,
 				'notification_id' => $notification_id,
@@ -279,7 +279,7 @@ class NotificationTemplateTest extends BrainMonkeyTestCase {
 	}
 
 	public function test_item_layout_image_title_desc_time_in_one_link_actions_outside(): void {
-		$item = new NotificationUserModel(
+		$item = NotificationService::item_from_row(
 			array(
 				'id'              => 1,
 				'notification_id' => 10,
@@ -447,7 +447,7 @@ class NotificationTemplateTest extends BrainMonkeyTestCase {
 
 	public function test_row_nothing_renders_still_shows_so_it_can_be_removed(): void {
 		Functions\when( 'apply_filters' )->returnArg( 2 );
-		$item = new NotificationUserModel(
+		$item = NotificationService::item_from_row(
 			array(
 				'id'              => 4,
 				'notification_id' => 40,

@@ -23,7 +23,6 @@ use LearnPress\TemplateHooks\Admin\InputSuggest\AdminInputSearchCourseSuggest;
 use LearnPress\TemplateHooks\Admin\InputSuggest\AdminInputSearchSuggest;
 use LearnPress\TemplateHooks\Table\TableListTemplate;
 use LearnPress\TemplateHooks\TemplateAJAX;
-use LP_Profile;
 use stdClass;
 use Throwable;
 
@@ -32,11 +31,11 @@ defined( 'ABSPATH' ) || exit;
 class UserNotificationsTemplate {
 	use Singleton;
 
-	const PAGE_SLUG        = 'learn-press-notifications';
-	const CB_SLUG          = 'notifications';
-	const TABLE_METHOD     = 'render_html_notifications';
-	const PER_PAGE         = 1;
-	const PER_PAGE_OPTIONS = array( 10, 20, 50 );
+	const PAGE_SLUG                 = 'learn-press-notifications';
+	const CB_SLUG                   = 'notifications';
+	const RENDER_HTML_NOTIFICATIONS = 'render_html_notifications';
+	const PER_PAGE                  = 20;
+	const PER_PAGE_OPTIONS          = array( 10, 20, 50 );
 
 	public function init(): void {
 		add_filter( 'lp/rest/ajax/allow_callback', array( $this, 'allow_callback' ) );
@@ -48,7 +47,7 @@ class UserNotificationsTemplate {
 
 	public function allow_callback( array $callbacks ): array {
 		/** @use self::render_html_notifications */
-		$callbacks[] = self::class . ':' . self::TABLE_METHOD;
+		$callbacks[] = self::class . ':' . self::RENDER_HTML_NOTIFICATIONS;
 
 		return $callbacks;
 	}
@@ -147,7 +146,7 @@ class UserNotificationsTemplate {
 					$args,
 					array(
 						'class'  => self::class,
-						'method' => self::TABLE_METHOD,
+						'method' => self::RENDER_HTML_NOTIFICATIONS,
 					)
 				),
 				'end'     => '</div>',
@@ -189,10 +188,7 @@ class UserNotificationsTemplate {
 			$query['course_id']     = $is_digits ? (int) $course : 0;
 			$query['course_search'] = $is_digits ? '' : $course;
 
-			// Base of the page links, the lists are paged by AJAX.
-			$url = (string) LP_Profile::instance( get_current_user_id() )->get_tab_link( 'notifications' );
-
-			$response->content = self::html_list( $query, $url );
+			$response->content = self::html_list( $query );
 		} catch ( Throwable $e ) {
 			// LoadContentViaAjax shows `message` (not `content`) when status is error.
 			$response->status  = 'error';
@@ -226,19 +222,22 @@ class UserNotificationsTemplate {
 	/**
 	 * Filter form plus the current user's table, or the empty message.
 	 *
-	 * @param array  $query From get_query(), plus course_id / course_search.
-	 * @param string $url   Screen URL.
+	 * @param array $query From get_query(), plus course_id / course_search.
 	 *
 	 * @return string
 	 * @throws Exception
 	 */
-	public static function html_list( array $query, string $url ): string {
-		$data = NotificationService::instance()->get_page( get_current_user_id(), $query );
+	public static function html_list( array $query ): string {
+		$data = NotificationService::instance()->get_notifications_by_user( get_current_user_id(), $query );
 
-		return self::html_filter( $query )
-			. ( $data['items']
-				? self::html_table( $data['items'], $query, $data['total'], $url )
-				: Template::print_message( __( 'No notifications found.', 'learnpress' ), 'info', false ) );
+		$section = array(
+			'filter' => self::html_filter( $query ),
+			'list'   => $data['items']
+				? self::html_table( $data['items'], $query, $data['total'] )
+				: Template::print_message( __( 'No notifications found.', 'learnpress' ), 'info', false ),
+		);
+
+		return Template::combine_components( $section );
 	}
 
 	/**
@@ -348,11 +347,10 @@ class UserNotificationsTemplate {
 	 * @param NotificationUserModel[] $items Rows of the page.
 	 * @param array                   $query Sanitized query.
 	 * @param int                     $total Total matching rows.
-	 * @param string                  $url   Notifications tab URL.
 	 *
 	 * @return string
 	 */
-	public static function html_table( array $items, array $query, int $total, string $url ): string {
+	public static function html_table( array $items, array $query, int $total ): string {
 		$from = ( $query['paged'] - 1 ) * $query['per_page'] + 1;
 		$to   = $from + count( $items ) - 1;
 
@@ -406,8 +404,6 @@ class UserNotificationsTemplate {
 					array(
 						'total_pages' => (int) ceil( $total / $query['per_page'] ),
 						'paged'       => $query['paged'],
-						'base'        => add_query_arg( 'paged', '%#%', $url ),
-						'format'      => '',
 					)
 				),
 			)

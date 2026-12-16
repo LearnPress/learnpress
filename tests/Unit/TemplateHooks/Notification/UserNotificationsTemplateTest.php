@@ -54,7 +54,7 @@ class UserNotificationsTemplateTest extends BrainMonkeyTestCase {
 		Functions\when( 'wp_kses_allowed_html' )->justReturn( array() );
 		Functions\when( 'wp_kses' )->returnArg( 1 );
 		Functions\when( 'apply_filters' )->returnArg( 2 );
-		$this->service->shouldNotReceive( 'get_page' );
+		$this->service->shouldNotReceive( 'get_notifications_by_user' );
 
 		$response = UserNotificationsTemplate::render_html_notifications( array() );
 
@@ -181,7 +181,7 @@ class UserNotificationsTemplateTest extends BrainMonkeyTestCase {
 	private function assert_course_query( string $raw, int $course, string $searched ): void {
 		Functions\when( 'is_user_logged_in' )->justReturn( true );
 		Functions\when( 'get_current_user_id' )->justReturn( 7 );
-		$this->service->shouldReceive( 'get_page' )->once()->with(
+		$this->service->shouldReceive( 'get_notifications_by_user' )->once()->with(
 			7,
 			array(
 				'type'          => 'course_enrolled',

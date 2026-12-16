@@ -406,9 +406,8 @@ class NotificationTemplate {
 				'main_end' => $main_close,
 				// Both read/unread buttons render; CSS shows the one matching the --unread state.
 				'actions' => '<div class="lp-notification-item__actions">'
-					. self::html_action_button( 'mark-read', 'lp-icon-check', __( 'Mark as read', 'learnpress' ) )
+					. self::html_action_button( 'mark-read', 'lp-icon-envelope-o', __( 'Mark as read', 'learnpress' ) )
 					. self::html_action_button( 'mark-unread', 'lp-icon-envelope-o', __( 'Mark as unread', 'learnpress' ) )
-					. self::html_action_button( 'delete', 'lp-icon-trash-o', __( 'Delete', 'learnpress' ) )
 					. '</div>',
 				'end'     => '</li>',
 			);

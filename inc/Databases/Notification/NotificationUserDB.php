@@ -99,30 +99,6 @@ class NotificationUserDB extends DataBase {
 	}
 
 	/**
-	 * Get a recipient row scoped to both user_id and notification_id.
-	 *
-	 * @param int $user_id         User ID.
-	 * @param int $notification_id Notification ID.
-	 *
-	 * @return object|null
-	 * @throws Exception
-	 */
-	public function get_by_user_and_notification( int $user_id, int $notification_id ) {
-		if ( $user_id <= 0 || $notification_id <= 0 ) {
-			return null;
-		}
-
-		$filter                  = new NotificationUserFilter();
-		$filter->user_id         = $user_id;
-		$filter->notification_id = $notification_id;
-		$filter->limit           = 1;
-		$filter->run_query_count = false;
-		$rows                    = $this->get_user_notifications( $filter );
-
-		return is_array( $rows ) && ! empty( $rows ) ? reset( $rows ) : null;
-	}
-
-	/**
 	 * Find which candidate user IDs are already attached to a notification.
 	 *
 	 * @param int   $notification_id Notification ID.
@@ -292,7 +268,7 @@ class NotificationUserDB extends DataBase {
 	 * @return object[]
 	 * @throws Exception
 	 */
-	public function get_inbox_page( int $user_id, array $args, int &$total_rows = 0 ): array {
+	public function get_notifications_by_user( int $user_id, array $args, int &$total_rows = 0 ): array {
 		if ( $user_id <= 0 ) {
 			return array();
 		}
@@ -320,7 +296,7 @@ class NotificationUserDB extends DataBase {
 		);
 
 		$filter->order_by = 'u.id';
-		$filter->order    = NotificationUserFilter::ORDER_DESC;
+		$filter->order    = FilterBase::ORDER_DESC;
 
 		$filter->limit           = $this->clamp_inbox_limit( (int) ( $args['per_page'] ?? 20 ) );
 		$filter->page            = max( 1, (int) ( $args['paged'] ?? 1 ) );
@@ -390,61 +366,6 @@ class NotificationUserDB extends DataBase {
 		$this->check_execute_has_error();
 
 		return max( 0, (int) $count );
-	}
-
-	/**
-	 * Mark a single inbox notification as read, strictly scoped to $user_id.
-	 *
-	 * @param int    $user_id         User ID.
-	 * @param int    $notification_id Notification ID.
-	 * @param string $read_at         UTC datetime (`Y-m-d H:i:s`).
-	 *
-	 * @return int Number of updated rows (0 or 1).
-	 * @throws Exception
-	 */
-	public function mark_read( int $user_id, int $notification_id, string $read_at = '' ): int {
-		if ( $user_id <= 0 || $notification_id <= 0 ) {
-			return 0;
-		}
-
-		$read_at = '' !== trim( $read_at ) ? trim( $read_at ) : gmdate( 'Y-m-d H:i:s' );
-
-		$filter             = new NotificationUserFilter();
-		$filter->collection = $this->tb_lp_notification_users;
-		$filter->set[]      = $this->wpdb->prepare( 'read_at = %s', $read_at );
-		$filter->where[]    = $this->wpdb->prepare( 'AND user_id = %d', $user_id );
-		$filter->where[]    = $this->wpdb->prepare( 'AND notification_id = %d', $notification_id );
-		$filter->where[]    = 'AND read_at IS NULL';
-
-		$updated = $this->update_execute( $filter );
-
-		return $updated > 0 ? (int) $updated : 0;
-	}
-
-	/**
-	 * Mark one read notification as unread again for $user_id.
-	 *
-	 * @param int $user_id         User ID.
-	 * @param int $notification_id Notification ID.
-	 *
-	 * @return int Number of updated rows.
-	 * @throws Exception
-	 */
-	public function mark_unread( int $user_id, int $notification_id ): int {
-		if ( $user_id <= 0 || $notification_id <= 0 ) {
-			return 0;
-		}
-
-		$filter             = new NotificationUserFilter();
-		$filter->collection = $this->tb_lp_notification_users;
-		$filter->set[]      = 'read_at = NULL';
-		$filter->where[]    = $this->wpdb->prepare( 'AND user_id = %d', $user_id );
-		$filter->where[]    = $this->wpdb->prepare( 'AND notification_id = %d', $notification_id );
-		$filter->where[]    = 'AND read_at IS NOT NULL';
-
-		$updated = $this->update_execute( $filter );
-
-		return $updated > 0 ? (int) $updated : 0;
 	}
 
 	/**

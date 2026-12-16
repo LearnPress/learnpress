@@ -7,6 +7,7 @@ use LearnPress\Databases\Notification\NotificationMessageDB;
 use LearnPress\Databases\Notification\NotificationUserDB;
 use LearnPress\Helpers\Singleton;
 use LearnPress\Models\CourseModel;
+use LearnPress\Models\Notification\NotificationMessageModel;
 use LearnPress\Models\Notification\NotificationUserModel;
 use LearnPress\Models\UserItems\UserCourseModel;
 use LearnPress\Models\UserModel;
@@ -470,20 +471,15 @@ class NotificationService {
 			return 0;
 		}
 
-		$payload_json = $this->encode_json( $normalized_payload );
-
-		$notification_id = NotificationMessageDB::getInstance()->insert_message(
+		$message         = new NotificationMessageModel(
 			array(
-				'type'         => $normalized_type,
-				'payload'      => $payload_json,
-				'event_key'    => $event_key,
-				'created_at'   => $created_at,
+				'type'       => $normalized_type,
+				'payload'    => $normalized_payload,
+				'event_key'  => $event_key,
+				'created_at' => $created_at,
 			)
 		);
-
-		if ( $notification_id <= 0 ) {
-			throw new Exception( 'Could not create notification message.' );
-		}
+		$notification_id = $message->save()->get_notification_id();
 
 		$inserted_user_ids = NotificationUserDB::getInstance()->insert_recipients_ignore(
 			$notification_id,
@@ -545,10 +541,7 @@ class NotificationService {
 			$rows = array_slice( $rows, 0, $limit );
 		}
 
-		$items = array_map(
-			static fn( $row ) => new NotificationUserModel( $row ),
-			$rows
-		);
+		$items = array_map( array( self::class, 'item_from_row' ), $rows );
 
 		$this->prime_display_cache( $items );
 
@@ -566,22 +559,49 @@ class NotificationService {
 	 * One numbered page of the inbox for the Profile table.
 	 *
 	 * @param int   $user_id User ID.
-	 * @param array $args    See NotificationUserDB::get_inbox_page().
+	 * @param array $args    See NotificationUserDB::get_notifications_by_user().
 	 *
 	 * @return array{items:NotificationUserModel[], total:int}
 	 * @throws Exception
 	 */
-	public function get_page( int $user_id, array $args ): array {
+	public function get_notifications_by_user( int $user_id, array $args ): array {
 		$total = 0;
-		$rows  = NotificationUserDB::getInstance()->get_inbox_page( $user_id, $args, $total );
+		$rows  = NotificationUserDB::getInstance()->get_notifications_by_user( $user_id, $args, $total );
 
-		$items = array_map( static fn( $row ) => new NotificationUserModel( $row ), $rows );
+		$items = array_map( array( self::class, 'item_from_row' ), $rows );
 		$this->prime_display_cache( $items );
 
 		return array(
 			'items' => $items,
 			'total' => $total,
 		);
+	}
+
+	/**
+	 * Recipient model from an inbox row joined with its message columns (type, payload, event_key,
+	 * message_created_at): the message is embedded so the list needs no query per row.
+	 *
+	 * @param array<string, mixed>|object $row Joined row.
+	 *
+	 * @return NotificationUserModel
+	 */
+	public static function item_from_row( $row ): NotificationUserModel {
+		$raw  = (array) $row;
+		$item = new NotificationUserModel( $raw );
+
+		if ( array_key_exists( 'type', $raw ) || array_key_exists( 'payload', $raw ) ) {
+			$item->message = new NotificationMessageModel(
+				array(
+					'notification_id' => $item->notification_id,
+					'type'            => $raw['type'] ?? '',
+					'payload'         => $raw['payload'] ?? array(),
+					'event_key'       => $raw['event_key'] ?? null,
+					'created_at'      => $raw['message_created_at'] ?? ( $raw['created_at'] ?? '' ),
+				)
+			);
+		}
+
+		return $item;
 	}
 
 	/**
@@ -621,7 +641,8 @@ class NotificationService {
 	 * @return void
 	 */
 	protected function prime_display_cache( array $items ): void {
-		if ( ! function_exists( 'cache_users' ) || ! function_exists( '_prime_post_caches' ) ) {
+		if ( ! function_exists( 'cache_users' )
+			|| ! function_exists( '_prime_post_caches' ) ) {
 			return;
 		}
 
@@ -681,14 +702,17 @@ class NotificationService {
 			return false;
 		}
 
-		$updated = NotificationUserDB::getInstance()->mark_read( $user_id, $notification_id );
-		if ( $updated > 0 ) {
-			return true;
+		$item = NotificationUserModel::find_notification_by_user( $user_id, $notification_id );
+		if ( ! $item ) {
+			return false;
 		}
 
-		$existing = NotificationUserModel::find_for_user( $user_id, $notification_id );
+		if ( ! $item->is_read() ) {
+			$item->read_at = gmdate( 'Y-m-d H:i:s' );
+			$item->save();
+		}
 
-		return $existing instanceof NotificationUserModel && $existing->is_read();
+		return true;
 	}
 
 	/**
@@ -706,13 +730,17 @@ class NotificationService {
 			return false;
 		}
 
-		if ( NotificationUserDB::getInstance()->mark_unread( $user_id, $notification_id ) > 0 ) {
-			return true;
+		$item = NotificationUserModel::find_notification_by_user( $user_id, $notification_id );
+		if ( ! $item ) {
+			return false;
 		}
 
-		$existing = NotificationUserModel::find_for_user( $user_id, $notification_id );
+		if ( $item->is_read() ) {
+			$item->read_at = null;
+			$item->save();
+		}
 
-		return $existing instanceof NotificationUserModel && ! $existing->is_read();
+		return true;
 	}
 
 	/**
@@ -910,25 +938,5 @@ class NotificationService {
 		}
 
 		return array_values( $clean );
-	}
-
-	/**
-	 * Encode array to JSON string safely.
-	 *
-	 * @param array<string, mixed> $data Data to encode.
-	 *
-	 * @return string
-	 * @throws Exception
-	 */
-	protected function encode_json( array $data ): string {
-		$json = function_exists( 'wp_json_encode' )
-			? wp_json_encode( $data )
-			: json_encode( $data );
-
-		if ( ! is_string( $json ) || '' === $json ) {
-			throw new Exception( 'Failed to encode notification payload to JSON.' );
-		}
-
-		return $json;
 	}
 }

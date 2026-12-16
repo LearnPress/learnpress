@@ -146,15 +146,15 @@ class NotificationUserDBTest extends BrainMonkeyTestCase {
 		$this->assertStringContainsString( 'AND u.read_at IS NULL', $this->last_query() );
 	}
 
-	public function test_get_inbox_page_filters_and_paginates(): void {
+	public function test_get_notifications_by_user_filters_and_paginates(): void {
 		$db    = NotificationUserDB::getInstance();
 		$total = 0;
 
-		$this->assertSame( array(), $db->get_inbox_page( 0, array(), $total ) );
+		$this->assertSame( array(), $db->get_notifications_by_user( 0, array(), $total ) );
 		$this->assertSame( array(), $this->wpdb->queries );
 
 		$this->wpdb->var_result = 24;
-		$db->get_inbox_page(
+		$db->get_notifications_by_user(
 			7,
 			array(
 				'status'   => 'read',
@@ -217,29 +217,12 @@ class NotificationUserDBTest extends BrainMonkeyTestCase {
 		$this->assertStringNotContainsString( 'JOIN', $sql );
 	}
 
-	public function test_mark_read_mark_all_read_and_delete_enforce_user_isolation(): void {
+	public function test_mark_all_read_and_delete_enforce_user_isolation(): void {
 		$db = NotificationUserDB::getInstance();
 
-		$this->assertSame( 0, $db->mark_read( 0, 10 ) );
-		$this->assertSame( 0, $db->mark_read( 5, 0 ) );
 		$this->assertSame( 0, $db->mark_all_read( 0 ) );
 		$this->assertSame( 0, $db->delete( 0, 10 ) );
 		$this->assertSame( array(), $this->wpdb->queries );
-
-		$this->wpdb->affected = 1;
-		$this->assertSame( 1, $db->mark_read( 5, 101, '2026-12-02 12:00:00' ) );
-		$this->assertSame(
-			"UPDATE wp_learnpress_notification_users SET read_at = '2026-12-02 12:00:00' WHERE 1=1 AND user_id = 5 AND notification_id = 101 AND read_at IS NULL",
-			$this->last_query()
-		);
-
-		$this->assertSame( 0, $db->mark_unread( 0, 101 ) );
-		$this->wpdb->affected = 1;
-		$this->assertSame( 1, $db->mark_unread( 5, 101 ) );
-		$this->assertSame(
-			'UPDATE wp_learnpress_notification_users SET read_at = NULL WHERE 1=1 AND user_id = 5 AND notification_id = 101 AND read_at IS NOT NULL',
-			$this->last_query()
-		);
 
 		$this->wpdb->affected = 4;
 		$this->assertSame( 4, $db->mark_all_read( 5, '2026-12-02 12:05:00' ) );
@@ -256,10 +239,10 @@ class NotificationUserDBTest extends BrainMonkeyTestCase {
 		);
 	}
 
-	public function test_get_inbox_page_filters_by_course_within_the_user(): void {
+	public function test_get_notifications_by_user_filters_by_course_within_the_user(): void {
 		$total = 0;
 
-		NotificationUserDB::getInstance()->get_inbox_page( 7, array( 'course_id' => 30 ), $total );
+		NotificationUserDB::getInstance()->get_notifications_by_user( 7, array( 'course_id' => 30 ), $total );
 		$sql = $this->normalize_sql( $this->wpdb->queries[0] );
 
 		$this->assertStringContainsString( 'AND u.user_id = 7', $sql );
@@ -267,10 +250,10 @@ class NotificationUserDBTest extends BrainMonkeyTestCase {
 		$this->assertStringContainsString( 'oi.item_id = 30', $sql );
 	}
 
-	public function test_get_inbox_page_searches_course_and_order_item_names_with_like(): void {
+	public function test_get_notifications_by_user_searches_course_and_order_item_names_with_like(): void {
 		$total = 0;
 
-		NotificationUserDB::getInstance()->get_inbox_page( 7, array( 'course_search' => 'Web_%' ), $total );
+		NotificationUserDB::getInstance()->get_notifications_by_user( 7, array( 'course_search' => 'Web_%' ), $total );
 		$sql = $this->normalize_sql( $this->wpdb->queries[0] );
 
 		$this->assertStringContainsString( 'AND u.user_id = 7', $sql );
@@ -279,10 +262,10 @@ class NotificationUserDBTest extends BrainMonkeyTestCase {
 		$this->assertStringNotContainsString( 'oi.item_id =', $sql, 'Text search is not the exact ID filter.' );
 	}
 
-	public function test_get_inbox_page_filters_by_type(): void {
+	public function test_get_notifications_by_user_filters_by_type(): void {
 		$total = 0;
 
-		NotificationUserDB::getInstance()->get_inbox_page( 7, array( 'type' => 'course_enrolled' ), $total );
+		NotificationUserDB::getInstance()->get_notifications_by_user( 7, array( 'type' => 'course_enrolled' ), $total );
 
 		$this->assertStringContainsString( "AND m.type = 'course_enrolled'", $this->normalize_sql( $this->wpdb->queries[0] ) );
 	}

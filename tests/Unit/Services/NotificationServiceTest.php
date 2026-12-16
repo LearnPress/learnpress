@@ -9,6 +9,8 @@ use Brain\Monkey\Functions;
 use Exception;
 use LearnPress\Databases\Notification\NotificationMessageDB;
 use LearnPress\Databases\Notification\NotificationUserDB;
+use LearnPress\Models\Notification\NotificationMessageModel;
+use LearnPress\Models\Notification\NotificationUserModel;
 use LearnPress\Services\NotificationService;
 use LearnPress\Tests\Helpers\BrainMonkeyTestCase;
 use Mockery;
@@ -97,6 +99,46 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 			$prop->setAccessible( true );
 		}
 		$prop->setValue( null, $instance );
+	}
+
+	/**
+	 * Expect NotificationUserModel::find_notification_by_user( $user_id, $notification_id ) to read $row.
+	 *
+	 * @param int         $user_id         User ID.
+	 * @param int         $notification_id Notification ID.
+	 * @param object|null $row             Row returned by the query, null for none.
+	 */
+	private function expect_user_notification_row( int $user_id, int $notification_id, $row ): void {
+		$sql = "SQL {$user_id}/{$notification_id}";
+
+		if ( ! isset( $this->user_db->wpdb ) ) {
+			$this->user_db->wpdb = Mockery::mock();
+			$this->user_db->shouldReceive( 'get_query_single_row' );
+			$this->user_db->shouldReceive( 'get_user_notifications' )->andReturnUsing(
+				static fn( $filter ) => "SQL {$filter->user_id}/{$filter->notification_id}"
+			);
+		}
+
+		$this->user_db->wpdb->shouldReceive( 'get_row' )->once()->with( $sql )->andReturn( $row );
+	}
+
+	/**
+	 * Expect NotificationUserModel::save() of row $id: read_at set (read) or null (unread).
+	 *
+	 * @param int  $id      Recipient row ID.
+	 * @param bool $is_read Expected read state written.
+	 */
+	private function expect_save( int $id, bool $is_read ): void {
+		$this->user_db->shouldReceive( 'update_data' )
+			->once()
+			->with(
+				Mockery::on(
+					static fn( array $args ): bool => $id === $args['data']['id']
+						&& $is_read === ( null !== $args['data']['read_at'] )
+						&& 'id' === $args['where_key']
+				)
+			)
+			->andReturn( true );
 	}
 
 	public function test_create_persists_sanitized_snapshot_and_fires_created_hook_for_inserted_users(): void {
@@ -367,56 +409,74 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 		$this->user_db->shouldReceive( 'count_unread' )->once()->with( 7 )->andReturn( 3 );
 		$this->assertSame( 3, $service->count_unread( 7 ) );
 
-		// Forged notification_id 999 (belongs to user 8, not user 7): mark_read updates 0 rows, find returns null -> false.
-		$this->user_db->shouldReceive( 'mark_read' )->once()->with( 7, 999 )->andReturn( 0 );
-		$this->user_db->shouldReceive( 'get_by_user_and_notification' )->once()->with( 7, 999 )->andReturn( null );
+		$this->user_db->tb_lp_notification_users = 'wp_learnpress_notification_users';
+
+		// Forged notification_id 999 (belongs to user 8, not user 7): not found -> false, nothing saved.
+		$this->expect_user_notification_row( 7, 999, null );
 		$this->assertFalse( $service->mark_read( 7, 999 ) );
 
 		// Forged notification_id 999 on delete -> false.
 		$this->user_db->shouldReceive( 'delete' )->once()->with( 7, 999 )->andReturn( 0 );
 		$this->assertFalse( $service->delete( 7, 999 ) );
 
-		// Owned unread notification 100 -> mark_read updates 1 row -> true.
-		$this->user_db->shouldReceive( 'mark_read' )->once()->with( 7, 100 )->andReturn( 1 );
+		// Owned unread notification 100 -> saved with read_at set -> true.
+		$this->expect_user_notification_row(
+			7,
+			100,
+			(object) array(
+				'id'              => 10,
+				'notification_id' => 100,
+				'user_id'         => 7,
+				'read_at'         => null,
+				'created_at'      => '2026-12-02 10:00:00',
+			)
+		);
+		$this->expect_save( 10, true );
 		$this->assertTrue( $service->mark_read( 7, 100 ) );
 
-		// Idempotent repeat mark_read on already-read owned notification 100 -> true.
-		$this->user_db->shouldReceive( 'mark_read' )->once()->with( 7, 100 )->andReturn( 0 );
-		$this->user_db->shouldReceive( 'get_by_user_and_notification' )
-			->once()
-			->with( 7, 100 )
-			->andReturn(
-				(object) array(
-					'id'              => 10,
-					'notification_id' => 100,
-					'user_id'         => 7,
-					'read_at'         => '2026-12-02 10:05:00',
-					'created_at'      => '2026-12-02 10:00:00',
-				)
-			);
+		// Already read -> true without saving (update_data expected once only, above).
+		$this->expect_user_notification_row(
+			7,
+			100,
+			(object) array(
+				'id'              => 10,
+				'notification_id' => 100,
+				'user_id'         => 7,
+				'read_at'         => '2026-12-02 10:05:00',
+				'created_at'      => '2026-12-02 10:00:00',
+			)
+		);
 		$this->assertTrue( $service->mark_read( 7, 100 ) );
 
-		// mark_unread: invalid ids, forged id, owned read -> updated, already unread -> idempotent true.
+		// mark_unread: invalid ids, forged id, owned read -> saved with read_at null, already unread -> true without saving.
 		$this->assertFalse( $service->mark_unread( 0, 100 ) );
-		$this->user_db->shouldReceive( 'mark_unread' )->once()->with( 7, 999 )->andReturn( 0 );
-		$this->user_db->shouldReceive( 'get_by_user_and_notification' )->once()->with( 7, 999 )->andReturn( null );
+		$this->expect_user_notification_row( 7, 999, null );
 		$this->assertFalse( $service->mark_unread( 7, 999 ) );
-		$this->user_db->shouldReceive( 'mark_unread' )->once()->with( 7, 100 )->andReturn( 1 );
-		$this->assertTrue( $service->mark_unread( 7, 100 ) );
-		$this->user_db->shouldReceive( 'mark_unread' )->once()->with( 7, 101 )->andReturn( 0 );
-		$this->user_db->shouldReceive( 'get_by_user_and_notification' )
-			->once()
-			->with( 7, 101 )
-			->andReturn(
-				(object) array(
-					'id'              => 11,
-					'notification_id' => 101,
-					'user_id'         => 7,
-					'read_at'         => null,
-					'created_at'      => '2026-12-02 10:00:00',
-				)
-			);
+		$this->expect_user_notification_row(
+			7,
+			101,
+			(object) array(
+				'id'              => 11,
+				'notification_id' => 101,
+				'user_id'         => 7,
+				'read_at'         => '2026-12-02 10:05:00',
+				'created_at'      => '2026-12-02 10:00:00',
+			)
+		);
+		$this->expect_save( 11, false );
 		$this->assertTrue( $service->mark_unread( 7, 101 ) );
+		$this->expect_user_notification_row(
+			7,
+			102,
+			(object) array(
+				'id'              => 12,
+				'notification_id' => 102,
+				'user_id'         => 7,
+				'read_at'         => null,
+				'created_at'      => '2026-12-02 10:00:00',
+			)
+		);
+		$this->assertTrue( $service->mark_unread( 7, 102 ) );
 
 		// mark_all_read.
 		$this->user_db->shouldReceive( 'mark_all_read' )->once()->with( 7 )->andReturn( 2 );
@@ -428,4 +488,32 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 		$this->msg_db->shouldReceive( 'delete_by_ids' )->once()->with( array( 100 ) )->andReturn( 1 );
 		$this->assertTrue( $service->delete( 7, 100 ) );
 	}
+
+	public function test_item_from_row_embeds_joined_message_columns(): void {
+		$item = NotificationService::item_from_row(
+			(object) array(
+				'id'                 => '501',
+				'notification_id'    => '42',
+				'user_id'            => '7',
+				'created_at'         => '2026-12-02 10:05:00',
+				'type'               => 'course_enrolled',
+				'payload'            => '{"version":1,"title":"Course"}',
+				'event_key'          => 'course_enrolled:88',
+				'message_created_at' => '2026-12-02 10:00:00',
+			)
+		);
+
+		$this->assertSame( 501, $item->get_id() );
+		$this->assertInstanceOf( NotificationMessageModel::class, $item->message );
+		$this->assertSame( 42, $item->message->get_notification_id() );
+		$this->assertSame( 'course_enrolled', $item->message->type );
+		$this->assertSame( 'Course', $item->message->payload['title'] );
+		$this->assertSame( '2026-12-02 10:00:00', $item->message->created_at );
+
+		// No message columns: nothing embedded.
+		$plain = NotificationService::item_from_row( array( 'id' => 1, 'notification_id' => 2, 'user_id' => 7 ) );
+		$this->assertNull( $plain->message );
+	}
+
+
 }

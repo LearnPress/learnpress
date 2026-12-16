@@ -80,7 +80,7 @@ class ProfileNotificationsTableTest extends BrainMonkeyTestCase {
 	}
 
 	private function item(): NotificationUserModel {
-		return new NotificationUserModel(
+		return NotificationService::item_from_row(
 			array(
 				'id'              => 3,
 				'notification_id' => 9,
@@ -95,7 +95,7 @@ class ProfileNotificationsTableTest extends BrainMonkeyTestCase {
 
 	public function test_guest_gets_error_and_no_query(): void {
 		Functions\when( 'is_user_logged_in' )->justReturn( false );
-		$this->service->shouldNotReceive( 'get_page' );
+		$this->service->shouldNotReceive( 'get_notifications_by_user' );
 
 		$response = UserNotificationsTemplate::render_html_notifications( array() );
 
@@ -105,7 +105,7 @@ class ProfileNotificationsTableTest extends BrainMonkeyTestCase {
 
 	public function test_table_whitelists_args_and_escapes_rows(): void {
 		Functions\when( 'is_user_logged_in' )->justReturn( true );
-		$this->service->shouldReceive( 'get_page' )->once()->with(
+		$this->service->shouldReceive( 'get_notifications_by_user' )->once()->with(
 			7,
 			array(
 				'type'          => 'course_finished',
@@ -144,7 +144,7 @@ class ProfileNotificationsTableTest extends BrainMonkeyTestCase {
 
 	public function test_empty_result_prints_message_and_no_table(): void {
 		Functions\when( 'is_user_logged_in' )->justReturn( true );
-		$this->service->shouldReceive( 'get_page' )->andReturn(
+		$this->service->shouldReceive( 'get_notifications_by_user' )->andReturn(
 			array(
 				'items' => array(),
 				'total' => 0,
