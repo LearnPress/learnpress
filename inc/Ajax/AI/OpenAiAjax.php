@@ -388,10 +388,14 @@ class OpenAiAjax extends AbstractAjax {
 			$data_str = LP_Request::get_param( 'data' );
 			$params   = LP_Helper::json_decode( $data_str, true );
 			$prompt   = $params['lp-openai-prompt-generated-field'] ?? '';
+			$config   = Config::instance()->get( 'open-ai-modal', 'settings' );
+			$size     = sanitize_text_field( $params['size'] ?? 'auto' );
+			$quality  = sanitize_text_field( $params['quality'] ?? 'auto' );
 			$args     = [
-				'prompt' => $prompt,
-				'n'      => intval( $params['outputs'] ?? 1 ),
-				'size'   => '1024x1024',
+				'prompt'  => $prompt,
+				'n'       => intval( $params['outputs'] ?? 1 ),
+				'size'    => isset( $config['image-size'][ $size ] ) ? $size : 'auto',
+				'quality' => isset( $config['image-quality'][ $quality ] ) ? $quality : 'auto',
 			];
 
 			$result                    = OpenAiService::instance()->send_request_create_image( $args );

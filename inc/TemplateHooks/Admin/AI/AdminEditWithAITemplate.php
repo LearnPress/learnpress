@@ -735,10 +735,9 @@ class AdminEditWithAITemplate {
 	}
 
 	public function html_image_step_1(): string {
-		$model_type   = LP_Settings::instance()->get( 'open_ai_image_model_type' );
 		$options      = $this->config;
-		$size_opts    = $options[ "image-size-$model_type" ] ?? [ 'auto' ];
-		$quality_opts = $options[ "image-quality-$model_type" ] ?? $options['image-quality'] ?? [ 'auto' ];
+		$size_opts    = $options['image-size'] ?? [ 'auto' ];
+		$quality_opts = $options['image-quality'] ?? [ 'auto' ];
 
 		$components = [
 			'step'          => '<div class="step-content active" data-step="1">',

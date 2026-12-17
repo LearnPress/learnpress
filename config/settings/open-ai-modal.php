@@ -76,20 +76,17 @@ return apply_filters(
 			'Subjective'     => esc_html__( 'Subjective', 'learnpress' ),
 			'Technical'      => esc_html__( 'Technical', 'learnpress' ),
 		],
-		'image-size-gpt-image-1'    => [
+		'image-size'                => [
 			'auto'      => esc_html__( 'Auto', 'learnpress' ),
 			'1024x1024' => esc_html__( '1024x1024', 'learnpress' ),
 			'1536x1024' => esc_html__( '1536x1024 (landscape)', 'learnpress' ),
 			'1024x1536' => esc_html__( '1024x1536 (portrait)', 'learnpress' ),
 		],
-		'image-quality-gpt-image-1' => [
+		'image-quality'             => [
 			'auto'   => esc_html__( 'Auto', 'learnpress' ),
 			'high'   => esc_html__( 'High', 'learnpress' ),
-			'medium' => esc_html__( 'low', 'learnpress' ),
-		],
-		'image-quality'             => [
-			'auto'     => esc_html__( 'Auto', 'learnpress' ),
-			'standard' => esc_html__( 'Standard', 'learnpress' ),
+			'medium' => esc_html__( 'Medium', 'learnpress' ),
+			'low'    => esc_html__( 'Low', 'learnpress' ),
 		],
 		'image-style'               => [
 			'Impressionism' => esc_html__( 'Impressionism', 'learnpress' ),

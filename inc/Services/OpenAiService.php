@@ -27,9 +27,6 @@ class OpenAiService {
 	public string $secret_key;
 	public string $text_model_type;
 	public string $image_model_type;
-	public float $frequency_penalty;
-	public float $presence_penalty;
-	public float $creativity_level;
 	public int $max_token;
 
 	public function init() {
@@ -58,13 +55,43 @@ class OpenAiService {
 	}
 
 	public function get_settings() {
-		$this->secret_key        = LP_Settings::get_option( 'open_ai_secret_key', '' );
-		$this->text_model_type   = LP_Settings::get_option( 'open_ai_text_model_type', 'gpt-4.1' );
-		$this->image_model_type  = LP_Settings::get_option( 'open_ai_image_model_type', 'gpt-image-1' );
-		$this->frequency_penalty = LP_Settings::get_option( 'open_ai_frequency_penalty_level', 0.0 );
-		$this->presence_penalty  = LP_Settings::get_option( 'open_ai_presence_penalty_level', 0.0 );
-		$this->creativity_level  = LP_Settings::get_option( 'open_ai_creativity_level', 1.0 );
-		$this->max_token         = LP_Settings::get_option( 'open_ai_max_token', 0 );
+		$this->secret_key       = LP_Settings::get_option( 'open_ai_secret_key', '' );
+		$this->text_model_type  = LP_Settings::get_option( 'open_ai_text_model_type', 'gpt-6.1-terra' );
+		$this->image_model_type = LP_Settings::get_option( 'open_ai_image_model_type', 'gpt-image-2.6-sunburst' );
+		$this->max_token        = LP_Settings::get_option( 'open_ai_max_token', 0 );
+
+		$this->text_model_type  = $this->replace_retired_model( 'open_ai_text_model_type', $this->text_model_type );
+		$this->image_model_type = $this->replace_retired_model( 'open_ai_image_model_type', $this->image_model_type );
+	}
+
+	/**
+	 * Replace a model shut down by OpenAI with its official replacement,
+	 * and save the replacement to the site setting.
+	 *
+	 * @param string $option_name Setting name, without prefix.
+	 * @param string $model Model saved in setting.
+	 *
+	 * @return string
+	 * @since 4.5.2
+	 * @version 1.0.0
+	 */
+	public function replace_retired_model( string $option_name, string $model ): string {
+		$retired_models = [
+			// Shut down on 2026-12-11.
+			'gpt-5'       => 'gpt-6.2-sol',
+			'gpt-5-mini'  => 'gpt-6.1-terra',
+			'gpt-5-nano'  => 'gpt-6-luna',
+			// Shut down on 2026-10-23.
+			'gpt-image-1' => 'gpt-image-2.5-sunburst',
+		];
+
+		if ( ! isset( $retired_models[ $model ] ) ) {
+			return $model;
+		}
+
+		LP_Settings::update_option( $option_name, $retired_models[ $model ] );
+
+		return $retired_models[ $model ];
 	}
 
 	/**
@@ -164,11 +191,6 @@ class OpenAiService {
 
 		$args = array_merge( $args_default, $args );
 
-		$model_type = LP_Settings::get_option( 'open_ai_image_model_type', 'gpt-image-1' );
-		if ( $model_type === 'gpt-image-1' ) {
-			unset( $args['n'] );
-		}
-
 		/*if ( $model_type == 'dall-e-3' ) {
 			// only n=1 is supported.
 			$args['n'] = 1;
@@ -228,9 +250,6 @@ class OpenAiService {
 
 		$result = [
 			'model'                 => $this->text_model_type,
-			'frequency_penalty'     => $this->frequency_penalty,
-			'presence_penalty'      => $this->presence_penalty,
-			'temperature'           => $this->creativity_level,
 			'max_completion_tokens' => $this->max_token,
 			'n'                     => $params['outputs'] ?? 1,
 			'messages'              => $messages,
@@ -267,7 +286,6 @@ class OpenAiService {
 	public function handle_params_for_send_responses( $params ): array {
 		$params = [
 			'model'             => $this->text_model_type,
-			//'temperature'       => $this->creativity_level,
 			'max_output_tokens' => $this->max_token,
 			'input'             => $params['prompt'] ?? '',
 		];

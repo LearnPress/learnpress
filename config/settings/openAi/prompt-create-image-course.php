@@ -6,7 +6,7 @@ if ( ! isset( $params ) ) {
 	return;
 }
 
-$model_type = LP_Settings::get_option( 'open_ai_image_model_type', 'gpt-image-1' );
+$model_type = LP_Settings::get_option( 'open_ai_image_model_type', 'gpt-image-2.6-sunburst' );
 
 // Course Intent
 $title    = wp_trim_words( $params['post-title'] ?? '', 100 );
