@@ -151,7 +151,7 @@ class NoteService {
 	 * @return bool
 	 */
 	public function is_course_instructor( int $user_id, int $course_id ): bool {
-		$course = $this->find_course( $course_id );
+		$course = CourseModel::find( $course_id, true );
 		$user   = $this->find_user( $user_id );
 		if ( ! $course || ! $user ) {
 			return false;
@@ -191,7 +191,7 @@ class NoteService {
 			|| ! in_array( $item_type, NoteModel::get_supported_item_types(), true ) ) {
 			throw new Exception( __( 'You do not have permission to view these notes.', 'learnpress' ) );
 		}
-		$course = $this->find_course( $course_id );
+		$course = CourseModel::find( $course_id, true );
 		if ( ! $course || ! $course->get_item_model( $item_id, $item_type ) ) {
 			throw new Exception( __( 'This item does not belong to the course.', 'learnpress' ) );
 		}
@@ -211,7 +211,7 @@ class NoteService {
 		$rows                    = $this->query_course_notes( $filter, $total_rows );
 		$notes                   = array();
 		foreach ( $rows as $row ) {
-			$data = $this->to_response( new NoteModel( $row ) );
+			$data    = $this->to_response( new NoteModel( $row ) );
 			$notes[] = $data;
 		}
 		return $notes;
@@ -240,7 +240,7 @@ class NoteService {
 			$data                 = $this->to_response( new NoteModel( $row ) );
 			$data['course_title'] = (string) ( $row->course_title ?? '' );
 			$data['item_title']   = (string) ( $row->item_title ?? '' );
-			$course               = $this->find_course( (int) $data['course_id'] );
+			$course               = CourseModel::find( (int) $data['course_id'], true );
 			$data['course_url']   = $course ? $course->get_permalink() : '';
 			$data['item_url']     = $course ? $course->get_item_link( (int) $data['item_id'], $data['item_type'] ) : '';
 			$notes[]              = $data;
@@ -266,7 +266,7 @@ class NoteService {
 			|| ! $this->can_view( $viewer_id, $owner_id, $course_id ) ) {
 			throw new Exception( __( 'You do not have permission to view these notes.', 'learnpress' ) );
 		}
-		if ( ! $this->find_course( $course_id ) ) {
+		if ( ! CourseModel::find( $course_id, true ) ) {
 			throw new Exception( __( 'Course is invalid!', 'learnpress' ) );
 		}
 
@@ -300,7 +300,7 @@ class NoteService {
 			$data               = $this->to_response( $note );
 			$data['can_manage'] = $this->can_manage( $viewer_id, $note );
 			$data['item_title'] = (string) ( $row->item_title ?? '' );
-			$notes[] = $data;
+			$notes[]            = $data;
 		}
 
 		return array(
@@ -579,7 +579,7 @@ class NoteService {
 			return __( 'Notes are not supported for this item.', 'learnpress' );
 		}
 
-		$course = $this->find_course( $course_id );
+		$course = CourseModel::find( $course_id, true );
 		if ( ! $course ) {
 			return __( 'Course is invalid!', 'learnpress' );
 		}
@@ -593,21 +593,12 @@ class NoteService {
 			return '';
 		}
 
-		$user_course = $this->find_user_course( $user_id, $course_id );
+		$user_course = UserCourseModel::find( $user_id, $course_id, true );
 		if ( ! $user_course || ! $user_course->has_enrolled_or_finished() ) {
 			return __( 'You must enroll in this course to add notes.', 'learnpress' );
 		}
 
 		return '';
-	}
-
-	/**
-	 * @param int $course_id Course ID.
-	 *
-	 * @return CourseModel|false
-	 */
-	protected function find_course( int $course_id ) {
-		return $course_id > 0 ? CourseModel::find( $course_id, true ) : false;
 	}
 
 	/**
@@ -617,16 +608,6 @@ class NoteService {
 	 */
 	protected function find_user( int $user_id ) {
 		return $user_id > 0 ? UserModel::find( $user_id, true ) : false;
-	}
-
-	/**
-	 * @param int $user_id   User ID.
-	 * @param int $course_id Course ID.
-	 *
-	 * @return UserCourseModel|false
-	 */
-	protected function find_user_course( int $user_id, int $course_id ) {
-		return UserCourseModel::find( $user_id, $course_id, true );
 	}
 
 	/**

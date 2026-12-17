@@ -7,6 +7,7 @@ namespace LearnPress\Tests\Unit\Models\Notification;
 use Brain\Monkey\Functions;
 use Exception;
 use LearnPress\Databases\Notification\NotificationMessageDB;
+use LearnPress\Filters\Notification\NotificationMessageFilter;
 use LearnPress\Models\Notification\NotificationMessageModel;
 use LearnPress\Tests\Helpers\BrainMonkeyTestCase;
 use Mockery;
@@ -29,9 +30,15 @@ class NotificationMessageModelTest extends BrainMonkeyTestCase {
 	protected function setUp(): void {
 		parent::setUp();
 
+		if ( ! class_exists( '\\LP_Helper', false ) ) {
+			require_once LP_INC_PATH . 'class-lp-helper.php';
+		}
+
 		Functions\when( 'wp_json_encode' )->alias( static fn( $data ) => json_encode( $data ) );
 
-		$this->db_mock = Mockery::mock( NotificationMessageDB::class );
+		$this->db_mock                              = Mockery::mock( NotificationMessageDB::class );
+		$this->db_mock->wpdb                        = Mockery::mock();
+		$this->db_mock->tb_lp_notification_messages = 'wp_learnpress_notification_messages';
 		$this->set_singleton( NotificationMessageDB::class, $this->db_mock );
 	}
 
@@ -49,7 +56,7 @@ class NotificationMessageModelTest extends BrainMonkeyTestCase {
 		$prop->setValue( null, $instance );
 	}
 
-	public function test_map_to_object_normalizes_types_json_round_trip_and_nullable_utc_fields(): void {
+	public function test_map_to_object_reads_a_db_row(): void {
 		$payload = array(
 			'version'     => 1,
 			'title'       => 'Enrolled in PHP 101',
@@ -67,112 +74,176 @@ class NotificationMessageModelTest extends BrainMonkeyTestCase {
 				'notification_id' => '42',
 				'type'            => 'course_enrolled',
 				'payload'         => json_encode( $payload ),
-				'event_key'       => '   ',
+				'event_key'       => 'course_enrolled:77',
 				'created_at'      => '2026-12-02 10:00:00',
 			)
 		);
 
 		$this->assertSame( 42, $model->get_notification_id() );
 		$this->assertSame( 'course_enrolled', $model->type );
-		$this->assertSame( $payload, $model->payload );
-		$this->assertNull( $model->event_key );
+		$this->assertSame( $payload, $model->get_payload_data() );
+		$this->assertSame( 'course_enrolled:77', $model->event_key );
 		$this->assertSame( strtotime( '2026-12-02 10:00:00 UTC' ), $model->get_created_timestamp() );
 
-		$decoded_again = json_decode( $model->get_payload_json(), true );
-		$this->assertSame( $payload, $decoded_again );
+		$this->assertSame( json_encode( $payload ), $model->payload );
 	}
 
-	public function test_malformed_data_is_normalized(): void {
-		$model = new NotificationMessageModel(
-			array(
-				'notification_id' => -10,
-				'payload'         => '{malformed-json',
-			)
-		);
+	public function test_malformed_payload_reads_as_empty(): void {
+		$model = new NotificationMessageModel( array( 'payload' => '{malformed-json' ) );
 
 		$this->assertSame( 0, $model->get_notification_id() );
-		$this->assertSame( array(), $model->payload );
+		$this->assertSame( array(), $model->get_payload_data() );
 		$this->assertSame( 0, $model->get_created_timestamp() );
 	}
 
-	public function test_find_and_find_by_event_key_delegate_to_db(): void {
+	/**
+	 * Expect one get_item_model_from_db() lookup by event_key, answered with $row.
+	 *
+	 * @param string      $event_key Event key looked up.
+	 * @param object|null $row       Row returned by wpdb::get_row().
+	 */
+	private function expect_event_key_lookup( string $event_key, $row ): void {
+		$sql = 'SQL ' . $event_key;
+		$this->db_mock->shouldReceive( 'get_query_single_row' )->once();
+		$this->db_mock->shouldReceive( 'get_messages' )
+			->once()
+			->with( Mockery::on( static fn( NotificationMessageFilter $filter ): bool => $event_key === $filter->event_key ) )
+			->andReturn( $sql );
+		$this->db_mock->wpdb->shouldReceive( 'get_row' )->once()->with( $sql )->andReturn( $row );
+	}
+
+	private function make_model( ?string $event_key ): NotificationMessageModel {
+		$model             = new NotificationMessageModel();
+		$model->type       = 'course_finished';
+		$model->set_payload_data( array( 'course_id' => 55 ) );
+		$model->event_key  = $event_key;
+		$model->created_at = '2026-12-02 10:30:00';
+
+		return $model;
+	}
+
+	public function test_set_and_get_payload_data(): void {
+		$model = new NotificationMessageModel();
+		$model->set_payload_data( array( 'course_id' => 5 ) );
+		$this->assertSame( '{"course_id":5}', $model->payload );
+		$this->assertSame( array( 'course_id' => 5 ), $model->get_payload_data() );
+
+		$model->set_payload_data();
+		$this->assertSame( array(), $model->get_payload_data() );
+
+		// Valid JSON that is not an object/array reads as empty.
+		$model->payload = '5';
+		$this->assertSame( array(), $model->get_payload_data() );
+	}
+
+	public function test_find_and_find_by_event_key(): void {
 		$this->assertFalse( NotificationMessageModel::find( 0 ) );
 		$this->assertFalse( NotificationMessageModel::find( -3 ) );
 		$this->assertFalse( NotificationMessageModel::find_by_event_key( '  ' ) );
 
-		$this->db_mock->shouldReceive( 'get_by_id' )
-			->once()
-			->with( 15 )
-			->andReturn(
-				(object) array(
-					'notification_id' => 15,
-					'type'            => 'order_completed',
-					'payload'         => '{"version":1,"title":"Paid"}',
-					'event_key'       => 'order_completed:100',
-					'created_at'      => '2026-12-02 10:00:00',
-				)
-			);
+		$row = (object) array(
+			'notification_id' => '15',
+			'type'            => 'order_completed',
+			'payload'         => '{"version":1,"title":"Paid"}',
+			'event_key'       => 'order_completed:100',
+			'created_at'      => '2026-12-02 10:00:00',
+		);
 
+		$this->db_mock->shouldReceive( 'get_by_id' )->once()->with( 15 )->andReturn( $row );
 		$found = NotificationMessageModel::find( 15 );
 		$this->assertInstanceOf( NotificationMessageModel::class, $found );
 		$this->assertSame( 15, $found->get_notification_id() );
-		$this->assertSame( 'order_completed:100', $found->event_key );
 
-		$this->db_mock->shouldReceive( 'get_by_event_key' )
-			->once()
-			->with( 'missing:1' )
-			->andReturn( null );
+		$this->expect_event_key_lookup( 'order_completed:100', $row );
+		$found = NotificationMessageModel::find_by_event_key( ' order_completed:100 ' );
+		$this->assertInstanceOf( NotificationMessageModel::class, $found );
+		$this->assertSame( 15, $found->get_notification_id() );
+		$this->assertSame( array( 'version' => 1, 'title' => 'Paid' ), $found->get_payload_data() );
+
+		$this->expect_event_key_lookup( 'missing:1', null );
 		$this->assertFalse( NotificationMessageModel::find_by_event_key( 'missing:1' ) );
 	}
 
-	public function test_save_delegates_to_db_and_rejects_invalid_data_or_persistence_failure(): void {
-		$empty = new NotificationMessageModel();
-		try {
-			$empty->save();
-			$this->fail( 'Expected validation exception for empty message.' );
-		} catch ( Exception $e ) {
-			$this->assertStringContainsString( 'required', $e->getMessage() );
+	public function test_find_by_event_key_logs_db_errors_and_returns_false(): void {
+		if ( ! class_exists( 'LP_Debug', false ) ) {
+			eval( 'class LP_Debug { public static function error_log( $e ) {} }' ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- Test stub.
 		}
+		$this->db_mock->shouldReceive( 'get_query_single_row' )->once();
+		$this->db_mock->shouldReceive( 'get_messages' )->once()->andThrow( new Exception( 'DB down' ) );
 
-		$model               = new NotificationMessageModel();
-		$model->type         = 'course_finished';
-		$model->payload      = array(
-			'version' => 1,
-			'title'   => 'Congratulations!',
-		);
-		$model->event_key    = 'course_finished:55';
-		$model->created_at   = '2026-12-02 10:30:00';
+		$this->assertFalse( NotificationMessageModel::find_by_event_key( 'course_finished:55' ) );
+	}
 
-		$this->db_mock->shouldReceive( 'insert_message' )
+	public function test_save_rejects_empty_message(): void {
+		$this->expectException( Exception::class );
+		$this->expectExceptionMessage( 'required' );
+		( new NotificationMessageModel() )->save();
+	}
+
+	public function test_save_inserts_new_event_key_with_json_payload(): void {
+		$this->expect_event_key_lookup( 'course_finished:55', null );
+		$this->db_mock->shouldReceive( 'insert_data' )
 			->once()
 			->with(
 				Mockery::on(
-					static function ( array $data ): bool {
-						return 'course_finished' === $data['type']
-							&& 'course_finished:55' === $data['event_key']
-							&& ! array_key_exists( 'expires_at', $data )
-							&& '2026-12-02 10:30:00' === $data['created_at'];
-					}
+					static fn( array $args ): bool => 'course_finished' === $args['data']['type']
+						&& '{"course_id":55}' === $args['data']['payload']
+						&& 'course_finished:55' === $args['data']['event_key']
+						&& '2026-12-02 10:30:00' === $args['data']['created_at']
+						&& 'wp_learnpress_notification_messages' === $args['table_name']
+						&& 'notification_id' === $args['key_auto_increment']
 				)
 			)
 			->andReturn( 99 );
 
-		$model->save();
+		$model = $this->make_model( 'course_finished:55' )->save();
 		$this->assertSame( 99, $model->get_notification_id() );
-		$arr = $model->to_array();
-		$this->assertSame( 99, $arr['notification_id'] );
-		$this->assertArrayNotHasKey( 'expires_at', $arr );
+	}
 
-		// Persistence failure (<= 0).
-		$failing          = new NotificationMessageModel();
-		$failing->type    = 'custom';
-		$failing->payload = array(
-			'version' => 1,
-			'title'   => 'Test',
-		);
+	public function test_save_reuses_stored_event_key_without_inserting(): void {
+		$this->expect_event_key_lookup( 'course_finished:55', (object) array( 'notification_id' => '55' ) );
+		$this->db_mock->shouldNotReceive( 'insert_data' );
 
-		$this->db_mock->shouldReceive( 'insert_message' )->once()->andReturn( 0 );
+		$this->assertSame( 55, $this->make_model( 'course_finished:55' )->save()->get_notification_id() );
+	}
+
+	public function test_save_surfaces_a_duplicate_key_error_of_a_concurrent_insert(): void {
+		// Another request stored the same event_key between the lookup and the insert.
+		$this->expect_event_key_lookup( 'course_finished:55', null );
+		$this->db_mock->shouldReceive( 'insert_data' )->once()->andThrow( new Exception( 'Duplicate entry' ) );
+
 		$this->expectException( Exception::class );
-		$failing->save();
+		$this->expectExceptionMessage( 'Duplicate entry' );
+		$this->make_model( 'course_finished:55' )->save();
+	}
+
+	public function test_save_without_event_key_omits_the_column_and_surfaces_insert_errors(): void {
+		$this->db_mock->shouldNotReceive( 'get_messages' );
+		$this->db_mock->shouldReceive( 'insert_data' )
+			->once()
+			->with( Mockery::on( static fn( array $args ): bool => ! array_key_exists( 'event_key', $args['data'] ) ) )
+			->andThrow( new Exception( 'Insert failed' ) );
+
+		$this->expectException( Exception::class );
+		$this->expectExceptionMessage( 'Insert failed' );
+		$this->make_model( '  ' )->save();
+	}
+
+	public function test_save_refuses_a_stored_message(): void {
+		$model = new NotificationMessageModel(
+			array(
+				'notification_id' => 7,
+				'type'            => 'custom',
+				'created_at'      => '2026-12-02 10:30:00',
+			)
+		);
+		$model->set_payload_data( array( 'title' => 'Edited' ) );
+
+		$this->db_mock->shouldNotReceive( 'insert_data' );
+		$this->db_mock->shouldNotReceive( 'update_data' );
+
+		$this->expectException( Exception::class );
+		$this->expectExceptionMessage( 'cannot be changed' );
+		$model->save();
 	}
 }

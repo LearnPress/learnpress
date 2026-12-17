@@ -66,7 +66,7 @@ class NotificationAjax extends AbstractAjax {
 	/**
 	 * Mark one notification as read.
 	 *
-	 * data: { notification_id }
+	 * data: { id } (recipient row ID)
 	 */
 	public function notification_mark_read() {
 		$this->send_read_state( true );
@@ -75,7 +75,7 @@ class NotificationAjax extends AbstractAjax {
 	/**
 	 * Mark one notification as unread.
 	 *
-	 * data: { notification_id }
+	 * data: { id } (recipient row ID)
 	 */
 	public function notification_mark_unread() {
 		$this->send_read_state( false );
@@ -90,12 +90,11 @@ class NotificationAjax extends AbstractAjax {
 		$response = new Response();
 
 		try {
-			$params          = $this->get_params();
-			$notification_id = $this->notification_id_from( $params );
-			$service         = NotificationService::instance();
-			$done            = $read
-				? $service->mark_read( get_current_user_id(), $notification_id )
-				: $service->mark_unread( get_current_user_id(), $notification_id );
+			$id      = $this->id_from( $this->get_params() );
+			$service = NotificationService::instance();
+			$done    = $read
+				? $service->mark_read( get_current_user_id(), $id )
+				: $service->mark_unread( get_current_user_id(), $id );
 
 			if ( ! $done ) {
 				throw new Exception(
@@ -108,9 +107,9 @@ class NotificationAjax extends AbstractAjax {
 			$counts           = NotificationService::instance()->count_inbox( get_current_user_id() );
 			$response->status = 'success';
 			$response->data   = array(
-				'notification_id' => $notification_id,
-				'count'           => $counts['unread'],
-				'total'           => $counts['total'],
+				'id'    => $id,
+				'count' => $counts['unread'],
+				'total' => $counts['total'],
 			);
 		} catch ( Throwable $e ) {
 			$response->message = $e->getMessage();
@@ -144,25 +143,24 @@ class NotificationAjax extends AbstractAjax {
 	/**
 	 * Delete one notification of the current user.
 	 *
-	 * data: { notification_id }
+	 * data: { id } (recipient row ID)
 	 */
 	public function notification_delete() {
 		$response = new Response();
 
 		try {
-			$params          = $this->get_params();
-			$notification_id = $this->notification_id_from( $params );
+			$id = $this->id_from( $this->get_params() );
 
-			if ( ! NotificationService::instance()->delete( get_current_user_id(), $notification_id ) ) {
+			if ( ! NotificationService::instance()->delete( get_current_user_id(), $id ) ) {
 				throw new Exception( __( 'Could not delete the notification.', 'learnpress' ) );
 			}
 
 			$counts           = NotificationService::instance()->count_inbox( get_current_user_id() );
 			$response->status = 'success';
 			$response->data   = array(
-				'notification_id' => $notification_id,
-				'count'           => $counts['unread'],
-				'total'           => $counts['total'],
+				'id'    => $id,
+				'count' => $counts['unread'],
+				'total' => $counts['total'],
 			);
 		} catch ( Throwable $e ) {
 			$response->message = $e->getMessage();
@@ -189,22 +187,20 @@ class NotificationAjax extends AbstractAjax {
 	}
 
 	/**
-	 * Validate the notification_id field (mutation target uses message ID, not recipient row ID).
+	 * Validate the `id` field: the recipient row ID (a user may hold several rows of one message).
 	 *
 	 * @param array<string, mixed> $params Decoded data params.
 	 *
 	 * @return int
 	 * @throws Exception
 	 */
-	protected function notification_id_from( array $params ): int {
-		$notification_id = isset( $params['notification_id'] ) && is_numeric( $params['notification_id'] )
-			? (int) $params['notification_id']
-			: 0;
-		if ( $notification_id <= 0 ) {
+	protected function id_from( array $params ): int {
+		$id = isset( $params['id'] ) && is_numeric( $params['id'] ) ? (int) $params['id'] : 0;
+		if ( $id <= 0 ) {
 			throw new Exception( __( 'Invalid notification.', 'learnpress' ) );
 		}
 
-		return $notification_id;
+		return $id;
 	}
 
 	/**

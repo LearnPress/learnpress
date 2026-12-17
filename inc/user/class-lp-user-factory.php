@@ -365,6 +365,7 @@ class LP_User_Factory {
 				$userCourse->graduation = $user_item_data['graduation'];
 				$userCourse->start_time = $user_item_data['start_time'];
 				$userCourse->end_time   = null;
+				$userCourse->remove_add_via_manual();
 				$userCourse->save();
 				$userCourseResponse = $userCourse;
 			} else { // Create new user_item
@@ -442,6 +443,7 @@ class LP_User_Factory {
 			// End
 
 			$userCourseModelNew = new UserCourseModel( $user_item_data );
+			$userCourseModelNew->set_extra_data_by_key_value( UserCourseModel::EXTRA_KEY_TYPE, UserCourseModel::TYPE_ADD_VIA_MANUAL );
 			$userCourseModelNew->save();
 			$userCourseResponse = $userCourseModelNew;
 

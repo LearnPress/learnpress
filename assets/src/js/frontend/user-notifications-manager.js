@@ -21,8 +21,8 @@ const toInt = ( value ) => Math.max( 0, parseInt( value, 10 ) || 0 );
 const isUnread = ( item ) => item.classList.contains( CLASS_ITEM_UNREAD );
 
 // Every rendered copy of a notification (this table + a bell dropdown on the same page).
-const itemsFor = ( notificationId ) => [
-	...document.querySelectorAll( `.${ CLASS_ITEM }[data-notification-id="${ notificationId }"]` ),
+const itemsFor = ( recipientId ) => [
+	...document.querySelectorAll( `.${ CLASS_ITEM }[data-recipient-id="${ recipientId }"]` ),
 ];
 
 export class UserNotifications {
@@ -224,22 +224,22 @@ export class UserNotifications {
 	 * @param {Function|null} onDone    called when the request finishes (success or failure)
 	 */
 	runItemAction( item, btn, action, onSuccess, onDone = null ) {
-		const notificationId = toInt( item.dataset.notificationId );
-		if ( ! notificationId || item.dataset.pending ) {
+		const recipientId = toInt( item.dataset.recipientId );
+		if ( ! recipientId || item.dataset.pending ) {
 			return;
 		}
 
 		const setPending = ( pending ) =>
-			itemsFor( notificationId ).forEach( ( el ) => el.toggleAttribute( 'data-pending', pending ) );
+			itemsFor( recipientId ).forEach( ( el ) => el.toggleAttribute( 'data-pending', pending ) );
 
 		setPending( true );
 		lpUtils.lpSetLoadingEl( btn, 1 );
 		window.lpAJAXG.fetchAJAX(
-			{ action, notification_id: notificationId },
+			{ action, id: recipientId },
 			{
 				success: ( response ) => {
 					if ( 'success' === response.status && response.data ) {
-						onSuccess( itemsFor( notificationId ) );
+						onSuccess( itemsFor( recipientId ) );
 						// The bell (if any) shows the same counts.
 						window.lpNotifications?.setCounts( response.data );
 					} else {

@@ -175,7 +175,7 @@ class ResponseMapper {
 			'instant_check'       => (bool) $quiz->has_instant_check(),
 			'negative_marking'    => (bool) $quiz->has_negative_marking(),
 			'show_correct_review' => (bool) $quiz->has_show_correct_review(),
-			'questions_count'     => (int) $quiz->count_questions(),
+			'questions_count'     => count( $quiz->get_question_ids_assigned() ),
 			'permalink'           => (string) $quiz->get_permalink(),
 		);
 	}
@@ -350,7 +350,7 @@ class ResponseMapper {
 			'title'           => (string) $quiz->get_the_title(),
 			'duration'        => (string) $quiz->get_duration(),
 			'passing_grade'   => (float) $quiz->get_passing_grade(),
-			'questions_count' => (int) $quiz->count_questions(),
+			'questions_count' => count( $quiz->get_question_ids_assigned() ),
 			'status'          => (string) $quiz->post_status,
 			'permalink'       => (string) $quiz->get_permalink(),
 		);

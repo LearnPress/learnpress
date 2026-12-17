@@ -129,7 +129,7 @@ class NotificationAjaxTest extends BrainMonkeyTestCase {
 
 		$ajax = new NotificationAjax();
 		foreach ( array( 'notification_count', 'notification_mark_read', 'notification_mark_unread', 'notification_mark_all_read', 'notification_delete' ) as $action ) {
-			$this->set_data( array( 'notification_id' => 100 ) );
+			$this->set_data( array( 'id' => 100 ) );
 			$ajax->{$action}();
 			$this->assertSame( 'error', $this->sent->status, $action );
 			$this->assertNotEmpty( $this->sent->message, $action );
@@ -154,14 +154,14 @@ class NotificationAjaxTest extends BrainMonkeyTestCase {
 
 		$this->set_data(
 			array(
-				'notification_id' => 100,
-				'user_id'         => 999,
+				'id'      => 100,
+				'user_id' => 999,
 			)
 		);
 		( new NotificationAjax() )->notification_mark_read();
 
 		$this->assertSame( 'success', $this->sent->status );
-		$this->assertSame( 100, $this->sent->data['notification_id'] );
+		$this->assertSame( 100, $this->sent->data['id'] );
 		$this->assertSame( 2, $this->sent->data['count'] );
 
 		// Notification owned by another user: the service rejects it.
@@ -169,7 +169,7 @@ class NotificationAjaxTest extends BrainMonkeyTestCase {
 		$service2->shouldReceive( 'mark_read' )->once()->with( 7, 999 )->andReturn( false );
 		$this->set_singleton( NotificationService::class, 'instance', $service2 );
 
-		$this->set_data( array( 'notification_id' => 999 ) );
+		$this->set_data( array( 'id' => 999 ) );
 		( new NotificationAjax() )->notification_mark_read();
 
 		$this->assertSame( 'error', $this->sent->status );
@@ -181,13 +181,13 @@ class NotificationAjaxTest extends BrainMonkeyTestCase {
 		$this->service->shouldReceive( 'count_inbox' )->once()->with( 7 )->andReturn( array( 'total' => 10, 'unread' => 3 ) );
 		$this->service->shouldNotReceive( 'mark_read' );
 
-		$this->set_data( array( 'notification_id' => 100 ) );
+		$this->set_data( array( 'id' => 100 ) );
 		( new NotificationAjax() )->notification_mark_unread();
 		$this->assertSame( 'success', $this->sent->status );
 		$this->assertSame( 3, $this->sent->data['count'] );
 
 		$this->service->shouldReceive( 'mark_unread' )->once()->with( 7, 999 )->andReturn( false );
-		$this->set_data( array( 'notification_id' => 999 ) );
+		$this->set_data( array( 'id' => 999 ) );
 		( new NotificationAjax() )->notification_mark_unread();
 		$this->assertSame( 'error', $this->sent->status );
 		$this->assertSame( 'Could not mark the notification as unread.', $this->sent->message );
@@ -196,7 +196,7 @@ class NotificationAjaxTest extends BrainMonkeyTestCase {
 	public function test_notification_mark_read_rejects_missing_or_invalid_id(): void {
 		$this->service->shouldNotReceive( 'mark_read' );
 
-		foreach ( array( array(), array( 'notification_id' => 0 ), array( 'notification_id' => -5 ), array( 'notification_id' => 'abc' ) ) as $data ) {
+		foreach ( array( array(), array( 'id' => 0 ), array( 'id' => -5 ), array( 'id' => 'abc' ) ) as $data ) {
 			$this->set_data( $data );
 			( new NotificationAjax() )->notification_mark_read();
 			$this->assertSame( 'error', $this->sent->status );
@@ -223,18 +223,18 @@ class NotificationAjaxTest extends BrainMonkeyTestCase {
 		$this->service->shouldReceive( 'delete' )->once()->with( 7, 100 )->andReturn( true );
 		$this->service->shouldReceive( 'count_inbox' )->once()->with( 7 )->andReturn( array( 'total' => 10, 'unread' => 1 ) );
 
-		$this->set_data( array( 'notification_id' => 100 ) );
+		$this->set_data( array( 'id' => 100 ) );
 		( new NotificationAjax() )->notification_delete();
 
 		$this->assertSame( 'success', $this->sent->status );
-		$this->assertSame( 100, $this->sent->data['notification_id'] );
+		$this->assertSame( 100, $this->sent->data['id'] );
 		$this->assertSame( 1, $this->sent->data['count'] );
 
 		$service2 = Mockery::mock( NotificationService::class );
 		$service2->shouldReceive( 'delete' )->once()->with( 7, 999 )->andReturn( false );
 		$this->set_singleton( NotificationService::class, 'instance', $service2 );
 
-		$this->set_data( array( 'notification_id' => 999 ) );
+		$this->set_data( array( 'id' => 999 ) );
 		( new NotificationAjax() )->notification_delete();
 
 		$this->assertSame( 'error', $this->sent->status );
@@ -252,7 +252,7 @@ class NotificationAjaxTest extends BrainMonkeyTestCase {
 	public function test_catch_lp_ajax_dispatches_allowed_action(): void {
 		$this->service->shouldReceive( 'count_inbox' )->once()->with( 7 )->andReturn( array( 'total' => 10, 'unread' => 3 ) );
 
-		$this->request( 'notification_count', array( 'notification_id' => 5 ) );
+		$this->request( 'notification_count', array( 'id' => 5 ) );
 		NotificationAjax::catch_lp_ajax();
 
 		$this->assertSame( 'success', $this->sent->status );

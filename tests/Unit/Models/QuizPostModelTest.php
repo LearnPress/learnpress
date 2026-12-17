@@ -19,6 +19,15 @@ use ReflectionProperty;
  */
 class QuizPostModelTest extends BrainMonkeyTestCase {
 
+	protected function setUp(): void {
+		parent::setUp();
+
+		// Legacy class, not autoloaded. Used by PostModel::get_meta_value_by_key().
+		if ( ! class_exists( 'LP_Helper' ) ) {
+			require_once LP_ABSPATH . 'inc/class-lp-helper.php';
+		}
+	}
+
 	/**
 	 * Build a QuizPostModel with meta_data pre-populated.
 	 *

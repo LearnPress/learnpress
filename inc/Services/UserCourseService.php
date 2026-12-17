@@ -67,11 +67,12 @@ class UserCourseService {
 		}
 
 		// Case: user bought course.
-		$userCourse = $user_id ? $this->find_user_course( $user_id, $course_id ) : false;
+		$userCourse = $user_id ? UserCourseModel::find( $user_id, $course_id, true ) : false;
 		if ( $userCourse instanceof UserCourseModel && $userCourse->has_purchased() ) {
 			$userCourse->graduation = LP_COURSE_GRADUATION_IN_PROGRESS;
 			$userCourse->status     = LP_COURSE_ENROLLED;
 			$userCourse->start_time = gmdate( LP_Datetime::$format, time() );
+			$userCourse->remove_add_via_manual();
 			$userCourse->save();
 
 			do_action( 'learnpress/user/course-enrolled', $userCourse->ref_id, $course_id, $user_id );
@@ -154,7 +155,7 @@ class UserCourseService {
 			throw new Exception( $can_purchase->get_error_message() );
 		}
 
-		$userCourse = $user_id ? $this->find_user_course( $user_id, $course_id ) : false;
+		$userCourse = $user_id ? UserCourseModel::find( $user_id, $course_id, true ) : false;
 		if ( $courseModel->enable_allow_repurchase()
 			&& $userCourse
 			&& '' === $repurchase_type
@@ -261,16 +262,6 @@ class UserCourseService {
 	 */
 	protected function link_no_cache( string $link ): string {
 		return LP_Helper::get_link_no_cache( $link );
-	}
-
-	/**
-	 * @param int $user_id
-	 * @param int $course_id
-	 *
-	 * @return UserCourseModel|false
-	 */
-	protected function find_user_course( int $user_id, int $course_id ) {
-		return UserCourseModel::find( $user_id, $course_id, true );
 	}
 
 	/**

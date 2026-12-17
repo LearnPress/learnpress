@@ -34,6 +34,10 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 	protected function setUp(): void {
 		parent::setUp();
 
+		if ( ! class_exists( '\\LP_Helper', false ) ) {
+			require_once LP_INC_PATH . 'class-lp-helper.php';
+		}
+
 		Functions\when( 'apply_filters' )->alias( static fn( $hook, $value ) => $value );
 		Functions\when( 'wp_json_encode' )->alias( static fn( $data ) => json_encode( $data ) );
 		Functions\when( 'wp_strip_all_tags' )->alias(
@@ -76,8 +80,10 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 			}
 		);
 
-		$this->msg_db  = Mockery::mock( NotificationMessageDB::class );
-		$this->user_db = Mockery::mock( NotificationUserDB::class );
+		$this->msg_db                              = Mockery::mock( NotificationMessageDB::class );
+		$this->msg_db->wpdb                        = Mockery::mock();
+		$this->msg_db->tb_lp_notification_messages = 'wp_learnpress_notification_messages';
+		$this->user_db                             = Mockery::mock( NotificationUserDB::class );
 
 		$this->set_singleton( NotificationMessageDB::class, '_instance', $this->msg_db );
 		$this->set_singleton( NotificationUserDB::class, '_instance', $this->user_db );
@@ -102,20 +108,20 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 	}
 
 	/**
-	 * Expect NotificationUserModel::find_notification_by_user( $user_id, $notification_id ) to read $row.
+	 * Expect NotificationUserModel::find_by_user( $user_id, $id ) to read $row.
 	 *
-	 * @param int         $user_id         User ID.
-	 * @param int         $notification_id Notification ID.
-	 * @param object|null $row             Row returned by the query, null for none.
+	 * @param int         $user_id User ID.
+	 * @param int         $id      Recipient row ID.
+	 * @param object|null $row     Row returned by the query, null for none.
 	 */
-	private function expect_user_notification_row( int $user_id, int $notification_id, $row ): void {
-		$sql = "SQL {$user_id}/{$notification_id}";
+	private function expect_user_notification_row( int $user_id, int $id, $row ): void {
+		$sql = "SQL {$user_id}/{$id}";
 
 		if ( ! isset( $this->user_db->wpdb ) ) {
 			$this->user_db->wpdb = Mockery::mock();
 			$this->user_db->shouldReceive( 'get_query_single_row' );
 			$this->user_db->shouldReceive( 'get_user_notifications' )->andReturnUsing(
-				static fn( $filter ) => "SQL {$filter->user_id}/{$filter->notification_id}"
+				static fn( $filter ) => "SQL {$filter->user_id}/{$filter->id}"
 			);
 		}
 
@@ -141,27 +147,44 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 			->andReturn( true );
 	}
 
+	/**
+	 * Expect NotificationMessageModel::save() to insert a new message: no stored row for its
+	 * event_key (when it has one), then insert_data() returns $id.
+	 *
+	 * @param int           $id            Notification ID returned by insert_data().
+	 * @param bool          $has_event_key Whether the message is looked up by event_key first.
+	 * @param callable|null $match         Check on insert_data()'s `data`.
+	 */
+	private function expect_message_insert( int $id, bool $has_event_key, ?callable $match = null ): void {
+		if ( $has_event_key ) {
+			$this->msg_db->shouldReceive( 'get_query_single_row' )->once();
+			$this->msg_db->shouldReceive( 'get_messages' )->once()->andReturn( 'SQL event_key' );
+			$this->msg_db->wpdb->shouldReceive( 'get_row' )->once()->with( 'SQL event_key' )->andReturn( null );
+		}
+
+		$this->msg_db->shouldReceive( 'insert_data' )
+			->once()
+			->with( Mockery::on( static fn( array $args ): bool => null === $match || $match( $args['data'] ) ) )
+			->andReturn( $id );
+	}
+
 	public function test_create_persists_sanitized_snapshot_and_fires_created_hook_for_inserted_users(): void {
 		$service = NotificationService::instance();
 
-		$this->msg_db->shouldReceive( 'insert_message' )
-			->once()
-			->with(
-				Mockery::on(
-					static function ( array $data ): bool {
-						$decoded = json_decode( $data['payload'], true );
+		$this->expect_message_insert(
+			101,
+			true,
+			static function ( array $data ): bool {
+				$decoded = json_decode( $data['payload'], true );
 
-						return 'course_enrolled' === $data['type']
-							&& 'course_enrolled:55' === $data['event_key']
-							&& '2026-12-02 10:00:00' === $data['created_at']
-							&& ! array_key_exists( 'expires_at', $data )
-							&& array( 'user_id' => 7, 'course_id' => 77 ) === $decoded;
-					}
-				)
-			)
-			->andReturn( 101 );
+				return 'course_enrolled' === $data['type']
+					&& 'course_enrolled:55' === $data['event_key']
+					&& '2026-12-02 10:00:00' === $data['created_at']
+					&& array( 'user_id' => 7, 'course_id' => 77 ) === $decoded;
+			}
+		);
 
-		$this->user_db->shouldReceive( 'insert_recipients_ignore' )
+		$this->user_db->shouldReceive( 'insert_recipients' )
 			->once()
 			->with( 101, array( 7, 8 ), '2026-12-02 10:00:00' )
 			->andReturn( array( 7, 8 ) );
@@ -232,12 +255,42 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 		$this->assertSame( 0, $result );
 	}
 
+	public function test_create_message_data_filter_changes_event_key_and_created_at_but_not_type(): void {
+		$service = NotificationService::instance();
+
+		Functions\when( 'apply_filters' )->alias(
+			static function ( $hook, $value ) {
+				if ( 'learn-press/notification/message-data' === $hook ) {
+					$value['type']       = 'hacked';
+					$value['event_key']  = 'custom:1';
+					$value['created_at'] = '2026-12-03 11:00:00';
+				}
+
+				return $value;
+			}
+		);
+
+		$this->expect_message_insert(
+			300,
+			true,
+			static fn( array $data ): bool => 'custom' === $data['type']
+				&& 'custom:1' === $data['event_key']
+				&& '2026-12-03 11:00:00' === $data['created_at']
+		);
+		$this->user_db->shouldReceive( 'insert_recipients' )
+			->once()
+			->with( 300, array( 10 ), '2026-12-03 11:00:00' )
+			->andReturn( array() );
+
+		$this->assertSame( 300, $service->create( 'custom', array( 'title' => 'T' ), array( 10 ) ) );
+	}
+
 	public function test_create_retry_semantics_only_emit_hook_for_newly_inserted_users_and_propagate_partial_failures(): void {
 		$service = NotificationService::instance();
 
-		// Full duplicate retry: insert_recipients_ignore returns [] -> created hook MUST NOT fire.
-		$this->msg_db->shouldReceive( 'insert_message' )->once()->andReturn( 200 );
-		$this->user_db->shouldReceive( 'insert_recipients_ignore' )
+		// Full duplicate retry: insert_recipients returns [] -> created hook MUST NOT fire.
+		$this->expect_message_insert( 200, true );
+		$this->user_db->shouldReceive( 'insert_recipients' )
 			->once()
 			->andReturn( array() );
 
@@ -254,8 +307,8 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 		);
 
 		// Partial-batch retry: users 10 & 11 existed, 12 newly attached -> hook fires with [12] only.
-		$this->msg_db->shouldReceive( 'insert_message' )->once()->andReturn( 200 );
-		$this->user_db->shouldReceive( 'insert_recipients_ignore' )
+		$this->expect_message_insert( 200, true );
+		$this->user_db->shouldReceive( 'insert_recipients' )
 			->once()
 			->andReturn( array( 12 ) );
 
@@ -274,8 +327,8 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 		);
 
 		// Partial failure during recipient attachment: propagates exception without firing created hook.
-		$this->msg_db->shouldReceive( 'insert_message' )->once()->andReturn( 201 );
-		$this->user_db->shouldReceive( 'insert_recipients_ignore' )
+		$this->expect_message_insert( 201, false );
+		$this->user_db->shouldReceive( 'insert_recipients' )
 			->once()
 			->andThrow( new Exception( 'Batch recipient insert failed' ) );
 
@@ -411,18 +464,26 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 
 		$this->user_db->tb_lp_notification_users = 'wp_learnpress_notification_users';
 
-		// Forged notification_id 999 (belongs to user 8, not user 7): not found -> false, nothing saved.
+		// Forged row 999 (belongs to user 8, not user 7): not found -> false, nothing saved.
 		$this->expect_user_notification_row( 7, 999, null );
 		$this->assertFalse( $service->mark_read( 7, 999 ) );
 
-		// Forged notification_id 999 on delete -> false.
-		$this->user_db->shouldReceive( 'delete' )->once()->with( 7, 999 )->andReturn( 0 );
+		// Forged row 999 on delete (missing, or another user's) -> false, nothing deleted.
+		$this->user_db->shouldReceive( 'get_by_id' )->once()->with( 999 )->andReturn( null );
 		$this->assertFalse( $service->delete( 7, 999 ) );
+		$this->user_db->shouldReceive( 'get_by_id' )->once()->with( 998 )->andReturn(
+			(object) array(
+				'id'              => 998,
+				'notification_id' => 100,
+				'user_id'         => 8,
+			)
+		);
+		$this->assertFalse( $service->delete( 7, 998 ) );
 
 		// Owned unread notification 100 -> saved with read_at set -> true.
 		$this->expect_user_notification_row(
 			7,
-			100,
+			10,
 			(object) array(
 				'id'              => 10,
 				'notification_id' => 100,
@@ -432,12 +493,12 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 			)
 		);
 		$this->expect_save( 10, true );
-		$this->assertTrue( $service->mark_read( 7, 100 ) );
+		$this->assertTrue( $service->mark_read( 7, 10 ) );
 
 		// Already read -> true without saving (update_data expected once only, above).
 		$this->expect_user_notification_row(
 			7,
-			100,
+			10,
 			(object) array(
 				'id'              => 10,
 				'notification_id' => 100,
@@ -446,7 +507,7 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 				'created_at'      => '2026-12-02 10:00:00',
 			)
 		);
-		$this->assertTrue( $service->mark_read( 7, 100 ) );
+		$this->assertTrue( $service->mark_read( 7, 10 ) );
 
 		// mark_unread: invalid ids, forged id, owned read -> saved with read_at null, already unread -> true without saving.
 		$this->assertFalse( $service->mark_unread( 0, 100 ) );
@@ -454,7 +515,7 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 		$this->assertFalse( $service->mark_unread( 7, 999 ) );
 		$this->expect_user_notification_row(
 			7,
-			101,
+			11,
 			(object) array(
 				'id'              => 11,
 				'notification_id' => 101,
@@ -464,10 +525,10 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 			)
 		);
 		$this->expect_save( 11, false );
-		$this->assertTrue( $service->mark_unread( 7, 101 ) );
+		$this->assertTrue( $service->mark_unread( 7, 11 ) );
 		$this->expect_user_notification_row(
 			7,
-			102,
+			12,
 			(object) array(
 				'id'              => 12,
 				'notification_id' => 102,
@@ -476,17 +537,24 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 				'created_at'      => '2026-12-02 10:00:00',
 			)
 		);
-		$this->assertTrue( $service->mark_unread( 7, 102 ) );
+		$this->assertTrue( $service->mark_unread( 7, 12 ) );
 
 		// mark_all_read.
 		$this->user_db->shouldReceive( 'mark_all_read' )->once()->with( 7 )->andReturn( 2 );
 		$this->assertSame( 2, $service->mark_all_read( 7 ) );
 
-		// Owned delete -> removes 1 row -> true.
-		$this->user_db->shouldReceive( 'delete' )->once()->with( 7, 100 )->andReturn( 1 );
+		// Owned delete of row 10 -> removes it, then cleans its message 100 if orphaned -> true.
+		$this->user_db->shouldReceive( 'get_by_id' )->once()->with( 10 )->andReturn(
+			(object) array(
+				'id'              => 10,
+				'notification_id' => 100,
+				'user_id'         => 7,
+			)
+		);
+		$this->user_db->shouldReceive( 'delete' )->once()->with( 7, 10 )->andReturn( 1 );
 		$this->msg_db->shouldReceive( 'get_orphan_ids_among' )->once()->with( array( 100 ) )->andReturn( array( 100 ) );
 		$this->msg_db->shouldReceive( 'delete_by_ids' )->once()->with( array( 100 ) )->andReturn( 1 );
-		$this->assertTrue( $service->delete( 7, 100 ) );
+		$this->assertTrue( $service->delete( 7, 10 ) );
 	}
 
 	public function test_item_from_row_embeds_joined_message_columns(): void {
@@ -507,7 +575,7 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 		$this->assertInstanceOf( NotificationMessageModel::class, $item->message );
 		$this->assertSame( 42, $item->message->get_notification_id() );
 		$this->assertSame( 'course_enrolled', $item->message->type );
-		$this->assertSame( 'Course', $item->message->payload['title'] );
+		$this->assertSame( 'Course', $item->message->get_payload_data()['title'] );
 		$this->assertSame( '2026-12-02 10:00:00', $item->message->created_at );
 
 		// No message columns: nothing embedded.

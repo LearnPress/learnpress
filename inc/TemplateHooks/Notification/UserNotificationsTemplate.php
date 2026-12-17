@@ -416,13 +416,15 @@ class UserNotificationsTemplate {
 	 * @param NotificationUserModel $item Inbox row.
 	 *
 	 * @return string
+	 * @throws Exception
 	 */
 	public static function html_row( NotificationUserModel $item ): string {
-		if ( ! $item->message ) {
+		$message = $item->get_message_model();
+		if ( ! $message ) {
 			return '';
 		}
 
-		$content = NotificationTemplate::get_item_content( $item->message, $item->user_id );
+		$content = NotificationTemplate::get_item_content( $message, $item->user_id );
 
 		$title     = $content['title']; // Safe HTML, like description and label.
 		$url       = $content['url'];
@@ -439,10 +441,9 @@ class UserNotificationsTemplate {
 		return Template::combine_components(
 			array(
 				'tr'      => sprintf(
-					'<tr class="lp-notification-item%1$s" data-recipient-id="%2$d" data-notification-id="%3$d">',
+					'<tr class="lp-notification-item%1$s" data-recipient-id="%2$d">',
 					$item->is_unread() ? ' lp-notification-item--unread' : '',
-					$item->get_id(),
-					$item->notification_id
+					$item->get_id()
 				),
 				'check'   => sprintf(
 					'<td class="lp-col-check">

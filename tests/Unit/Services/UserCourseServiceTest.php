@@ -74,10 +74,6 @@ class FakeUserCourseService extends UserCourseService {
 	/** @var string */
 	public $checkout_url = 'https://site.test/checkout/';
 
-	protected function find_user_course( int $user_id, int $course_id ) {
-		return $this->user_course;
-	}
-
 	protected function get_cart() {
 		return $this->cart;
 	}
@@ -149,6 +145,9 @@ class UserCourseServiceTest extends BrainMonkeyTestCase {
 		$this->service->cart  = new FakeUserCourseCart();
 		$this->service->order = new FakeUserCourseOrder();
 
+		$service = $this->service;
+		\Patchwork\redefine( UserCourseModel::class . '::find', static fn() => $service->user_course );
+
 		Functions\when( 'post_password_required' )->justReturn( false );
 		Functions\when( 'current_user_can' )->justReturn( false );
 		Functions\when( 'is_user_logged_in' )->justReturn( true );
@@ -219,6 +218,7 @@ class UserCourseServiceTest extends BrainMonkeyTestCase {
 		$userCourse         = Mockery::mock( UserCourseModel::class );
 		$userCourse->ref_id = 88;
 		$userCourse->shouldReceive( 'has_purchased' )->andReturn( true );
+		$userCourse->shouldReceive( 'remove_add_via_manual' )->once();
 		$userCourse->shouldReceive( 'save' )->once();
 		$this->service->user_course = $userCourse;
 
@@ -233,6 +233,25 @@ class UserCourseServiceTest extends BrainMonkeyTestCase {
 		$this->assertSame( [], $this->service->cart->added );
 		$this->assertSame( 'https://site.test/course/php/lessons/l1/', $result['redirect'] );
 		$this->assertStringContainsString( 'enrolled in the course successfully', $result['message'] );
+	}
+
+	/**
+	 * Manual order, auto enroll off: user clicks Enroll by themself, the author must be notified.
+	 */
+	public function test_enroll_by_user_removes_add_via_manual_before_save_and_hook(): void {
+		$userCourse = Mockery::mock( UserCourseModel::class )->makePartial();
+		$userCourse->ref_id = 88;
+		$userCourse->set_extra_data_by_key_value( UserCourseModel::EXTRA_KEY_TYPE, UserCourseModel::TYPE_ADD_VIA_MANUAL );
+		$userCourse->shouldReceive( 'has_purchased' )->andReturn( true );
+		$userCourse->shouldReceive( 'save' )->once()->andReturnUsing(
+			function () use ( $userCourse ) {
+				$this->assertFalse( $userCourse->is_add_via_manual() );
+				return $userCourse;
+			}
+		);
+		$this->service->user_course = $userCourse;
+
+		$this->service->enroll( $this->make_course(), $this->make_user() );
 	}
 
 	public function test_enroll_free_course_creates_and_completes_order(): void {

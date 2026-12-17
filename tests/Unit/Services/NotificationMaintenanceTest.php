@@ -27,6 +27,7 @@ class FakeUserDB extends NotificationUserDB {
 	public $deleted_row_ids    = array();
 	public $single_deletes     = array();
 	public $single_delete_result = 1;
+	public $row_by_id            = array();
 
 	public function __construct() {
 	}
@@ -41,8 +42,12 @@ class FakeUserDB extends NotificationUserDB {
 		return count( $ids );
 	}
 
-	public function delete( int $user_id, int $notification_id ): int {
-		$this->single_deletes[] = array( $user_id, $notification_id );
+	public function get_by_id( int $id ) {
+		return $this->row_by_id[ $id ] ?? null;
+	}
+
+	public function delete( int $user_id, int $id ): int {
+		$this->single_deletes[] = array( $user_id, $id );
 
 		return $this->single_delete_result;
 	}
@@ -196,30 +201,44 @@ class NotificationMaintenanceTest extends BrainMonkeyTestCase {
 	}
 
 	public function test_delete_removes_the_message_with_its_last_recipient(): void {
+		$this->user_db->row_by_id[30]    = $this->owned_row( 30, 5 );
 		$this->message_db->orphans_among = array( 5 );
 
-		$this->assertTrue( $this->service->delete( 7, 5 ) );
+		$this->assertTrue( $this->service->delete( 7, 30 ) );
 
-		$this->assertSame( array( array( 7, 5 ) ), $this->user_db->single_deletes );
+		$this->assertSame( array( array( 7, 30 ) ), $this->user_db->single_deletes );
 		$this->assertSame( array( 5 ), $this->message_db->orphan_among_arg );
 		$this->assertSame( array( array( 5 ) ), $this->message_db->deleted_msg_ids );
 	}
 
 	public function test_delete_keeps_the_message_while_other_recipients_remain(): void {
+		$this->user_db->row_by_id[30]    = $this->owned_row( 30, 5 );
 		$this->message_db->orphans_among = array();
 
-		$this->assertTrue( $this->service->delete( 7, 5 ) );
+		$this->assertTrue( $this->service->delete( 7, 30 ) );
 
 		$this->assertSame( array( 5 ), $this->message_db->orphan_among_arg, 'checked' );
 		$this->assertEmpty( $this->message_db->deleted_msg_ids );
 	}
 
 	public function test_delete_of_a_missing_row_does_not_touch_messages(): void {
+		$this->user_db->row_by_id[30]        = $this->owned_row( 30, 5 );
 		$this->user_db->single_delete_result = 0;
 
-		$this->assertFalse( $this->service->delete( 7, 5 ) );
+		$this->assertFalse( $this->service->delete( 7, 30 ) );
+		// Unknown row: no delete query at all.
+		$this->assertFalse( $this->service->delete( 7, 31 ) );
+		$this->assertCount( 1, $this->user_db->single_deletes );
 		$this->assertNull( $this->message_db->orphan_among_arg );
 		$this->assertEmpty( $this->message_db->deleted_msg_ids );
+	}
+
+	private function owned_row( int $id, int $notification_id ) {
+		return (object) array(
+			'id'              => $id,
+			'notification_id' => $notification_id,
+			'user_id'         => 7,
+		);
 	}
 
 	public function test_cron_removes_orphaned_messages(): void {

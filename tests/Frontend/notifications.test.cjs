@@ -61,7 +61,7 @@ const ITEMS = ( ids, unread = true ) =>
 	`<ul class="lp-notifications__items">${ ids
 		.map(
 			( id ) =>
-				`<li class="lp-notification-item${ unread ? ' lp-notification-item--unread' : '' }" data-recipient-id="${ id }" data-notification-id="${ id + 1000 }">` +
+				`<li class="lp-notification-item${ unread ? ' lp-notification-item--unread' : '' }" data-recipient-id="${ id }">` +
 				`<a class="lp-notification-item__main" href="http://localhost/n/${ id }/">Item ${ id }</a>` +
 				`<div class="lp-notification-item__actions">` +
 				`<a href="#" role="button" class="lp-notification-item__mark-read"></a>` +
@@ -374,12 +374,12 @@ test( 'mark-read waits for the server: button loading, then read state and serve
 	assert.ok( btn.classList.contains( 'loading' ), 'lp-button loading while pending' );
 	assert.equal( doc.querySelectorAll( '.lp-notification-item--unread' ).length, 2, 'DOM unchanged until the server answers' );
 
-	release( { status: 'success', data: { notification_id: 1009, count: 1 } } );
+	release( { status: 'success', data: { id: 9, count: 1 } } );
 	await flush();
 	assert.equal( btn.classList.contains( 'loading' ), false );
 
 	const mutation = calls.find( ( c ) => c.action === 'notification_mark_read' );
-	assert.equal( mutation.notification_id, 1009 );
+	assert.equal( mutation.id, 9 );
 	assert.equal( doc.querySelectorAll( '.lp-notification-item--unread' ).length, 1 );
 	assert.equal( doc.querySelector( '.lp-notifications__badge' ).textContent, '1' );
 } );
@@ -414,7 +414,7 @@ test( 'delete removes item across instances and updates badge', async ( t ) => {
 		responses: [
 			{ status: 'success', data: { count: 2 } },
 			{ status: 'success', data: { content: ITEMS( [ 9, 8 ] ), has_more: false } },
-			{ status: 'success', data: { notification_id: 1009, count: 1 } },
+			{ status: 'success', data: { id: 9, count: 1 } },
 		],
 	} );
 
@@ -629,7 +629,7 @@ test( 'poll sent before a mark-read does not undo it or reload the list', async 
 			{ status: 'success', data: { count: 3 } },
 			{ status: 'success', data: { content: ITEMS( [ 3, 2, 1 ] ), has_more: false } },
 			poll,
-			{ status: 'success', data: { notification_id: 1003, count: 2 } },
+			{ status: 'success', data: { id: 3, count: 2 } },
 		],
 	} );
 
@@ -716,7 +716,7 @@ test( 'mark-unread: button loading, unread class + server count on success; fail
 		responses: [
 			{ status: 'success', data: { count: 0 } },
 			{ status: 'success', data: { content: ITEMS( [ 9, 8 ], false ), has_more: false } },
-			{ status: 'success', data: { notification_id: 1009, count: 1 } },
+			{ status: 'success', data: { id: 9, count: 1 } },
 			{ status: 'error', message: 'Nope' },
 		],
 	} );
@@ -736,7 +736,7 @@ test( 'mark-unread: button loading, unread class + server count on success; fail
 	assert.equal( btn.classList.contains( 'loading' ), false );
 
 	const mutation = calls.find( ( c ) => c.action === 'notification_mark_unread' );
-	assert.equal( mutation.notification_id, 1009 );
+	assert.equal( mutation.id, 9 );
 	assert.equal( doc.querySelector( '.lp-notifications__badge' ).textContent, '1' );
 
 	// Already unread: mark-unread does nothing.
@@ -894,7 +894,7 @@ test( 'tabs show All/Unread counts and switch the list filter', async ( t ) => {
 			{ status: 'success', data: { count: 2, total: 5 } },
 			{ status: 'success', data: { content: ITEMS( [ 9, 8 ] ), has_more: false } },
 			{ status: 'success', data: { content: ITEMS( [ 9 ] ), has_more: false } },
-			{ status: 'success', data: { notification_id: 1009, count: 1, total: 4 } },
+			{ status: 'success', data: { id: 9, count: 1, total: 4 } },
 		],
 	} );
 	env.lpNotifications.init();
@@ -948,7 +948,7 @@ test( 'href="#" controls never navigate; Space activates them', async ( t ) => {
 
 test( 'profile table: select all shows bulk buttons, bulk delete removes every checked row', async ( t ) => {
 	const row = ( id ) =>
-		`<tr class="lp-notification-item lp-notification-item--unread" data-notification-id="${ id }"><td><input type="checkbox" class="lp-user-notifications__check"></td></tr>`;
+		`<tr class="lp-notification-item lp-notification-item--unread" data-recipient-id="${ id }"><td><input type="checkbox" class="lp-user-notifications__check"></td></tr>`;
 	const html = `<div class="lp-notifications lp-user-notifications" data-notification-instance="p">
 		<div class="lp-user-notifications__bulk" hidden><button type="button" class="lp-user-notifications__bulk-delete">Delete</button></div>
 		<input type="checkbox" class="lp-user-notifications__check-all">
@@ -963,7 +963,7 @@ test( 'profile table: select all shows bulk buttons, bulk delete removes every c
 	assert.equal( document.querySelector( '.lp-user-notifications__bulk' ).hidden, false );
 
 	const deleted = () =>
-		calls.filter( ( c ) => 'notification_delete' === c.action ).map( ( c ) => c.notification_id );
+		calls.filter( ( c ) => 'notification_delete' === c.action ).map( ( c ) => c.id );
 
 	context.dialog.confirm = false;
 	document.querySelector( '.lp-user-notifications__bulk-delete' ).click();
@@ -975,25 +975,34 @@ test( 'profile table: select all shows bulk buttons, bulk delete removes every c
 	await flush();
 	assert.equal( context.dialog.asked.length, 2 );
 	assert.deepEqual(
-		calls.filter( ( c ) => 'notification_delete' === c.action ).map( ( c ) => c.notification_id ),
+		calls.filter( ( c ) => 'notification_delete' === c.action ).map( ( c ) => c.id ),
 		[ 1, 2 ]
 	);
 } );
 
-test( 'profile table: deleting a row needs no confirm and refetches the same page', async ( t ) => {
+test( 'profile table: deleting a row asks first, then refetches the same page', async ( t ) => {
 	const html = `<div class="lp-notifications lp-user-notifications" data-notification-instance="p">
 		<div class="lp-target" data-send='{"args":{"paged":2},"callback":{}}'><table class="lp-user-notifications__table"><tbody>
-		<tr class="lp-notification-item" data-notification-id="1"><td><a href="#" class="lp-notification-item__delete">x</a></td></tr>
-		<tr class="lp-notification-item" data-notification-id="2"><td></td></tr></tbody></table></div></div>`;
+		<tr class="lp-notification-item" data-recipient-id="1"><td><a href="#" class="lp-notification-item__delete">x</a></td></tr>
+		<tr class="lp-notification-item" data-recipient-id="2"><td></td></tr></tbody></table></div></div>`;
 	const { context, calls } = setup( t, { html } );
 	context.lpNotifications.init();
 	new context.UserNotifications().init();
-	context.dialog.confirm = false; // A single row never asks.
+	const deleteBtn = context.document.querySelector( '.lp-notification-item__delete' );
 
-	context.document.querySelector( '.lp-notification-item__delete' ).click();
+	// Cancel: nothing is deleted.
+	context.dialog.confirm = false;
+	deleteBtn.click();
+	await flush();
+	assert.equal( context.dialog.asked.length, 1 );
+	assert.equal( calls.filter( ( c ) => 'notification_delete' === c.action ).length, 0 );
+
+	context.dialog.confirm = true;
+	deleteBtn.click();
 	await flush();
 	await flush();
 
+	assert.deepEqual( calls.filter( ( c ) => 'notification_delete' === c.action ).map( ( c ) => c.id ), [ 1 ] );
 	const reload = calls.filter( ( c ) => 'load_content_via_ajax' === c.action );
 	assert.equal( reload.length, 1 );
 	assert.equal( reload[ 0 ].args.paged, 2 );
@@ -1036,10 +1045,10 @@ test( 'profile filter: submit and reset refetch page 1 through .lp-target', asyn
 test( 'user notifications manager works alone: row delete, mark read and control links need no bell script', async ( t ) => {
 	const html = `<div class="lp-notifications lp-user-notifications" data-notification-instance="p">
 		<div class="lp-target" data-send='{"args":{"paged":1},"callback":{}}'><table class="lp-user-notifications__table"><tbody>
-		<tr class="lp-notification-item lp-notification-item--unread" data-notification-id="1"><td>
+		<tr class="lp-notification-item lp-notification-item--unread" data-recipient-id="1"><td>
 			<a href="#" role="button" class="lp-notification-item__mark-read">r</a>
 			<a href="#" role="button" class="lp-notification-item__delete">x</a></td></tr>
-		<tr class="lp-notification-item" data-notification-id="2"><td></td></tr></tbody></table></div></div>`;
+		<tr class="lp-notification-item" data-recipient-id="2"><td></td></tr></tbody></table></div></div>`;
 	const { context, calls } = setup( t, {
 		html,
 		code: managerOnlySource,
@@ -1070,7 +1079,7 @@ test( 'user notifications manager works alone: row delete, mark read and control
 test( 'with the bell script too, a table row action runs once, not twice', async ( t ) => {
 	const html = `<div class="lp-notifications lp-user-notifications" data-notification-instance="p">
 		<div class="lp-target" data-send='{"args":{"paged":1},"callback":{}}'><table class="lp-user-notifications__table"><tbody>
-		<tr class="lp-notification-item lp-notification-item--unread" data-notification-id="1"><td>
+		<tr class="lp-notification-item lp-notification-item--unread" data-recipient-id="1"><td>
 			<a href="#" role="button" class="lp-notification-item__mark-read">r</a></td></tr></tbody></table></div></div>`;
 	const { context, calls } = setup( t, { html, responses: [ { status: 'success', data: { count: 1 } } ] } );
 	context.lpNotifications.init();

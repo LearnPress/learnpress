@@ -70,9 +70,6 @@ class NotificationUserModelTest extends BrainMonkeyTestCase {
 		$this->assertSame( 501, $model->get_id() );
 		$this->assertSame( 42, $model->notification_id );
 		$this->assertSame( 7, $model->user_id );
-		$this->assertTrue( $model->is_owner( 7 ) );
-		$this->assertFalse( $model->is_owner( 8 ) );
-		$this->assertFalse( $model->is_owner( 0 ) );
 		$this->assertTrue( $model->is_unread() );
 		$this->assertFalse( $model->is_read() );
 		$this->assertNull( $model->read_at );
@@ -127,9 +124,9 @@ class NotificationUserModelTest extends BrainMonkeyTestCase {
 		$this->set_singleton( NotificationMessageDB::class, null );
 	}
 
-	public function test_find_notification_by_user_queries_one_row_scoped_to_user_and_notification(): void {
-		$this->assertFalse( NotificationUserModel::find_notification_by_user( 0, 42 ) );
-		$this->assertFalse( NotificationUserModel::find_notification_by_user( 7, -1 ) );
+	public function test_find_by_user_queries_one_row_scoped_to_user_and_row_id(): void {
+		$this->assertFalse( NotificationUserModel::find_by_user( 0, 501 ) );
+		$this->assertFalse( NotificationUserModel::find_by_user( 7, -1 ) );
 
 		$filters = array();
 		$wpdb    = Mockery::mock();
@@ -139,10 +136,10 @@ class NotificationUserModelTest extends BrainMonkeyTestCase {
 			static function ( $filter ) use ( &$filters ) {
 				$filters[] = $filter;
 
-				return "SQL {$filter->user_id}/{$filter->notification_id}";
+				return "SQL {$filter->user_id}/{$filter->id}";
 			}
 		);
-		$wpdb->shouldReceive( 'get_row' )->once()->with( 'SQL 7/42' )->andReturn(
+		$wpdb->shouldReceive( 'get_row' )->once()->with( 'SQL 7/501' )->andReturn(
 			(object) array(
 				'id'              => 501,
 				'notification_id' => 42,
@@ -151,16 +148,17 @@ class NotificationUserModelTest extends BrainMonkeyTestCase {
 				'created_at'      => '2026-12-02 10:05:00',
 			)
 		);
-		$wpdb->shouldReceive( 'get_row' )->once()->with( 'SQL 7/43' )->andReturn( null );
+		// Row 502 belongs to another user: the user_id scope finds nothing.
+		$wpdb->shouldReceive( 'get_row' )->once()->with( 'SQL 7/502' )->andReturn( null );
 
-		$found = NotificationUserModel::find_notification_by_user( 7, 42 );
+		$found = NotificationUserModel::find_by_user( 7, 501 );
 		$this->assertInstanceOf( NotificationUserModel::class, $found );
 		$this->assertSame( 501, $found->get_id() );
 		$this->assertTrue( $found->is_read() );
 		$this->assertSame( 7, $filters[0]->user_id );
-		$this->assertSame( 42, $filters[0]->notification_id );
+		$this->assertSame( 501, $filters[0]->id );
 
-		$this->assertFalse( NotificationUserModel::find_notification_by_user( 7, 43 ) );
+		$this->assertFalse( NotificationUserModel::find_by_user( 7, 502 ) );
 	}
 
 	public function test_save_updates_own_columns_by_id(): void {

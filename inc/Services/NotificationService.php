@@ -5,6 +5,7 @@ namespace LearnPress\Services;
 use Exception;
 use LearnPress\Databases\Notification\NotificationMessageDB;
 use LearnPress\Databases\Notification\NotificationUserDB;
+use LearnPress\Helpers\LPDateTime;
 use LearnPress\Helpers\Singleton;
 use LearnPress\Models\CourseModel;
 use LearnPress\Models\Notification\NotificationMessageModel;
@@ -194,18 +195,21 @@ class NotificationService {
 	}
 
 	/**
-	 * Create a `course_enrolled` notification for the student.
+	 * Create a `course_enrolled` notification for the course author/instructor, or only for
+	 * the student when an admin added the course (assign tool or manual order).
 	 *
-	 * The hook arguments are ( ref/order ID, course ID, user ID ), so the
-	 * user_item_id dedupe scope is resolved from the user-course record.
+	 * The hook arguments are ( ref/order ID, course ID, user ID ). Dedupe is per order:
+	 * an order set to completed again (LearnPress then recreates the user_item) notifies
+	 * nothing new, a repurchase with a new order notifies again (even when the repurchase
+	 * keeps the old user_item). Without an order ID the user_item_id is the scope.
 	 *
-	 * @param mixed $ref_id    Order/ref ID from the hook (unused for the notification).
+	 * @param mixed $order_id  Order/ref ID from the hook.
 	 * @param mixed $course_id Course ID.
 	 * @param mixed $user_id   User ID.
 	 *
 	 * @return void
 	 */
-	public function on_course_enrolled( $ref_id, $course_id, $user_id ) {
+	public function on_course_enrolled( $order_id, $course_id, $user_id ) {
 		try {
 			if ( ! $this->is_event_enabled( 'course_enrolled' ) ) {
 				return;
@@ -217,30 +221,45 @@ class NotificationService {
 				return;
 			}
 
-			$user_item_id = $this->find_user_item_id( $user_id, $course_id );
+			// Must not use the cache
+			$userCourseModel = UserCourseModel::find( $user_id, $course_id );
+			$user_item_id    = $userCourseModel ? $userCourseModel->get_user_item_id() : 0;
 			if ( $user_item_id <= 0 ) {
 				return;
 			}
 
-			$course = $this->find_course( $course_id );
+			$course = CourseModel::find( $course_id, true );
 			if ( ! $course instanceof CourseModel ) {
 				return;
 			}
 
-			// Notify the course author/instructor, not the enrolling student.
-			$author_id = $this->get_course_author_id( $course, $course_id );
-			if ( $author_id <= 0 ) {
+			$order_id  = (int) $order_id;
+			$event_key = $order_id > 0
+				? "course_enrolled:{$order_id}:{$course_id}:{$user_id}"
+				: "course_enrolled:{$user_item_id}";
+
+			$payload = array(
+				'user_id'   => $user_id,
+				'course_id' => $course_id,
+			);
+			if ( $userCourseModel->is_add_via_manual() ) {
+				// An admin added the course: tell only the student.
+				$payload['is_manual'] = true;
+				$recipient_id         = $user_id;
+			} else {
+				// Notify the course author/instructor, not the enrolling student.
+				$recipient_id = $this->get_course_author_id( $course, $course_id );
+			}
+
+			if ( $recipient_id <= 0 ) {
 				return;
 			}
 
 			$this->create(
 				'course_enrolled',
-				array(
-					'user_id'   => $user_id,
-					'course_id' => $course_id,
-				),
-				array( $author_id ),
-				array( 'event_key' => 'course_enrolled:' . $user_item_id )
+				$payload,
+				array( $recipient_id ),
+				array( 'event_key' => $event_key )
 			);
 		} catch ( Exception $e ) {
 			LP_Debug::error_log( $e );
@@ -253,6 +272,8 @@ class NotificationService {
 	 * Core fires this hook twice with different third arguments: UserCourseModel
 	 * passes the user_item_id (int), LP_Abstract_User passes the complete() result
 	 * (bool). Non-positive values fall back to the user-course record.
+	 * Dedupe is per user_item and order (`ref_id`): a repurchase that keeps the old
+	 * user_item gets a new order, so finishing again notifies again.
 	 *
 	 * @param mixed $course_id Course ID.
 	 * @param mixed $user_id   User ID.
@@ -272,14 +293,16 @@ class NotificationService {
 				return;
 			}
 
-			$user_item_id = is_numeric( $result ) && (int) $result > 0
+			$userCourseModel = UserCourseModel::find( $user_id, $course_id );
+			$user_item_id    = is_numeric( $result ) && (int) $result > 0
 				? (int) $result
-				: $this->find_user_item_id( $user_id, $course_id );
+				: ( $userCourseModel ? $userCourseModel->get_user_item_id() : 0 );
 			if ( $user_item_id <= 0 ) {
 				return;
 			}
+			$ref_id = $userCourseModel ? (int) $userCourseModel->ref_id : 0;
 
-			$course = $this->find_course( $course_id );
+			$course = CourseModel::find( $course_id, true );
 			if ( ! $course instanceof CourseModel ) {
 				return;
 			}
@@ -296,7 +319,7 @@ class NotificationService {
 					'course_id' => $course_id,
 				),
 				array( $author_id ),
-				array( 'event_key' => 'course_finished:' . $user_item_id )
+				array( 'event_key' => "course_finished:{$user_item_id}:{$ref_id}" )
 			);
 		} catch ( Exception $e ) {
 			LP_Debug::error_log( $e );
@@ -319,11 +342,12 @@ class NotificationService {
 	}
 
 	/**
-	 * Create an `order_completed` notification for every valid user of a paid order,
-	 * one message per user (event_key `order_completed:{order_id}:{user_id}`) so each
-	 * "View order" link targets the recipient's profile, not the user completing the order.
-	 * Administrators share one `order_completed_admin` message linking to the order
-	 * edit screen (sent for guest orders too). Free orders (total <= 0) create nothing.
+	 * Create one `order_completed` message per completion of a paid order (event_key `order_completed:{order_id}:{time}`)
+	 * for the order's valid users and the administrators (admins get it for guest orders too,
+	 * but not for manual orders: an admin created those).
+	 * The template words it and links it per recipient: buyers see their profile order, others
+	 * the order edit screen. Each change to completed creates a new message (time in
+	 * event_key), so completed -> processing -> completed notifies twice. Free orders (total <= 0) create nothing.
 	 *
 	 * @param mixed $order_id Order ID.
 	 *
@@ -350,32 +374,24 @@ class NotificationService {
 				static fn( $id ) => $id > 0
 			);
 
-			// One message per recipient: the order link points to that user's own profile.
-			foreach ( $user_ids as $user_id ) {
-				$this->create(
-					'order_completed',
-					array(
-						'user_id'  => $user_id,
-						'order_id' => $order_id,
-					),
-					array( $user_id ),
-					array( 'event_key' => 'order_completed:' . $order_id . ':' . $user_id )
-				);
+			$recipient_ids = $order->is_manual() ? $user_ids : array_merge( $user_ids, $this->get_admin_ids() );
+			if ( empty( $recipient_ids ) ) {
+				return;
 			}
 
-			$admin_ids = $this->get_admin_ids();
-			if ( ! empty( $admin_ids ) ) {
-				$this->create(
-					'order_completed_admin',
-					array(
-						// Buyer (0 for a guest order).
-						'user_id'  => $user_ids ? (int) reset( $user_ids ) : 0,
-						'order_id' => $order_id,
-					),
-					$admin_ids,
-					array( 'event_key' => 'order_completed_admin:' . $order_id )
-				);
-			}
+			$this->create(
+				'order_completed',
+				array(
+					// Buyer (0 for a guest order).
+					'user_id'  => $user_ids ? (int) reset( $user_ids ) : 0,
+					'order_id' => $order_id,
+				),
+				$recipient_ids,
+				array(
+					// Time suffix: each change to completed is a new event, hence a new message.
+					'event_key' => 'order_completed:' . $order_id . ':' . time(),
+				)
+			);
 		} catch ( Exception $e ) {
 			LP_Debug::error_log( $e );
 		}
@@ -414,35 +430,11 @@ class NotificationService {
 	}
 
 	/**
-	 * Resolve the user_item_id of a user's course enrollment record.
-	 *
-	 * @param int $user_id   User ID.
-	 * @param int $course_id Course ID.
-	 *
-	 * @return int 0 when no enrollment record exists.
-	 */
-	protected function find_user_item_id( int $user_id, int $course_id ): int {
-		// Must not use the cache (3rd arg): the enrollment flow looks up the
-		// user-course earlier and caches `false` for first-time enrollments, so
-		// a cached lookup here would miss the row just inserted and silently
-		// skip the notification.
-		$user_course = UserCourseModel::find( $user_id, $course_id );
-
-		return $user_course instanceof UserCourseModel ? $user_course->get_user_item_id() : 0;
-	}
-
-	/**
-	 * @param int $course_id Course ID.
-	 *
-	 * @return CourseModel|false
-	 */
-	public function find_course( int $course_id ) {
-		return $course_id > 0 ? CourseModel::find( $course_id, true ) : false;
-	}
-
-	/**
 	 * Create a notification (or reuse an existing message matching event_key)
-	 * and attach recipients idempotently in bounded batches.
+	 * and attach recipients in bounded batches.
+	 *
+	 * A user already attached to the message gets no new row (UNIQUE user + notification).
+	 * For an event that can repeat, put a time suffix in `event_key` to get a new message.
 	 *
 	 * Fires `learn-press/notification/created` after recipient attachment with
 	 * `( int $notification_id, int[] $inserted_user_ids, array $payload, string $type )`
@@ -462,26 +454,53 @@ class NotificationService {
 		if ( empty( $normalized_payload ) ) {
 			throw new Exception( 'Notification payload cannot be empty.' );
 		}
+
 		$event_key  = $this->validate_event_key( $args['event_key'] ?? null );
 		$created_at = $this->validate_optional_utc_datetime( $args['created_at'] ?? null, 'created_at' )
-			?? gmdate( 'Y-m-d H:i:s' );
+			?? gmdate( LPDateTime::FORMAT_MYSQL );
 
 		$normalized_users = $this->sanitize_positive_ids( $user_ids );
 		if ( empty( $normalized_users ) ) {
 			return 0;
 		}
 
-		$message         = new NotificationMessageModel(
+		/**
+		 * Filter the data used to build the notification message model.
+		 *
+		 * Only `event_key` and `created_at` are read back (and validated); `type` is fixed.
+		 *
+		 * @param array<string, mixed> $message_data Keys: type, event_key, created_at.
+		 * @param array<string, mixed> $payload      Normalized payload.
+		 * @param int[]                $user_ids     Normalized recipient user IDs.
+		 * @param array<string, mixed> $args         Args passed to create().
+		 */
+		$message_data = apply_filters(
+			'learn-press/notification/message-data',
 			array(
 				'type'       => $normalized_type,
-				'payload'    => $normalized_payload,
+				'event_key'  => $event_key,
+				'created_at' => $created_at,
+			),
+			$normalized_payload,
+			$normalized_users,
+			$args
+		);
+
+		if ( ! is_array( $message_data ) ) {
+			throw new Exception( 'Invalid notification message data.' );
+		}
+
+		$message = new NotificationMessageModel(
+			array(
+				'type'       => $normalized_type,
 				'event_key'  => $event_key,
 				'created_at' => $created_at,
 			)
 		);
+		$message->set_payload_data( $normalized_payload );
 		$notification_id = $message->save()->get_notification_id();
 
-		$inserted_user_ids = NotificationUserDB::getInstance()->insert_recipients_ignore(
+		$inserted_user_ids = NotificationUserDB::getInstance()->insert_recipients(
 			$notification_id,
 			$normalized_users,
 			$created_at
@@ -594,7 +613,7 @@ class NotificationService {
 				array(
 					'notification_id' => $item->notification_id,
 					'type'            => $raw['type'] ?? '',
-					'payload'         => $raw['payload'] ?? array(),
+					'payload'         => $raw['payload'] ?? '',
 					'event_key'       => $raw['event_key'] ?? null,
 					'created_at'      => $raw['message_created_at'] ?? ( $raw['created_at'] ?? '' ),
 				)
@@ -616,7 +635,6 @@ class NotificationService {
 				'course_enrolled'       => __( 'Student Enrolled', 'learnpress' ),
 				'course_finished'       => __( 'Course Completed', 'learnpress' ),
 				'order_completed'       => __( 'Order Completed', 'learnpress' ),
-				'order_completed_admin' => __( 'New Order', 'learnpress' ),
 			)
 		);
 	}
@@ -639,6 +657,7 @@ class NotificationService {
 	 * @param NotificationUserModel[] $items Page rows.
 	 *
 	 * @return void
+	 * @throws Exception
 	 */
 	protected function prime_display_cache( array $items ): void {
 		if ( ! function_exists( 'cache_users' )
@@ -649,7 +668,8 @@ class NotificationService {
 		$user_ids = array();
 		$post_ids = array();
 		foreach ( $items as $item ) {
-			$payload    = $item->message ? $item->message->payload : array();
+			$message    = $item->get_message_model();
+			$payload    = $message ? $message->get_payload_data() : array();
 			$user_ids[] = (int) ( $payload['user_id'] ?? 0 );
 			$post_ids[] = (int) ( $payload['course_id'] ?? 0 );
 			$post_ids[] = (int) ( $payload['order_id'] ?? 0 );
@@ -691,18 +711,18 @@ class NotificationService {
 	 * Mark a single inbox notification as read, strictly scoped to $user_id.
 	 * Idempotent when the user's notification is already read; returns false for forged/missing IDs.
 	 *
-	 * @param int $user_id         User ID.
-	 * @param int $notification_id Notification ID.
+	 * @param int $user_id User ID.
+	 * @param int $id      Recipient row ID.
 	 *
 	 * @return bool
 	 * @throws Exception
 	 */
-	public function mark_read( int $user_id, int $notification_id ): bool {
-		if ( $user_id <= 0 || $notification_id <= 0 ) {
+	public function mark_read( int $user_id, int $id ): bool {
+		if ( $user_id <= 0 || $id <= 0 ) {
 			return false;
 		}
 
-		$item = NotificationUserModel::find_notification_by_user( $user_id, $notification_id );
+		$item = NotificationUserModel::find_by_user( $user_id, $id );
 		if ( ! $item ) {
 			return false;
 		}
@@ -719,18 +739,18 @@ class NotificationService {
 	 * Mark a single notification as unread again for $user_id.
 	 * Idempotent when already unread; returns false for forged/missing IDs.
 	 *
-	 * @param int $user_id         User ID.
-	 * @param int $notification_id Notification ID.
+	 * @param int $user_id User ID.
+	 * @param int $id      Recipient row ID.
 	 *
 	 * @return bool
 	 * @throws Exception
 	 */
-	public function mark_unread( int $user_id, int $notification_id ): bool {
-		if ( $user_id <= 0 || $notification_id <= 0 ) {
+	public function mark_unread( int $user_id, int $id ): bool {
+		if ( $user_id <= 0 || $id <= 0 ) {
 			return false;
 		}
 
-		$item = NotificationUserModel::find_notification_by_user( $user_id, $notification_id );
+		$item = NotificationUserModel::find_by_user( $user_id, $id );
 		if ( ! $item ) {
 			return false;
 		}
@@ -760,27 +780,29 @@ class NotificationService {
 	}
 
 	/**
-	 * Delete a single notification of $user_id; the message goes too when this was its last recipient.
+	 * Delete one recipient row of $user_id; the message goes too when this was its last recipient.
 	 * Returns false for forged/missing IDs (other users' rows are never touched).
 	 *
-	 * @param int $user_id         User ID.
-	 * @param int $notification_id Notification ID.
+	 * @param int $user_id User ID.
+	 * @param int $id      Recipient row ID.
 	 *
 	 * @return bool
 	 * @throws Exception
 	 */
-	public function delete( int $user_id, int $notification_id ): bool {
-		if ( $user_id <= 0 || $notification_id <= 0 ) {
+	public function delete( int $user_id, int $id ): bool {
+		if ( $user_id <= 0 || $id <= 0 ) {
 			return false;
 		}
 
-		if ( $this->get_user_db()->delete( $user_id, $notification_id ) <= 0 ) {
+		$user_db = $this->get_user_db();
+		$row     = $user_db->get_by_id( $id );
+		if ( ! $row || (int) $row->user_id !== $user_id || $user_db->delete( $user_id, $id ) <= 0 ) {
 			return false;
 		}
 
 		// The row is gone; a failure here must not fail the user's action, the daily cron retries.
 		try {
-			$this->delete_orphan_messages( array( $notification_id ) );
+			$this->delete_orphan_messages( array( (int) $row->notification_id ) );
 		} catch ( Exception $e ) {
 			LP_Debug::error_log( $e );
 		}

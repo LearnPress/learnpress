@@ -120,17 +120,6 @@ class NotificationUserModel {
 	}
 
 	/**
-	 * Check whether this recipient record belongs to $user_id.
-	 *
-	 * @param int $user_id User ID.
-	 *
-	 * @return bool
-	 */
-	public function is_owner( int $user_id ): bool {
-		return $user_id > 0 && $this->user_id === $user_id;
-	}
-
-	/**
 	 * Whether this notification is unread.
 	 *
 	 * @return bool
@@ -182,23 +171,23 @@ class NotificationUserModel {
 	}
 
 	/**
-	 * Find the recipient row of $user_id for $notification_id.
+	 * Find recipient row $id, only when it belongs to $user_id.
 	 *
-	 * @param int $user_id         User ID.
-	 * @param int $notification_id Notification ID.
+	 * @param int $user_id User ID.
+	 * @param int $id      Recipient row ID.
 	 *
 	 * @return NotificationUserModel|false False when an ID is invalid or no row matches.
 	 * @since 4.5.2
 	 * @version 1.0.0
 	 */
-	public static function find_notification_by_user( int $user_id, int $notification_id ) {
-		if ( $user_id <= 0 || $notification_id <= 0 ) {
+	public static function find_by_user( int $user_id, int $id ) {
+		if ( $user_id <= 0 || $id <= 0 ) {
 			return false;
 		}
 
-		$filter                  = new NotificationUserFilter();
-		$filter->user_id         = $user_id;
-		$filter->notification_id = $notification_id;
+		$filter          = new NotificationUserFilter();
+		$filter->id      = $id;
+		$filter->user_id = $user_id;
 		return self::get_item_model_from_db( $filter );
 	}
 

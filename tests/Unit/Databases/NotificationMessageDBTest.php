@@ -5,7 +5,6 @@ declare( strict_types=1 );
 namespace LearnPress\Tests\Unit\Databases;
 
 use Brain\Monkey\Functions;
-use Exception;
 use LearnPress\Databases\Notification\NotificationMessageDB;
 use LearnPress\Filters\Notification\NotificationMessageFilter;
 use LearnPress\Tests\Helpers\BrainMonkeyTestCase;
@@ -66,11 +65,10 @@ class NotificationMessageDBTest extends BrainMonkeyTestCase {
 		return $this->normalize_sql( (string) end( $this->wpdb->queries ) );
 	}
 
-	public function test_get_by_id_and_event_key_build_prepared_queries_and_reject_empty_inputs(): void {
+	public function test_get_by_id_and_event_key_filter_build_prepared_queries_and_reject_empty_inputs(): void {
 		$db = NotificationMessageDB::getInstance();
 
 		$this->assertNull( $db->get_by_id( 0 ) );
-		$this->assertNull( $db->get_by_event_key( '   ' ) );
 		$this->assertSame( array(), $this->wpdb->queries );
 
 		$this->wpdb->results = array(
@@ -86,96 +84,10 @@ class NotificationMessageDBTest extends BrainMonkeyTestCase {
 		$this->assertStringContainsString( 'AND m.notification_id = 15', $this->last_query() );
 		$this->assertStringContainsString( 'LIMIT 0, 1', $this->last_query() );
 
-		$db->get_by_event_key( 'course_enrolled:99' );
+		$filter            = new NotificationMessageFilter();
+		$filter->event_key = 'course_enrolled:99';
+		$db->get_messages( $filter );
 		$this->assertStringContainsString( "AND m.event_key = 'course_enrolled:99'", $this->last_query() );
-	}
-
-	public function test_insert_message_omits_null_optional_columns_so_mysql_uses_default_null(): void {
-		$this->wpdb->affected  = 1;
-		$this->wpdb->insert_id = 42;
-
-		$id = NotificationMessageDB::getInstance()->insert_message(
-			array(
-				'type'         => 'user_logged_in',
-				'payload'      => '{"version":1,"title":"Hello"}',
-				'event_key'    => null,
-				'created_at'   => '2026-12-02 10:00:00',
-			)
-		);
-
-		$this->assertSame( 42, $id );
-		$sql = $this->last_query();
-		$this->assertStringStartsWith( 'INSERT INTO wp_learnpress_notification_messages (type, payload, created_at) VALUES (', $sql );
-		$this->assertStringNotContainsString( 'event_key', $sql );
-	}
-
-	public function test_insert_message_reuses_existing_event_key_without_inserting(): void {
-		$this->wpdb->results = array(
-			(object) array( 'notification_id' => 77 ),
-		);
-
-		$id = NotificationMessageDB::getInstance()->insert_message(
-			array(
-				'type'         => 'order_completed',
-				'payload'      => '{"version":1,"title":"Order"}',
-				'event_key'    => 'order_completed:500',
-				'created_at'   => '2026-12-02 10:00:00',
-			)
-		);
-
-		$this->assertSame( 77, $id );
-		$this->assertCount( 1, $this->wpdb->queries );
-		$this->assertStringContainsString( "AND m.event_key = 'order_completed:500'", $this->last_query() );
-	}
-
-	public function test_insert_message_recovers_from_concurrent_duplicate_event_key_race(): void {
-		// 1st SELECT by event_key finds nothing; INSERT IGNORE affects 0 rows (lost race); 2nd SELECT finds winner 88.
-		$this->wpdb->results_queue = array(
-			array(),
-			array( (object) array( 'notification_id' => 88 ) ),
-		);
-		$this->wpdb->affected      = 0;
-		$this->wpdb->insert_id     = 0;
-
-		$id = NotificationMessageDB::getInstance()->insert_message(
-			array(
-				'type'         => 'course_enrolled',
-				'payload'      => '{"version":1,"title":"Enrolled"}',
-				'event_key'    => 'course_enrolled:321',
-				'created_at'   => '2026-12-02 10:00:00',
-			)
-		);
-
-		$this->assertSame( 88, $id );
-		$this->assertCount( 3, $this->wpdb->queries );
-		$insert_sql = $this->normalize_sql( $this->wpdb->queries[1] );
-		$this->assertStringStartsWith( 'INSERT IGNORE INTO wp_learnpress_notification_messages (type, payload, created_at, event_key)', $insert_sql );
-		$this->assertStringContainsString( "'course_enrolled:321'", $insert_sql );
-	}
-
-	public function test_insert_message_validates_required_fields_and_surfaces_db_errors(): void {
-		$db = NotificationMessageDB::getInstance();
-
-		try {
-			$db->insert_message(
-				array(
-					'type'    => '',
-					'payload' => '{}',
-				)
-			);
-			$this->fail( 'Expected exception for empty type.' );
-		} catch ( Exception $e ) {
-			$this->assertStringContainsString( 'required', $e->getMessage() );
-		}
-
-		$this->wpdb->last_error = 'Deadlock found when trying to get lock';
-		$this->expectException( Exception::class );
-		$db->insert_message(
-			array(
-				'type'         => 'custom',
-				'payload'      => '{"version":1,"title":"Hi"}',
-			)
-		);
 	}
 
 	public function test_orphan_and_delete_queries_are_bounded_and_scoped(): void {

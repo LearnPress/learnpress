@@ -66,10 +66,10 @@ class ProfileNotificationsTableTest extends BrainMonkeyTestCase {
 		Functions\when( 'wp_timezone' )->justReturn( new \DateTimeZone( 'UTC' ) );
 
 		$this->service = Mockery::mock( NotificationService::class );
-		$course = Mockery::mock( CourseModel::class );
+		$course = Mockery::mock( 'overload:' . CourseModel::class );
 		$course->shouldReceive( 'get_title' )->andReturn( '<b>Student</b>' );
 		$course->shouldReceive( 'get_permalink' )->andReturn( 'https://example.com/c' );
-		$this->service->shouldReceive( 'find_course' )->andReturn( $course );
+		$course->shouldReceive( 'find' )->andReturn( $course );
 		$this->service->shouldReceive( 'get_avatar' )->andReturn( '' );
 		Functions\when( 'get_userdata' )->justReturn( (object) array( 'display_name' => 'John' ) );
 		$prop          = new ReflectionProperty( NotificationService::class, 'instance' );
@@ -135,7 +135,7 @@ class ProfileNotificationsTableTest extends BrainMonkeyTestCase {
 		$this->assertStringContainsString( '<strong>1-1</strong>', $html );
 		$this->assertStringContainsString( 'lp-list-table lp-user-notifications__table', $html );
 		$this->assertStringContainsString( 'class="lp-user-notifications__check-all"', $html );
-		$this->assertStringContainsString( 'data-notification-id="9"', $html );
+		$this->assertStringContainsString( 'data-recipient-id="3"', $html );
 		$this->assertStringContainsString( 'December 2, 2026 9:00 am', $html );
 		$this->assertStringContainsString( 'Student Enrolled', $html );
 		$this->assertStringNotContainsString( '<b>Student</b>', $html );

@@ -95,101 +95,6 @@ class NotificationMessageDB extends DataBase {
 	}
 
 	/**
-	 * Get a message row by unique event_key.
-	 *
-	 * @param string $event_key Event dedupe key.
-	 *
-	 * @return object|null
-	 * @throws Exception
-	 */
-	public function get_by_event_key( string $event_key ) {
-		$event_key = trim( $event_key );
-		if ( '' === $event_key ) {
-			return null;
-		}
-
-		$filter                  = new NotificationMessageFilter();
-		$filter->event_key       = $event_key;
-		$filter->limit           = 1;
-		$filter->run_query_count = false;
-		$rows                    = $this->get_messages( $filter );
-
-		return is_array( $rows ) && ! empty( $rows ) ? reset( $rows ) : null;
-	}
-
-	/**
-	 * Insert a notification message row, preserving SQL NULL for optional columns
-	 * and safely converging on an existing row if a concurrent event_key insert wins.
-	 *
-	 * @param array<string, mixed> $data Message data.
-	 *
-	 * @return int Notification ID.
-	 * @throws Exception
-	 */
-	public function insert_message( array $data ): int {
-		$type       = isset( $data[ NotificationMessageFilter::COL_TYPE ] ) ? trim( (string) $data[ NotificationMessageFilter::COL_TYPE ] ) : '';
-		$payload    = isset( $data[ NotificationMessageFilter::COL_PAYLOAD ] ) ? (string) $data[ NotificationMessageFilter::COL_PAYLOAD ] : '';
-		$created_at = isset( $data[ NotificationMessageFilter::COL_CREATED_AT ] ) && '' !== trim( (string) $data[ NotificationMessageFilter::COL_CREATED_AT ] )
-			? trim( (string) $data[ NotificationMessageFilter::COL_CREATED_AT ] )
-			: gmdate( 'Y-m-d H:i:s' );
-
-		if ( '' === $type || '' === $payload ) {
-			throw new Exception( 'Notification type and payload are required.' );
-		}
-
-		$event_key = null;
-		if ( isset( $data[ NotificationMessageFilter::COL_EVENT_KEY ] ) && '' !== trim( (string) $data[ NotificationMessageFilter::COL_EVENT_KEY ] ) ) {
-			$event_key = trim( (string) $data[ NotificationMessageFilter::COL_EVENT_KEY ] );
-		}
-
-		if ( null !== $event_key ) {
-			$existing = $this->get_by_event_key( $event_key );
-			if ( $existing && ! empty( $existing->notification_id ) ) {
-				return (int) $existing->notification_id;
-			}
-		}
-
-		$columns      = array(
-			NotificationMessageFilter::COL_TYPE,
-			NotificationMessageFilter::COL_PAYLOAD,
-			NotificationMessageFilter::COL_CREATED_AT,
-		);
-		$placeholders = array( '%s', '%s', '%s' );
-		$values       = array( $type, $payload, $created_at );
-
-		if ( null !== $event_key ) {
-			$columns[]      = NotificationMessageFilter::COL_EVENT_KEY;
-			$placeholders[] = '%s';
-			$values[]       = $event_key;
-		}
-
-		$insert_keyword = null !== $event_key ? 'INSERT IGNORE INTO' : 'INSERT INTO';
-		$columns_sql    = implode( ', ', $columns );
-		$formats_sql    = implode( ', ', $placeholders );
-
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Columns and INSERT keyword are strictly whitelisted constants.
-		$query = $this->wpdb->prepare( "{$insert_keyword} {$this->tb_lp_notification_messages} ({$columns_sql}) VALUES ({$formats_sql})", $values );
-
-		$affected = $this->wpdb->query( $query );
-		$this->check_execute_has_error();
-
-		$insert_id = (int) ( $this->wpdb->insert_id ?? 0 );
-		if ( $affected > 0 && $insert_id > 0 ) {
-			return $insert_id;
-		}
-
-		// Concurrent insert won the unique event_key race; reuse its notification_id.
-		if ( null !== $event_key ) {
-			$existing = $this->get_by_event_key( $event_key );
-			if ( $existing && ! empty( $existing->notification_id ) ) {
-				return (int) $existing->notification_id;
-			}
-		}
-
-		throw new Exception( 'Could not insert notification message.' );
-	}
-
-	/**
 	 * Check which of the given notification IDs have no remaining recipients.
 	 * Scoped strictly to $notification_ids (never scans the full table).
 	 *
@@ -310,11 +215,11 @@ class NotificationMessageDB extends DataBase {
 			}
 		}
 
-		if ( isset( $filter->type ) && '' !== $filter->type ) {
+		if ( ! empty( $filter->type ) ) {
 			$filter->where[] = $this->wpdb->prepare( "AND {$alias}.type = %s", (string) $filter->type );
 		}
 
-		if ( isset( $filter->event_key ) && '' !== $filter->event_key ) {
+		if ( ! empty( $filter->event_key ) ) {
 			$filter->where[] = $this->wpdb->prepare( "AND {$alias}.event_key = %s", (string) $filter->event_key );
 		}
 	}

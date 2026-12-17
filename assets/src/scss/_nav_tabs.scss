@@ -13,6 +13,7 @@ ul.lp-be-nav-tab {
 	background: transparent;
 	white-space: normal;
 	cursor: default;
+	overflow: auto;
 
 	&:hover,
 	&:focus,
@@ -25,6 +26,7 @@ ul.lp-be-nav-tab {
 		margin: 0 0 -1px;
 		padding: 0;
 		list-style: none;
+		white-space: nowrap;
 
 		a {
 			display: block;

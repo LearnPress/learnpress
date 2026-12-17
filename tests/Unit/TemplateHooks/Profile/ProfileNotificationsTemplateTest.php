@@ -41,6 +41,7 @@ class ProfileNotificationsTemplateTest extends BrainMonkeyTestCase {
 		parent::setUp();
 
 		Functions\when( 'is_user_logged_in' )->justReturn( true );
+		Functions\when( 'current_user_can' )->justReturn( false );
 		Functions\when( 'apply_filters' )->returnArg( 2 );
 		Functions\when( 'wp_kses_post' )->returnArg( 1 );
 		Functions\when( 'htmlentities2' )->returnArg( 1 );

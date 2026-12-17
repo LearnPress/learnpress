@@ -483,10 +483,13 @@ class LP_REST_Admin_Tools_Controller extends LP_Abstract_REST_Controller {
 				$user_course_new->status     = LP_COURSE_ENROLLED;
 				$user_course_new->graduation = LP_COURSE_GRADUATION_IN_PROGRESS;
 				$user_course_new->start_time = gmdate( LP_Datetime::$format, time() );
+				$user_course_new->set_extra_data_by_key_value( UserCourseModel::EXTRA_KEY_TYPE, UserCourseModel::TYPE_ADD_VIA_MANUAL );
 				$user_course_new->save();
 				// End
 
 				do_action( 'learn-press/assigned-course-to-user', $user_course_new );
+				// Assigned without an order: order ID is 0.
+				do_action( 'learnpress/user/course-enrolled', 0, (int) $course_id, (int) $user_id );
 			}
 
 			if ( $page == $total_page ) {

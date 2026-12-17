@@ -21,8 +21,13 @@ class OpenAiServiceTest extends BrainMonkeyTestCase {
 			eval(
 				'class LP_Settings {
 					public static array $options = array();
+					public static array $updated = array();
 					public static function get_option( string $key, $default = "" ) {
 						return self::$options[ $key ] ?? $default;
+					}
+					public static function update_option( $name, $value, $prefix = "learn_press_" ) {
+						self::$updated[ $name ] = $value;
+						self::$options[ $name ] = $value;
 					}
 				}'
 			);
@@ -45,13 +50,11 @@ class OpenAiServiceTest extends BrainMonkeyTestCase {
 	}
 
 	private function make_service(): OpenAiService {
+		\LP_Settings::$updated = array();
 		\LP_Settings::$options = array(
 			'open_ai_secret_key'              => 'sk-test',
 			'open_ai_text_model_type'         => 'gpt-4.1',
 			'open_ai_image_model_type'        => 'gpt-image-1',
-			'open_ai_frequency_penalty_level' => 0.2,
-			'open_ai_presence_penalty_level'  => 0.1,
-			'open_ai_creativity_level'        => 0.7,
 			'open_ai_max_token'               => 250,
 		);
 
@@ -60,6 +63,45 @@ class OpenAiServiceTest extends BrainMonkeyTestCase {
 		$service->urlChartCompletion = 'https://example.test/v1/chat/completions';
 
 		return $service;
+	}
+
+	/**
+	 * @dataProvider retired_text_model_provider
+	 */
+	public function test_get_settings_maps_retired_text_model_to_replacement( string $saved, string $expected ): void {
+		$service = $this->make_service();
+
+		\LP_Settings::$options['open_ai_text_model_type'] = $saved;
+		$service->get_settings();
+
+		$this->assertSame( $expected, $service->text_model_type );
+
+		if ( $saved === $expected ) {
+			$this->assertArrayNotHasKey( 'open_ai_text_model_type', \LP_Settings::$updated );
+		} else {
+			$this->assertSame( $expected, \LP_Settings::$updated['open_ai_text_model_type'] );
+		}
+	}
+
+	public function retired_text_model_provider(): array {
+		return array(
+			'gpt-5'         => array( 'gpt-5', 'gpt-6.2-sol' ),
+			'gpt-5-mini'    => array( 'gpt-5-mini', 'gpt-6.1-terra' ),
+			'gpt-5-nano'    => array( 'gpt-5-nano', 'gpt-6-luna' ),
+			'still allowed' => array( 'gpt-4.1', 'gpt-4.1' ),
+		);
+	}
+
+	public function test_get_settings_maps_retired_image_model_to_replacement(): void {
+		$service = $this->make_service();
+
+		$service->get_settings();
+		$this->assertSame( 'gpt-image-2.5-sunburst', $service->image_model_type );
+		$this->assertSame( 'gpt-image-2.5-sunburst', \LP_Settings::$updated['open_ai_image_model_type'] );
+
+		\LP_Settings::$options['open_ai_image_model_type'] = 'gpt-image-2';
+		$service->get_settings();
+		$this->assertSame( 'gpt-image-2', $service->image_model_type );
 	}
 
 	public function test_handle_params_for_send_chat_completion_includes_tools_and_tool_choice(): void {
@@ -110,6 +152,9 @@ class OpenAiServiceTest extends BrainMonkeyTestCase {
 
 		$this->assertArrayHasKey( 'response_format', $params );
 		$this->assertSame( array( 'type' => 'json_object' ), $params['response_format'] );
+		$this->assertArrayNotHasKey( 'temperature', $params );
+		$this->assertArrayNotHasKey( 'frequency_penalty', $params );
+		$this->assertArrayNotHasKey( 'presence_penalty', $params );
 	}
 
 	public function test_send_chat_request_returns_raw_tool_calls_message(): void {

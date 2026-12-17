@@ -16,6 +16,7 @@ use Exception;
 use LearnPress\CourseBuilder\CourseBuilder;
 use LearnPress\Helpers\Singleton;
 use LearnPress\Helpers\Template;
+use LearnPress\Models\CourseModel;
 use LearnPress\Models\Notification\NotificationUserModel;
 use LearnPress\Models\UserModel;
 use LearnPress\Services\NotificationService;
@@ -353,16 +354,18 @@ class NotificationTemplate {
 	 * @param NotificationUserModel[] $items Inbox items.
 	 *
 	 * @return string
+	 * @throws Exception
 	 */
 	public static function html_items( array $items ): string {
 		$html = '<ul class="lp-notifications__items">';
 
 		foreach ( $items as $item ) {
-			if ( ! $item instanceof NotificationUserModel || ! $item->message ) {
+			$message = $item instanceof NotificationUserModel ? $item->get_message_model() : false;
+			if ( ! $message ) {
 				continue;
 			}
 
-			$content = self::get_item_content( $item->message, $item->user_id );
+			$content = self::get_item_content( $message, $item->user_id );
 
 			$timestamp  = $item->get_created_timestamp();
 			$time_label = $timestamp
@@ -379,10 +382,9 @@ class NotificationTemplate {
 			$components = array(
 				'wrapper'  => sprintf(
 					'<li class="lp-notification-item%1$s"
-							data-recipient-id="%2$d" data-notification-id="%3$d">',
+							data-recipient-id="%2$d">',
 					$item->is_unread() ? ' lp-notification-item--unread' : '',
-					$item->get_id(),
-					$item->notification_id
+					$item->get_id()
 				),
 				'main'     => $main_open,
 				'thumb'    => sprintf(
@@ -439,7 +441,6 @@ class NotificationTemplate {
 					$content = self::html_item_type_course_action( $message );
 					break;
 				case 'order_completed':
-				case 'order_completed_admin':
 					$content = self::html_item_type_order( $message, $recipient_id );
 					break;
 			}
@@ -465,24 +466,30 @@ class NotificationTemplate {
 	}
 
 	/**
-	 * Course enrolled / finished. Payload: user_id (student), course_id.
+	 * Course enrolled / finished. Payload: user_id (student), course_id, is_manual (enrolled by
+	 * an admin: the recipient is the student).
 	 *
 	 * @param NotificationMessageModel $message Message.
 	 *
 	 * @return array|null Null when the payload has no course_id.
 	 */
 	public static function html_item_type_course_action( NotificationMessageModel $message ): ?array {
-		$course_id = (int) ( $message->payload['course_id'] ?? 0 );
+		$payload   = $message->get_payload_data();
+		$course_id = (int) ( $payload['course_id'] ?? 0 );
 		if ( $course_id <= 0 ) {
 			return null;
 		}
 
-		$user_id = (int) ( $message->payload['user_id'] ?? 0 );
+		$user_id = (int) ( $payload['user_id'] ?? 0 );
 		$service = NotificationService::instance();
-		$course  = $service->find_course( $course_id );
+		$course  = CourseModel::find( $course_id, true );
 		$student = $user_id > 0 ? get_userdata( $user_id ) : false;
 
-		if ( 'course_enrolled' === $message->type ) {
+		if ( 'course_enrolled' === $message->type && ! empty( $payload['is_manual'] ) ) {
+			$title = __( 'Course Enrolled', 'learnpress' );
+			// translators: 2: course title.
+			$description = __( 'You have been enrolled in course: %2$s', 'learnpress' );
+		} elseif ( 'course_enrolled' === $message->type ) {
 			$title = __( 'New Student Enrolled', 'learnpress' );
 			// translators: 1: student display name, 2: course title.
 			$description = __( '%1$s has enrolled in course: %2$s', 'learnpress' );
@@ -505,7 +512,9 @@ class NotificationTemplate {
 	}
 
 	/**
-	 * Order completed, for the buyer or the administrators. Payload: user_id (buyer), order_id.
+	 * Order completed. One message for buyers and administrators: a recipient who is a user of
+	 * the order sees "Your order" and their profile order, anyone else the order edit screen.
+	 * Payload: user_id (first buyer, 0 for a guest order), order_id.
 	 *
 	 * @param NotificationMessageModel $message      Message.
 	 * @param int                      $recipient_id Recipient, for the profile order link.
@@ -513,15 +522,17 @@ class NotificationTemplate {
 	 * @return array|null Null when the payload has no order_id.
 	 */
 	public static function html_item_type_order( NotificationMessageModel $message, int $recipient_id ): ?array {
-		$order_id = (int) ( $message->payload['order_id'] ?? 0 );
+		$payload  = $message->get_payload_data();
+		$order_id = (int) ( $payload['order_id'] ?? 0 );
 		if ( $order_id <= 0 ) {
 			return null;
 		}
 
-		$user_id  = (int) ( $message->payload['user_id'] ?? 0 );
+		$user_id  = (int) ( $payload['user_id'] ?? 0 );
 		$order    = learn_press_get_order( $order_id );
 		$number   = $order ? $order->get_order_number() : '#' . $order_id;
-		$is_admin = 'order_completed_admin' === $message->type;
+		$buyers   = $order ? array_map( 'intval', $order->get_users() ) : array( $user_id );
+		$is_admin = ! in_array( $recipient_id, $buyers, true );
 		$url      = '';
 		if ( $order ) {
 			$url = $is_admin

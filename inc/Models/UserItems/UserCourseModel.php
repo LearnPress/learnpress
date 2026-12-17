@@ -20,7 +20,6 @@ use LearnPress\Models\QuizPostModel;
 use LearnPress\Models\UserItemResults\UserItemResultModel;
 use LP_Cache;
 use LearnPress\Cache\LPCourseCache;
-use LP_Course_Item;
 use LP_Courses_Cache;
 use LP_Datetime;
 use LP_Debug;
@@ -55,6 +54,12 @@ class UserCourseModel extends UserItemModel {
 	 * Constant key meta
 	 */
 	const META_KEY_RETAKEN_COUNT = '_lp_retaken_count';
+
+	/**
+	 * Key of column extra_data: how the user got the course.
+	 */
+	const EXTRA_KEY_TYPE      = 'type';
+	const TYPE_ADD_VIA_MANUAL = 'add_via_manual';
 
 	public function __construct( $data = null ) {
 		parent::__construct( $data );
@@ -594,6 +599,30 @@ class UserCourseModel extends UserItemModel {
 	}
 
 	/**
+	 * Whether an admin added the course to the user (assign tool or manual order).
+	 *
+	 * @return bool
+	 * @since 4.5.0
+	 * @version 1.0.0
+	 */
+	public function is_add_via_manual(): bool {
+		return self::TYPE_ADD_VIA_MANUAL === ( $this->get_extra_data()[ self::EXTRA_KEY_TYPE ] ?? '' );
+	}
+
+	/**
+	 * User enrolls or buys the course by themself: no longer added by an admin. Does not save().
+	 *
+	 * @return void
+	 * @since 4.5.2
+	 * @version 1.0.0
+	 */
+	public function remove_add_via_manual() {
+		if ( $this->is_add_via_manual() ) {
+			$this->set_extra_data_by_key_value( self::EXTRA_KEY_TYPE, '' );
+		}
+	}
+
+	/**
 	 * Check time remaining course when enable duration expire
 	 * Value: -1 is no limit (default)
 	 * Value: 0 is block
@@ -897,13 +926,11 @@ class UserCourseModel extends UserItemModel {
 	 * @since 4.1.4.1
 	 * @version 1.0.0
 	 */
-	private function evaluate_course_by_questions( &$evaluate, $lp_quizzes, $total_questions ) {
-		$lp_user_item_results_db = LP_User_Items_Result_DB::instance();
+	private function evaluate_course_by_questions( &$evaluate, $quiz_results, $total_questions ) {
 		$count_questions_correct = 0;
 
 		// get questions correct
-		foreach ( $lp_quizzes as $lp_quiz ) {
-			$lp_quiz_result = $lp_user_item_results_db->get_result( $lp_quiz->user_item_id );
+		foreach ( $quiz_results as $lp_quiz_result ) {
 			if ( $lp_quiz_result ) {
 				$count_questions_correct += $lp_quiz_result['question_correct'];
 			}
@@ -926,12 +953,10 @@ class UserCourseModel extends UserItemModel {
 	 * @since 4.1.4.1
 	 * @version 1.0.0
 	 */
-	private function evaluate_course_by_mark( &$evaluate, $lp_quizzes, $total_mark_questions ) {
-		$lp_user_item_results_db       = LP_User_Items_Result_DB::instance();
+	private function evaluate_course_by_mark( &$evaluate, $quiz_results, $total_mark_questions ) {
 		$count_mark_questions_receiver = 0;
 
-		foreach ( $lp_quizzes as $lp_quiz ) {
-			$lp_quiz_result = $lp_user_item_results_db->get_result( $lp_quiz->user_item_id );
+		foreach ( $quiz_results as $lp_quiz_result ) {
 			if ( $lp_quiz_result ) {
 				$count_mark_questions_receiver += $lp_quiz_result['user_mark'];
 			}
@@ -948,11 +973,77 @@ class UserCourseModel extends UserItemModel {
 	}
 
 	/**
+	 * Get result saved of quizzes user attended.
+	 *
+	 * @param array $lp_quizzes rows of learnpress_user_items.
+	 *
+	 * @return array [ user_item_id => result|false ]
+	 * @since 4.5.2
+	 * @version 1.0.0
+	 */
+	public static function get_quiz_results( array $lp_quizzes ): array {
+		$quiz_results = [];
+		foreach ( $lp_quizzes as $lp_quiz ) {
+			$quiz_results[ $lp_quiz->user_item_id ] = LP_User_Items_Result_DB::instance()->get_result( $lp_quiz->user_item_id );
+		}
+
+		return $quiz_results;
+	}
+
+	/**
+	 * Get total questions, total mark of all quizzes in course.
+	 * Quiz completed: get from result saved, it is what user did.
+	 * Other quizzes: count from the quiz.
+	 *
+	 * @param array $sections_items
+	 * @param array $lp_quizzes   rows of learnpress_user_items, quizzes user attended.
+	 * @param array $quiz_results result of $lp_quizzes, see get_quiz_results().
+	 *
+	 * @return array [ total questions, total mark ]
+	 * @since 4.5.2
+	 * @version 1.0.0
+	 */
+	public static function get_total_questions_and_mark( array $sections_items, array $lp_quizzes, array $quiz_results ): array {
+		$total_questions = 0;
+		$total_mark      = 0;
+		$results         = [];
+
+		foreach ( $lp_quizzes as $lp_quiz ) {
+			if ( self::STATUS_COMPLETED === $lp_quiz->status ) {
+				$results[ (int) $lp_quiz->item_id ] = $quiz_results[ $lp_quiz->user_item_id ];
+			}
+		}
+
+		foreach ( $sections_items as $section_items ) {
+			foreach ( $section_items->items as $item ) {
+				if ( $item->type !== LP_QUIZ_CPT ) {
+					continue;
+				}
+
+				$result = $results[ (int) $item->id ] ?? false;
+				if ( isset( $result['question_count'], $result['mark'] ) ) {
+					$total_questions += $result['question_count'];
+					$total_mark      += $result['mark'];
+					continue;
+				}
+
+				$quizPostModel = QuizPostModel::find( (int) $item->id, true );
+				if ( $quizPostModel instanceof QuizPostModel ) {
+					$total_questions += $quizPostModel->count_questions();
+					$total_mark      += $quizPostModel->get_mark();
+				}
+			}
+		}
+
+		return [ $total_questions, $total_mark ];
+	}
+
+	/**
 	 * Evaluate course results by total mark of questions.
 	 *
 	 * @author tungnx
 	 * @since 4.1.4.1
-	 * @version 1.0.2
+	 * @version 1.0.3
 	 */
 	protected function evaluate_course_by_question( string $evaluate_type ): array {
 		$lp_user_items_db = LP_User_Items_DB::getInstance();
@@ -967,37 +1058,24 @@ class UserCourseModel extends UserItemModel {
 			$filter_get_quiz_ids->parent_id = $this->get_user_item_id();
 			$filter_get_quiz_ids->item_type = LP_QUIZ_CPT;
 			$lp_quizzes                     = $lp_user_items_db->get_user_course_items_by_item_type( $filter_get_quiz_ids );
+			$quiz_results                   = self::get_quiz_results( $lp_quizzes );
 
 			// Get total questions, mark
 			$course = $this->get_course_model();
 
-			$total_questions     = 0;
-			$total_mark_question = 0;
-
-			// Get all items' course
-			$sections_items = $course->get_section_items();
-
-			foreach ( $sections_items as $section_items ) {
-				foreach ( $section_items->items as $item ) {
-					$itemObj = LP_Course_Item::get_item( $item->id );
-					if ( ! $itemObj instanceof LP_Course_Item ) {
-						continue;
-					}
-
-					if ( $item->type == LP_QUIZ_CPT ) {
-						$total_questions     += count( $itemObj->get_question_ids() );
-						$total_mark_question += $itemObj->get_mark();
-					}
-				}
-			}
+			[ $total_questions, $total_mark_question ] = self::get_total_questions_and_mark(
+				$course->get_section_items(),
+				$lp_quizzes,
+				$quiz_results
+			);
 			// End get total questions, mark
 
 			switch ( $evaluate_type ) {
 				case 'evaluate_questions':
-					$this->evaluate_course_by_questions( $evaluate, $lp_quizzes, $total_questions );
+					$this->evaluate_course_by_questions( $evaluate, $quiz_results, $total_questions );
 					break;
 				case 'evaluate_mark':
-					$this->evaluate_course_by_mark( $evaluate, $lp_quizzes, $total_mark_question );
+					$this->evaluate_course_by_mark( $evaluate, $quiz_results, $total_mark_question );
 					break;
 				default:
 					break;

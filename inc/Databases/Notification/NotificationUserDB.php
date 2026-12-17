@@ -6,6 +6,7 @@ use Exception;
 use LearnPress\Databases\DataBase;
 use LearnPress\Filters\FilterBase;
 use LearnPress\Filters\Notification\NotificationUserFilter;
+use LearnPress\Helpers\LPDateTime;
 use LP_Helper;
 
 defined( 'ABSPATH' ) || exit;
@@ -140,28 +141,29 @@ class NotificationUserDB extends DataBase {
 	}
 
 	/**
-	 * Attach recipients in bounded batches using INSERT IGNORE so existing read state
-	 * is never reset on retries, returning only the newly inserted user IDs.
+	 * Attach recipients in bounded batches, returning the user IDs that got a new row.
+	 *
+	 * A user holds one row per message (UNIQUE `user_notification`): users already attached get none.
+	 * `INSERT IGNORE` covers a concurrent insert between the lookup and the insert.
 	 *
 	 * @param int    $notification_id Notification ID.
 	 * @param int[]  $user_ids        Recipient user IDs.
 	 * @param string $created_at      UTC datetime (`Y-m-d H:i:s`).
 	 *
-	 * @return int[] Newly inserted user IDs.
+	 * @return int[] User IDs with a new row.
 	 * @throws Exception
 	 */
-	public function insert_recipients_ignore( int $notification_id, array $user_ids, string $created_at = '' ): array {
+	public function insert_recipients( int $notification_id, array $user_ids, string $created_at = '' ): array {
 		$ids = $this->sanitize_ids( $user_ids );
 		if ( $notification_id <= 0 || empty( $ids ) ) {
 			return array();
 		}
 
-		$created_at = '' !== trim( $created_at ) ? trim( $created_at ) : gmdate( 'Y-m-d H:i:s' );
+		$created_at = '' !== trim( $created_at ) ? trim( $created_at ) : gmdate( LPDateTime::FORMAT_MYSQL );
 		$inserted   = array();
 
 		foreach ( array_chunk( $ids, self::MAX_BATCH_LIMIT ) as $chunk ) {
-			$existing  = $this->get_existing_user_ids( $notification_id, $chunk );
-			$to_insert = array_values( array_diff( $chunk, $existing ) );
+			$to_insert = array_values( array_diff( $chunk, $this->get_existing_user_ids( $notification_id, $chunk ) ) );
 
 			if ( empty( $to_insert ) ) {
 				continue;
@@ -183,27 +185,13 @@ class NotificationUserDB extends DataBase {
 				$values
 			);
 			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-			$affected = (int) $this->wpdb->query( $query );
+			$this->wpdb->query( $query );
 			$this->check_execute_has_error();
 
-			if ( $affected <= 0 ) {
-				continue;
-			}
-
-			if ( $affected === count( $to_insert ) ) {
-				foreach ( $to_insert as $uid ) {
-					$inserted[] = $uid;
-				}
-			} else {
-				// Partial concurrent race: verify which of $to_insert are now present, capped cleanly.
-				$now_present = $this->get_existing_user_ids( $notification_id, $to_insert );
-				foreach ( array_slice( $now_present, 0, $affected ) as $uid ) {
-					$inserted[] = $uid;
-				}
-			}
+			$inserted = array_merge( $inserted, $to_insert );
 		}
 
-		return array_values( array_unique( $inserted ) );
+		return $inserted;
 	}
 
 	/**
@@ -396,23 +384,23 @@ class NotificationUserDB extends DataBase {
 	}
 
 	/**
-	 * Delete one notification of $user_id, strictly scoped to the user.
+	 * Delete one recipient row of $user_id, strictly scoped to the user.
 	 *
-	 * @param int $user_id         User ID.
-	 * @param int $notification_id Notification ID.
+	 * @param int $user_id User ID.
+	 * @param int $id      Recipient row ID.
 	 *
 	 * @return int Number of deleted rows (0 or 1).
 	 * @throws Exception
 	 */
-	public function delete( int $user_id, int $notification_id ): int {
-		if ( $user_id <= 0 || $notification_id <= 0 ) {
+	public function delete( int $user_id, int $id ): int {
+		if ( $user_id <= 0 || $id <= 0 ) {
 			return 0;
 		}
 
 		$filter             = new NotificationUserFilter();
 		$filter->collection = $this->tb_lp_notification_users;
 		$filter->where[]    = $this->wpdb->prepare( 'AND user_id = %d', $user_id );
-		$filter->where[]    = $this->wpdb->prepare( 'AND notification_id = %d', $notification_id );
+		$filter->where[]    = $this->wpdb->prepare( 'AND id = %d', $id );
 
 		$deleted = $this->delete_execute( $filter );
 
@@ -580,14 +568,16 @@ class NotificationUserDB extends DataBase {
 	}
 
 	/**
-	 * SQL reading a numeric ID of the message payload.
+	 * SQL reading a numeric ID of the message payload, NULL when the payload has no such key.
+	 * Not use JSON_EXTRACT: it needs MySQL 5.7.8+. CAST reads the digits right after the key,
+	 * so the ID must be saved as int, not string.
 	 *
 	 * @param string $key Fixed payload key, never user input.
 	 *
 	 * @return string
 	 */
 	protected function payload_id_sql( string $key ): string {
-		return "CAST( JSON_UNQUOTE( JSON_EXTRACT( m.payload, '$.{$key}' ) ) AS UNSIGNED )";
+		return "NULLIF( CAST( SUBSTRING_INDEX( m.payload, '\"{$key}\":', -1 ) AS UNSIGNED ), 0 )";
 	}
 
 	/**

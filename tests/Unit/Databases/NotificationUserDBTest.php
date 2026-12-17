@@ -65,11 +65,11 @@ class NotificationUserDBTest extends BrainMonkeyTestCase {
 		return $this->normalize_sql( (string) end( $this->wpdb->queries ) );
 	}
 
-	public function test_insert_recipients_ignore_skips_existing_and_returns_only_newly_inserted_users(): void {
+	public function test_insert_recipients_skips_existing_and_returns_only_newly_inserted_users(): void {
 		$db = NotificationUserDB::getInstance();
 
-		$this->assertSame( array(), $db->insert_recipients_ignore( 0, array( 10 ) ) );
-		$this->assertSame( array(), $db->insert_recipients_ignore( 50, array( 0, -2, 'abc' ) ) );
+		$this->assertSame( array(), $db->insert_recipients( 0, array( 10 ) ) );
+		$this->assertSame( array(), $db->insert_recipients( 50, array( 0, -2, 'abc' ) ) );
 		$this->assertSame( array(), $this->wpdb->queries );
 
 		// User 10 already exists; users 11 and 12 are new.
@@ -78,7 +78,7 @@ class NotificationUserDBTest extends BrainMonkeyTestCase {
 		);
 		$this->wpdb->affected      = 2;
 
-		$inserted = $db->insert_recipients_ignore( 50, array( 10, '11', 12, 11, 0 ), '2026-12-02 09:00:00' );
+		$inserted = $db->insert_recipients( 50, array( 10, '11', 12, 11, 0 ), '2026-12-02 09:00:00' );
 
 		$this->assertSame( array( 11, 12 ), $inserted );
 		$this->assertCount( 2, $this->wpdb->queries );
@@ -89,25 +89,18 @@ class NotificationUserDBTest extends BrainMonkeyTestCase {
 		);
 	}
 
-	public function test_insert_recipients_ignore_returns_empty_when_all_already_exist_or_race_lost(): void {
+	public function test_insert_recipients_returns_empty_when_all_already_exist(): void {
 		$db = NotificationUserDB::getInstance();
 
-		// Case 1: all recipients already exist -> no INSERT query executed.
 		$this->wpdb->results_queue = array(
 			array(
 				(object) array( 'user_id' => 10 ),
 				(object) array( 'user_id' => 11 ),
 			),
 		);
-		$this->assertSame( array(), $db->insert_recipients_ignore( 50, array( 10, 11 ) ) );
+		$this->assertSame( array(), $db->insert_recipients( 50, array( 10, 11 ) ) );
+		// Lookup only, no INSERT.
 		$this->assertCount( 1, $this->wpdb->queries );
-
-		// Case 2: concurrent race -> INSERT IGNORE affects 0 rows -> returns [].
-		$this->wpdb->queries       = array();
-		$this->wpdb->results_queue = array( array() );
-		$this->wpdb->affected      = 0;
-		$this->assertSame( array(), $db->insert_recipients_ignore( 50, array( 10 ), '2026-12-02 09:00:00' ) );
-		$this->assertCount( 2, $this->wpdb->queries );
 	}
 
 	public function test_get_inbox_rows_joins_messages_and_applies_cursor(): void {
@@ -234,7 +227,7 @@ class NotificationUserDBTest extends BrainMonkeyTestCase {
 		$this->wpdb->affected = 1;
 		$this->assertSame( 1, $db->delete( 5, 101 ) );
 		$this->assertSame(
-			'DELETE FROM wp_learnpress_notification_users WHERE 1=1 AND user_id = 5 AND notification_id = 101',
+			'DELETE FROM wp_learnpress_notification_users WHERE 1=1 AND user_id = 5 AND id = 101',
 			$this->last_query()
 		);
 	}
@@ -246,7 +239,9 @@ class NotificationUserDBTest extends BrainMonkeyTestCase {
 		$sql = $this->normalize_sql( $this->wpdb->queries[0] );
 
 		$this->assertStringContainsString( 'AND u.user_id = 7', $sql );
-		$this->assertStringContainsString( "'$.course_id' ) ) AS UNSIGNED ) = 30", $sql );
+		$this->assertStringContainsString( "CAST( SUBSTRING_INDEX( m.payload, '\"course_id\":', -1 ) AS UNSIGNED ), 0 ) = 30", $sql );
+		$this->assertStringContainsString( "oi.order_id = NULLIF( CAST( SUBSTRING_INDEX( m.payload, '\"order_id\":', -1 ) AS UNSIGNED ), 0 )", $sql );
+		$this->assertStringNotContainsString( 'JSON_', $sql, 'JSON functions need MySQL 5.7.8+.' );
 		$this->assertStringContainsString( 'oi.item_id = 30', $sql );
 	}
 

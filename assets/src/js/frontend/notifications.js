@@ -39,11 +39,11 @@ const applyRead = ( item, read = true ) => item.classList.toggle( CLASS_ITEM_UNR
 /**
  * Every rendered copy of a notification (dropdown + profile + second bell).
  *
- * @param {number} notificationId
+ * @param {number} recipientId
  * @return {Element[]} items
  */
-const itemsFor = ( notificationId ) => [
-	...document.querySelectorAll( `.${ CLASS_ITEM }[data-notification-id="${ notificationId }"]` ),
+const itemsFor = ( recipientId ) => [
+	...document.querySelectorAll( `.${ CLASS_ITEM }[data-recipient-id="${ recipientId }"]` ),
 ];
 
 /**
@@ -628,19 +628,19 @@ export class Notifications {
 	 * @param {Function|null} onDone    called when the request finishes (success or failure)
 	 */
 	runItemAction( item, btn, action, onSuccess, onDone = null ) {
-		const notificationId = toInt( item.dataset.notificationId );
-		if ( ! notificationId || item.dataset.pending ) {
+		const recipientId = toInt( item.dataset.recipientId );
+		if ( ! recipientId || item.dataset.pending ) {
 			return;
 		}
 
 		const setPending = ( pending ) =>
-			itemsFor( notificationId ).forEach( ( el ) => el.toggleAttribute( 'data-pending', pending ) );
+			itemsFor( recipientId ).forEach( ( el ) => el.toggleAttribute( 'data-pending', pending ) );
 
 		setPending( true );
 		this.mutate(
-			{ action, notification_id: notificationId },
+			{ action, id: recipientId },
 			btn,
-			() => onSuccess( itemsFor( notificationId ) ),
+			() => onSuccess( itemsFor( recipientId ) ),
 			() => {
 				setPending( false );
 				onDone?.();

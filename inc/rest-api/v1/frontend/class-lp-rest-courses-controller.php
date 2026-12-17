@@ -537,6 +537,7 @@ class LP_REST_Courses_Controller extends LP_Abstract_REST_Controller {
 				$userCourse->graduation = LP_COURSE_GRADUATION_IN_PROGRESS;
 				$userCourse->status     = LP_COURSE_ENROLLED;
 				$userCourse->start_time = gmdate( LP_Datetime::$format, time() );
+				$userCourse->remove_add_via_manual();
 				$userCourse->save();
 
 				do_action( 'learnpress/user/course-enrolled', $userCourse->ref_id, $course_id, $user->get_id() );

@@ -4,11 +4,18 @@ namespace LearnPress\Models\Notification;
 
 use Exception;
 use LearnPress\Databases\Notification\NotificationMessageDB;
+use LearnPress\Filters\Notification\NotificationMessageFilter;
+use LearnPress\Helpers\LPDateTime;
+use LP_Debug;
+use LP_Helper;
+use stdClass;
+use Throwable;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Immutable notification message snapshot (`learnpress_notification_messages`).
+ * Notification message (`learnpress_notification_messages`). Immutable once stored:
+ * save() only inserts, per-user state (read, delete) lives in NotificationUserModel.
  *
  * @since 4.5.2
  * @version 1.0.0
@@ -29,12 +36,11 @@ class NotificationMessageModel {
 	public string $type = '';
 
 	/**
-	 * Decoded JSON payload: the IDs the type needs.
+	 * JSON payload as stored: the IDs the type needs. Read with get_payload_data(), write with set_payload_data().
 	 *
-	 * @var array<string, mixed>
+	 * @var string
 	 */
-	public array $payload = array();
-
+	public string $payload = '';
 
 	/**
 	 * Optional unique dedupe key.
@@ -70,25 +76,9 @@ class NotificationMessageModel {
 	 * @return self
 	 */
 	public function map_to_object( $data ): self {
-		foreach ( (array) $data as $key => $value ) {
-			if ( ! property_exists( $this, $key ) ) {
-				continue;
-			}
-
-			switch ( $key ) {
-				case 'notification_id':
-					$this->notification_id = is_numeric( $value ) && (int) $value > 0 ? (int) $value : 0;
-					break;
-				case 'payload':
-					$this->payload = self::decode_payload( $value );
-					break;
-				case 'event_key':
-					$this->{$key} = self::normalize_nullable_string( $value );
-					break;
-				case 'type':
-				case 'created_at':
-					$this->{$key} = is_scalar( $value ) ? (string) $value : '';
-					break;
+		foreach ( $data as $key => $value ) {
+			if ( property_exists( $this, $key ) ) {
+				$this->{$key} = $value;
 			}
 		}
 
@@ -105,21 +95,37 @@ class NotificationMessageModel {
 	}
 
 	/**
-	 * Encode payload to JSON string.
+	 * Decoded `payload`. Always an array, even for an empty or malformed one.
 	 *
-	 * @return string
-	 * @throws Exception When payload cannot be encoded.
+	 * @return array<string, mixed>
+	 * @since 4.5.2
+	 * @version 1.0.0
 	 */
-	public function get_payload_json(): string {
-		$json = function_exists( 'wp_json_encode' )
-			? wp_json_encode( $this->payload )
-			: json_encode( $this->payload );
+	public function get_payload_data(): array {
+		try {
+			if ( empty( $this->payload ) ) {
+				return array();
+			}
 
-		if ( ! is_string( $json ) || '' === $json ) {
-			throw new Exception( 'Invalid notification payload JSON.' );
+			$data = LP_Helper::json_decode( $this->payload, true );
+
+			return is_array( $data ) ? $data : array();
+		} catch ( Throwable $e ) {
+			return array();
 		}
+	}
 
-		return $json;
+	/**
+	 * Set `payload` from an array. Does not save().
+	 *
+	 * @param array<string, mixed> $data Payload data.
+	 *
+	 * @return void
+	 * @since 4.5.2
+	 * @version 1.0.0
+	 */
+	public function set_payload_data( array $data = array() ) {
+		$this->payload = (string) wp_json_encode( $data, JSON_UNESCAPED_UNICODE );
 	}
 
 	/**
@@ -156,12 +162,13 @@ class NotificationMessageModel {
 	}
 
 	/**
-	 * Find message model by unique event_key.
+	 * Find the message with this unique event_key.
 	 *
 	 * @param string $event_key Event key.
 	 *
-	 * @return static|false
-	 * @throws Exception
+	 * @return NotificationMessageModel|false False when the key is empty or no row matches.
+	 * @since 4.5.2
+	 * @version 1.0.0
 	 */
 	public static function find_by_event_key( string $event_key ) {
 		$event_key = trim( $event_key );
@@ -169,88 +176,92 @@ class NotificationMessageModel {
 			return false;
 		}
 
-		$row = NotificationMessageDB::getInstance()->get_by_event_key( $event_key );
-
-		return $row ? new static( $row ) : false;
+		$filter            = new NotificationMessageFilter();
+		$filter->event_key = $event_key;
+		return self::get_item_model_from_db( $filter );
 	}
 
 	/**
-	 * Persist a notification message snapshot via NotificationMessageDB.
+	 * Get one message row matching $filter. DB errors are logged, not thrown.
+	 *
+	 * @param NotificationMessageFilter $filter Query filter.
+	 *
+	 * @return NotificationMessageModel|false False when no row matches or the query fails.
+	 * @since 4.5.2
+	 * @version 1.0.0
+	 */
+	public static function get_item_model_from_db( NotificationMessageFilter $filter ) {
+		$db    = NotificationMessageDB::getInstance();
+		$model = false;
+
+		try {
+			$db->get_query_single_row( $filter );
+			$query_single_row = $db->get_messages( $filter );
+			$row              = $db->wpdb->get_row( $query_single_row );
+
+			if ( $row instanceof stdClass ) {
+				$model = new static( $row );
+			}
+		} catch ( Throwable $e ) {
+			LP_Debug::error_log( $e );
+		}
+
+		return $model;
+	}
+
+	/**
+	 * Insert this message. A message with an event_key already stored takes that row's ID
+	 * instead of inserting a duplicate. A stored message (has a `notification_id`) is not saved again.
 	 *
 	 * @return self
 	 * @throws Exception
+	 * @since 4.5.2
+	 * @version 1.0.0
 	 */
 	public function save(): self {
+		if ( $this->notification_id > 0 ) {
+			throw new Exception( 'A stored notification message cannot be changed.' );
+		}
+
 		$this->type      = trim( $this->type );
 		$this->event_key = self::normalize_nullable_string( $this->event_key );
 
-		if ( '' === $this->type || empty( $this->payload ) ) {
+		if ( '' === $this->type || empty( $this->get_payload_data() ) ) {
 			throw new Exception( 'Notification type and non-empty payload are required.' );
 		}
 
 		if ( '' === trim( $this->created_at ) ) {
-			$this->created_at = gmdate( 'Y-m-d H:i:s' );
+			$this->created_at = gmdate( LPDateTime::FORMAT_MYSQL, time() );
 		}
 
-		$payload_json = $this->get_payload_json();
+		$db   = NotificationMessageDB::getInstance();
+		$data = get_object_vars( $this );
 
-		$inserted_id = NotificationMessageDB::getInstance()->insert_message(
-			array(
-				'type'         => $this->type,
-				'payload'      => $payload_json,
-				'event_key'    => $this->event_key,
-				'created_at'   => $this->created_at,
-			)
+		// No column for a null event_key: MySQL keeps its NULL default, which the unique key ignores.
+		if ( null === $data['event_key'] ) {
+			unset( $data['event_key'] );
+		}
+
+		$args = array(
+			'data'               => $data,
+			'filter'             => new NotificationMessageFilter(),
+			'table_name'         => $db->tb_lp_notification_messages,
+			'key_auto_increment' => NotificationMessageFilter::COL_NOTIFICATION_ID,
 		);
 
-		if ( $inserted_id <= 0 ) {
+		// Insert data, once per event_key.
+		$id_new   = 0;
+		$existing = null !== $this->event_key ? self::find_by_event_key( $this->event_key ) : false;
+		if ( ! $existing ) {
+			$id_new = $db->insert_data( $args );
+		}
+
+		$this->notification_id = $existing ? $existing->get_notification_id() : $id_new;
+		if ( $this->notification_id <= 0 ) {
 			throw new Exception( 'Could not persist notification message.' );
 		}
 
-		$this->notification_id = $inserted_id;
-
 		return $this;
-	}
-
-	/**
-	 * Convert model to array representation.
-	 *
-	 * @return array<string, mixed>
-	 */
-	public function to_array(): array {
-		return array(
-			'notification_id' => $this->notification_id,
-			'type'            => $this->type,
-			'payload'         => $this->payload,
-			'event_key'       => $this->event_key,
-			'created_at'      => $this->created_at,
-		);
-	}
-
-	/**
-	 * Decode JSON payload safely into an associative array.
-	 *
-	 * @param mixed $payload Raw JSON string or array.
-	 *
-	 * @return array<string, mixed>
-	 */
-	public static function decode_payload( $payload ): array {
-		if ( is_array( $payload ) ) {
-			return $payload;
-		}
-
-		if ( is_object( $payload ) ) {
-			return (array) $payload;
-		}
-
-		if ( is_string( $payload ) && '' !== trim( $payload ) ) {
-			$decoded = json_decode( $payload, true );
-			if ( is_array( $decoded ) ) {
-				return $decoded;
-			}
-		}
-
-		return array();
 	}
 
 	/**

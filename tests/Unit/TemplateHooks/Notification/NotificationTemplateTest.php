@@ -35,6 +35,10 @@ class NotificationTemplateTest extends BrainMonkeyTestCase {
 	protected function setUp(): void {
 		parent::setUp();
 
+		if ( ! class_exists( '\\LP_Helper', false ) ) {
+			require_once LP_INC_PATH . 'class-lp-helper.php';
+		}
+
 		// Frontend, not an administrator: "View All" goes to the Profile tab.
 		Functions\when( 'is_admin' )->justReturn( false );
 		Functions\when( 'current_user_can' )->justReturn( false );
@@ -43,7 +47,7 @@ class NotificationTemplateTest extends BrainMonkeyTestCase {
 		Functions\when( 'apply_filters' )->alias(
 			static function ( $hook, $value, $message = null ) {
 				return 'learn-press/notification/render' === $hook && ! $value
-					? $message->payload + array( 'title' => 'Title' )
+					? $message->get_payload_data() + array( 'title' => 'Title' )
 					: $value;
 			}
 		);
@@ -268,14 +272,13 @@ class NotificationTemplateTest extends BrainMonkeyTestCase {
 		$this->assertTrue( $response->has_more );
 		$this->assertSame( 50, $response->next_cursor );
 		$this->assertStringContainsString( 'lp-notifications__items', $response->content );
-		$this->assertStringContainsString( 'data-recipient-id="60" data-notification-id="600"', $response->content );
+		$this->assertStringContainsString( 'data-recipient-id="60"', $response->content );
 		$this->assertStringContainsString( 'lp-notification-item--unread', $response->content );
-		// Both read toggles render on every item (CSS picks one), each action has an lp-tooltip.
+		// Both read toggles render on every item (CSS picks one), each with a left lp-tooltip; no delete in the bell.
 		$this->assertSame( 2, substr_count( $response->content, 'lp-notification-item__mark-read lp-button lp-tooltip' ) );
 		$this->assertSame( 2, substr_count( $response->content, 'lp-notification-item__mark-unread lp-button lp-tooltip' ) );
-		$this->assertSame( 2, substr_count( $response->content, 'lp-notification-item__delete lp-button lp-tooltip' ) );
-		$this->assertStringContainsString( 'data-tip="Mark as unread" aria-label', $response->content );
-		$this->assertStringNotContainsString( 'data-pos=', $response->content );
+		$this->assertStringNotContainsString( 'lp-notification-item__delete', $response->content );
+		$this->assertStringContainsString( 'data-tip="Mark as unread" data-pos="left" aria-label', $response->content );
 	}
 
 	public function test_item_layout_image_title_desc_time_in_one_link_actions_outside(): void {
@@ -305,7 +308,7 @@ class NotificationTemplateTest extends BrainMonkeyTestCase {
 		);
 		$this->assertSame( 1, substr_count( $html, '<a class="lp-notification-item__main"' ), 'only the item link' );
 		// Controls are <a href="#" role="button"> (themes do not restyle them as buttons).
-		$this->assertSame( 6, substr_count( $html, '<a href="#" role="button" class="lp-notification-item__' ) );
+		$this->assertSame( 4, substr_count( $html, '<a href="#" role="button" class="lp-notification-item__' ) );
 		$this->assertStringNotContainsString( '<button', $html );
 		// No image -> LearnPress logo; no action URL -> div, not a link.
 		$this->assertStringContainsString(
@@ -402,11 +405,11 @@ class NotificationTemplateTest extends BrainMonkeyTestCase {
 	public function test_item_content_per_type_from_ids_with_fallbacks(): void {
 		Functions\when( 'get_userdata' )->alias( static fn( $id ) => (object) array( 'display_name' => "Student #{$id}" ) );
 		Functions\when( 'admin_url' )->returnArg( 1 );
-		$course = Mockery::mock( CourseModel::class );
+		$course = Mockery::mock( 'overload:' . CourseModel::class );
 		$course->shouldReceive( 'get_title' )->andReturn( 'PHP & <b>MySQL</b>' );
 		$course->shouldReceive( 'get_permalink' )->andReturn( 'https://example.com/courses/php-mysql/' );
 		$this->service->shouldReceive( 'get_avatar' )->andReturnUsing( static fn( $id ) => "https://example.com/avatar/{$id}.png" );
-		$this->service->shouldReceive( 'find_course' )->andReturn( $course, false );
+		$course->shouldReceive( 'find' )->andReturn( $course, false );
 		$message = new NotificationMessageModel(
 			array(
 				'type'    => 'course_finished',
@@ -425,8 +428,20 @@ class NotificationTemplateTest extends BrainMonkeyTestCase {
 		$this->assertSame( 'Student #7 has completed course: #30', $display['description'] );
 		$this->assertSame( '', $display['url'] );
 
-		// Order link targets the recipient; guest buyer has no avatar.
+		// Enrolled by an admin: addressed to the student.
+		$manual  = new NotificationMessageModel(
+			array(
+				'type'    => 'course_enrolled',
+				'payload' => '{"user_id":7,"course_id":30,"is_manual":true}',
+			)
+		);
+		$display = NotificationTemplate::get_item_content( $manual, 7 );
+		$this->assertSame( 'Course Enrolled', $display['title'] );
+		$this->assertSame( 'You have been enrolled in course: #30', $display['description'] );
+
+		// One order message: a user of the order sees their profile order; guest buyer has no avatar.
 		$order_mock = Mockery::mock();
+		$order_mock->shouldReceive( 'get_users' )->andReturn( array( '8' ) );
 		$order_mock->shouldReceive( 'get_order_number' )->andReturn( '#0050' );
 		$order_mock->shouldReceive( 'get_view_order_url' )->andReturnUsing( static fn( $id ) => "https://example.com/profile/u{$id}/order-details/50/" );
 		Functions\when( 'learn_press_get_order' )->justReturn( $order_mock );
@@ -441,11 +456,17 @@ class NotificationTemplateTest extends BrainMonkeyTestCase {
 		$this->assertSame( 'https://example.com/profile/u8/order-details/50/', $display['url'] );
 		$this->assertSame( '', $display['image'] );
 
+		// Same message for an administrator (not a user of the order): the order edit screen.
+		Functions\when( 'admin_url' )->alias( static fn( $path ) => 'https://example.com/wp-admin/' . $path );
+		$display = NotificationTemplate::get_item_content( $order, 1 );
+		$this->assertSame( 'Order #0050 has been completed.', $display['title'] );
+		$this->assertSame( 'https://example.com/wp-admin/post.php?post=50&action=edit', $display['url'] );
+
 		// Unknown type or old-format row: nothing to show.
 		$this->assertNull( NotificationTemplate::html_item_type_course_action( new NotificationMessageModel( array( 'type' => 'course_enrolled', 'payload' => '{"a":1}' ) ) ) );
 	}
 
-	public function test_row_nothing_renders_still_shows_so_it_can_be_removed(): void {
+	public function test_row_nothing_renders_still_shows_so_it_can_be_marked(): void {
 		Functions\when( 'apply_filters' )->returnArg( 2 );
 		$item = NotificationService::item_from_row(
 			array(
@@ -460,8 +481,8 @@ class NotificationTemplateTest extends BrainMonkeyTestCase {
 
 		$html = NotificationTemplate::html_items( array( $item ) );
 
-		$this->assertStringContainsString( 'data-notification-id="40"', $html );
+		$this->assertStringContainsString( 'data-recipient-id="4"', $html );
 		$this->assertStringContainsString( 'Course Enrolled', $html );
-		$this->assertStringContainsString( 'lp-notification-item__delete', $html );
+		$this->assertStringContainsString( 'lp-notification-item__mark-read', $html );
 	}
 }

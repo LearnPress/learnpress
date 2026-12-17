@@ -7,6 +7,7 @@ namespace LearnPress\Tests\Unit\Models\UserItems;
 use Brain\Monkey\Functions;
 use LearnPress\Databases\UserItemResultsDB;
 use LearnPress\Models\CourseModel;
+use LearnPress\Models\QuizPostModel;
 use LearnPress\Models\UserItemResults\UserItemResultModel;
 use LearnPress\Models\UserItems\UserCourseModel;
 use LearnPress\Models\UserModel;
@@ -215,5 +216,101 @@ class UserCourseModelTest extends BrainMonkeyTestCase {
 			],
 			$userCourseModel->get_extra_data()
 		);
+	}
+
+	/**
+	 * Addon Random Quiz shows 5 of 20 questions: total must be 5, else user can not pass.
+	 * Quiz completed: total is from result saved, not count again (admin viewing result counts 20).
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 * @dataProvider evaluate_by_question_types
+	 */
+	public function test_evaluate_by_question_uses_questions_user_did( string $evaluate_type, string $status, int $count, int $result_expected ): void {
+		$quizPostModel = Mockery::mock( QuizPostModel::class );
+		$quizPostModel->shouldReceive( 'count_questions' )->andReturn( $count );
+		$quizPostModel->shouldReceive( 'get_mark' )->andReturn( $count * 2 );
+		Functions\when( 'wp_cache_get' )->alias(
+			function ( $key ) use ( $quizPostModel ) {
+				return false !== strpos( $key, 'quizPostModel/find/9' ) ? $quizPostModel : false;
+			}
+		);
+
+		Mockery::mock( 'overload:LP_User_Items_Filter' );
+		Mockery::mock( 'alias:LP_User_Items_DB' )
+			->shouldReceive( 'getInstance->get_user_course_items_by_item_type' )
+			->andReturn(
+				[
+					(object) [
+						'user_item_id' => 1,
+						'item_id'      => '9',
+						'status'       => $status,
+					],
+				]
+			);
+		Mockery::mock( 'alias:LP_User_Items_Result_DB' )
+			->shouldReceive( 'instance->get_result' )
+			->once()
+			->andReturn(
+				[
+					'question_correct' => 5,
+					'question_count'   => 5,
+					'user_mark'        => 10,
+					'mark'             => 10,
+				]
+			);
+
+		$courseModel = Mockery::mock( CourseModel::class );
+		$courseModel->shouldReceive( 'get_passing_condition' )->andReturn( 80.0 );
+		$courseModel->shouldReceive( 'get_section_items' )->andReturn(
+			[
+				(object) [
+					'items' => [
+						(object) [
+							'id'   => '8',
+							'type' => LP_LESSON_CPT,
+						],
+						(object) [
+							'id'   => '9',
+							'type' => LP_QUIZ_CPT,
+						],
+					],
+				],
+			]
+		);
+
+		$userCourseModel = Mockery::mock( UserCourseModel::class )->makePartial();
+		$userCourseModel->shouldReceive( 'get_course_model' )->andReturn( $courseModel );
+		$userCourseModel->shouldReceive( 'get_user_item_id' )->andReturn( 325 );
+
+		$method = new \ReflectionMethod( UserCourseModel::class, 'evaluate_course_by_question' );
+		$method->setAccessible( true );
+		$result = $method->invoke( $userCourseModel, $evaluate_type );
+
+		$this->assertEquals( $result_expected, $result['result'] );
+		$this->assertSame( $result_expected >= 80 ? 1 : 0, $result['pass'] );
+	}
+
+	public function test_is_add_via_manual_reads_type_from_extra_data(): void {
+		$userCourseModel = new UserCourseModel();
+		$this->assertFalse( $userCourseModel->is_add_via_manual() );
+
+		$userCourseModel->set_extra_data_by_key_value( 'other', 1 );
+		$userCourseModel->set_extra_data_by_key_value( UserCourseModel::EXTRA_KEY_TYPE, UserCourseModel::TYPE_ADD_VIA_MANUAL );
+		$this->assertTrue( $userCourseModel->is_add_via_manual() );
+		$this->assertSame( '{"other":1,"type":"add_via_manual"}', $userCourseModel->extra_data );
+
+		$userCourseModel->remove_add_via_manual();
+		$this->assertFalse( $userCourseModel->is_add_via_manual() );
+		$this->assertSame( 1, $userCourseModel->get_extra_data()['other'] );
+	}
+
+	public static function evaluate_by_question_types(): array {
+		return [
+			'questions, admin views quiz completed' => [ 'evaluate_questions', 'completed', 20, 100 ],
+			'mark, admin views quiz completed'      => [ 'evaluate_mark', 'completed', 20, 100 ],
+			'questions, quiz in progress'           => [ 'evaluate_questions', 'started', 20, 25 ],
+			'mark, quiz in progress'                => [ 'evaluate_mark', 'started', 20, 25 ],
+		];
 	}
 }

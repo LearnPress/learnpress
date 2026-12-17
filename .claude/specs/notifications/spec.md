@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS {prefix}learnpress_notification_users (
   archived_at     datetime NULL DEFAULT NULL,             -- NULL = in inbox
   created_at      datetime NOT NULL,                      -- UTC
   PRIMARY KEY (id),
-  UNIQUE KEY user_notification (user_id, notification_id),
+  UNIQUE KEY user_notification (user_id, notification_id), -- one row per user per message; repeated events get a new message via a time suffix in event_key (2026-12-17)
   KEY user_inbox_list (user_id, archived_at, id),         -- inbox feed & cursor pagination without filesort
   KEY user_unread_count (user_id, archived_at, read_at),  -- covering index for unread badge count
   KEY notification_id (notification_id),
@@ -49,10 +49,9 @@ CREATE TABLE IF NOT EXISTS {prefix}learnpress_notification_users (
 
 | `type` | `payload` |
 |---|---|
-| `course_enrolled` | `{ "user_id": 12, "course_id": 345 }` |
+| `course_enrolled` | `{ "user_id": 12, "course_id": 345 }`, plus `"is_manual": true` when an admin added the course |
 | `course_finished` | `{ "user_id": 12, "course_id": 345 }` |
 | `order_completed` | `{ "user_id": 12, "order_id": 678 }` |
-| `order_completed_admin` | `{ "user_id": 12, "order_id": 678 }` |
 
 `user_id` is the actor (student or buyer; `0` for a guest order), not the recipient. Recipients stay in `learnpress_notification_users`.
 
@@ -60,9 +59,10 @@ CREATE TABLE IF NOT EXISTS {prefix}learnpress_notification_users (
 | `type` | Image | Title | Description | Link |
 |---|---|---|---|---|
 | `course_enrolled` | avatar of `user_id` | New Student Enrolled | {student} has enrolled in your course: {course} | course permalink |
+| `course_enrolled` (`is_manual`, recipient is the student) | avatar of `user_id` | Course Enrolled | You have been enrolled in course: {course} | course permalink |
 | `course_finished` | avatar of `user_id` | Student Completed Course | {student} has completed your course: {course} | course permalink |
-| `order_completed` | avatar of `user_id` | Your order {number} has been completed. | (empty) | `get_view_order_url( recipient )` |
-| `order_completed_admin` | avatar of `user_id` | Order {number} has been completed. | (empty) | order edit screen |
+| `order_completed` (recipient is a user of the order) | avatar of `user_id` | Your order {number} has been completed. | (empty) | `get_view_order_url( recipient )` |
+| `order_completed` (anyone else, e.g. admin) | avatar of `user_id` | Order {number} has been completed. | (empty) | order edit screen |
 
 - Titles and descriptions are fixed, translatable strings, so they follow the locale of the request that renders them.
 - `NotificationTemplate::get_item_content()` turns `type` + `payload` into `title`, `description`, `label`, `image`, `url`, one method per type group: `html_item_type_course_action()` (enrolled, finished), `html_item_type_order()` (orders). The dropdown and the Profile table share it; output is escaped, URLs allow only `http`/`https`.
@@ -73,7 +73,7 @@ CREATE TABLE IF NOT EXISTS {prefix}learnpress_notification_users (
 ### Profile search and filters (changed 2026-12-15)
 Titles are not stored, so search works on the **course name**, resolved from the stored IDs inside the query (before pagination):
 - `course_enrolled` / `course_finished`: `payload.course_id` → course `post_title`.
-- `order_completed` / `order_completed_admin`: `payload.order_id` → course names of the order (`learnpress_order_items`).
+- `order_completed`: `payload.order_id` → course names of the order (`learnpress_order_items`).
 - Search: rows with a course name containing the term. Add-on types without these IDs are listed normally but never match.
 - Order is always newest first (no sort control).
 - Type filter: options from `NotificationService::get_types()` (`key => label`, filter `learn-press/notification/types`), also used as item labels.
@@ -89,12 +89,13 @@ Titles are not stored, so search works on the **course name**, resolved from the
 - [ ] `NotificationService`:
   - `create( string $type, array $payload, array $user_ids, array $args = [] )` — sanitize the payload data tree (IDs for core types), dedupe by `event_key` (if `event_key` already exists in `learnpress_notification_messages`, reuse its `notification_id` and `INSERT IGNORE` any new `$user_ids` into `learnpress_notification_users` for idempotent batch retries), insert recipients in batches, fire `learn-press/notification/created`
   - `get_list( int $user_id, array $args = [] )` (cursor pagination via `before_id` — `WHERE id < %d ORDER BY id DESC LIMIT %d`, default `limit = 20`, so new arrivals or archiving items never duplicate or skip rows; optional `paged` fallback if needed), `count_unread( int $user_id )`
-  - `mark_read( int $user_id, int $notification_id )`, `mark_all_read( int $user_id )`, `archive( int $user_id, int $notification_id )` — every action is scoped to `$user_id`
+  - `mark_read( int $user_id, int $id )`, `mark_unread( int $user_id, int $id )`, `mark_all_read( int $user_id )`, `delete( int $user_id, int $id )` — `$id` is the recipient row ID (a user may hold several rows of one message); every action is scoped to `$user_id`
 
 ### Core events (each can be turned off with a filter)
-- [ ] `learnpress/user/course-enrolled` → `course_enrolled` to the course author/instructor; payload `{ user_id, course_id }`; scope `event_key` to `user_item_id` (e.g. `course_enrolled:{user_item_id}`) so retaking and re-enrolling creates a new notification
-- [ ] `learn-press/user-course-finished` → `course_finished` to the course author/instructor; payload `{ user_id, course_id }`; scope `event_key` to `user_item_id` (e.g. `course_finished:{user_item_id}`) and safely resolve `user_item_id` across both core call sites (`UserCourseModel` passes `int $user_item_id`, `LP_Abstract_User` passes `$return`)
-- [ ] `learn-press/order/status-completed` → `order_completed` (`event_key`: `order_completed:{order_id}:{user_id}`, one message per recipient; payload `{ user_id, order_id }`) to all valid recipients from `$order->get_users()` (skip guest/invalid `user_id <= 0`), **only for paid orders (`(float) $order->get_total() > 0`)** — enrolling in a free course (`total == 0`) must **not** create any order notification, only `course_enrolled`. Administrators (filter `learn-press/notification/order-completed/admin-ids`) also get one shared `order_completed_admin` message (`event_key` `order_completed_admin:{order_id}`) linking to the order edit screen, including for paid guest orders
+- [ ] `learnpress/user/course-enrolled` → `course_enrolled` to the course author/instructor; payload `{ user_id, course_id }`; scope `event_key` to the order: `course_enrolled:{order_id}:{course_id}:{user_id}` (`course_enrolled:{user_item_id}` when the hook has no order ID), so an order set to completed again (LearnPress recreates the user_item) notifies nothing new and a repurchase with a new order notifies again, even with "keep progress" (decided 2026-12-16)
+- [ ] Enrolled by an admin (assign tool or manual order: user_item `extra_data.type` = `add_via_manual`) → `course_enrolled` goes only to the student, not the author; `order_completed` of a manual order skips the administrators (decided 2026-12-17); the mark is removed when the user enrolls or pays by themself, then the author is notified
+- [ ] `learn-press/user-course-finished` → `course_finished` to the course author/instructor; payload `{ user_id, course_id }`; scope `event_key` to `course_finished:{user_item_id}:{ref_id}` so finishing again after a "keep progress" repurchase (same user_item, new order in `ref_id`) notifies again (decided 2026-12-16) and safely resolve `user_item_id` across both core call sites (`UserCourseModel` passes `int $user_item_id`, `LP_Abstract_User` passes `$return`)
+- [ ] `learn-press/order/status-completed` → one `order_completed` message per order (`event_key`: `order_completed:{order_id}:{time()}`; payload `{ user_id: first buyer or 0, order_id }`) for all valid users from `$order->get_users()` (skip guest/invalid `user_id <= 0`) and the administrators (filter `learn-press/notification/order-completed/admin-ids`, also for paid guest orders), **only for paid orders (`(float) $order->get_total() > 0`)** — enrolling in a free course (`total == 0`) must **not** create any order notification, only `course_enrolled`. Each change to completed creates a new message (time suffix in `event_key`), so completed → processing → completed notifies twice (decided 2026-12-17; `notify_again` removed). Wording and link are per recipient at render time
 
 ### Template — `inc/TemplateHooks/Notification/NotificationTemplate.php`
 - [ ] `html_icon_notification()` — bell using LP icon font `lp-icon-bell-o` (exists in `_lp-icon-font.scss`, so no new SVG) + unread badge (`99+` cap); avoid duplicate fixed `id_url` values so multiple bells can coexist on the same page

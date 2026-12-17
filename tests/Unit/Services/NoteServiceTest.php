@@ -7,7 +7,9 @@ namespace LearnPress\Tests\Unit\Services;
 use Brain\Monkey\Functions;
 use Exception;
 use LearnPress\Filters\NoteFilter;
+use LearnPress\Models\CourseModel;
 use LearnPress\Models\Note\NoteModel;
+use LearnPress\Models\UserItems\UserCourseModel;
 use LearnPress\Services\NoteService;
 use LearnPress\Tests\Helpers\BrainMonkeyTestCase;
 use ReflectionClass;
@@ -48,16 +50,8 @@ class FakeNoteService extends NoteService {
 		return $this->course_note_rows;
 	}
 
-	protected function find_course( int $course_id ) {
-		return $this->courses[ $course_id ] ?? false;
-	}
-
 	protected function find_user( int $user_id ) {
 		return $user_id > 0 ? (object) [ 'ID' => $user_id ] : false;
-	}
-
-	protected function find_user_course( int $user_id, int $course_id ) {
-		return $this->user_courses[ "$user_id:$course_id" ] ?? false;
 	}
 
 	protected function find_note( int $note_id ) {
@@ -128,6 +122,9 @@ class NoteServiceTest extends BrainMonkeyTestCase {
 
 		// Singleton has a private constructor: build the double without calling it.
 		$this->service = ( new ReflectionClass( FakeNoteService::class ) )->newInstanceWithoutConstructor();
+		$service       = $this->service;
+		\Patchwork\redefine( CourseModel::class . '::find', static fn( $course_id ) => $service->courses[ $course_id ] ?? false );
+		\Patchwork\redefine( UserCourseModel::class . '::find', static fn( $user_id, $course_id ) => $service->user_courses[ "$user_id:$course_id" ] ?? false );
 
 		$this->service->courses[ self::COURSE ] = $this->fake_course( self::INSTRUCTOR, [ self::LESSON ] );
 		$this->service->admins                  = [ self::ADMIN ];
