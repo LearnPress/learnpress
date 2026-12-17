@@ -260,14 +260,11 @@ export class UserQuizGuest {
 				return;
 			}
 
-			const elTemp = document.createElement( 'div' );
-			elTemp.innerHTML = html[ id ];
-			if ( ! elTemp.firstElementChild ) {
+			// Page visibility is set by showPage() after restore.
+			if ( ! this.quiz.replaceQuestion( elQuestion, html[ id ] ) ) {
 				return;
 			}
 
-			// Page visibility is set by showPage() after restore.
-			elQuestion.replaceWith( elTemp.firstElementChild );
 			this.quiz.updateEarnedPoint( questions[ id ] || {} );
 		} );
 	}

@@ -134,29 +134,44 @@ class QuizPostModel extends PostModel {
 	}
 
 	/**
+	 * Get all question's ids assigned to the quiz, ordered by position, without filters.
+	 * Use for edit quiz: filters (ex: addon Random Quiz) can shuffle, limit questions.
+	 *
+	 * @return array
+	 * @throws Exception
+	 * @since 4.5.2
+	 * @version 1.0.0
+	 */
+	public function get_question_ids_assigned(): array {
+		$lp_question_db = QuizQuestionsDB::getInstance();
+
+		$filter              = new QuizQuestionsFilter();
+		$filter->only_fields = [ QuizQuestionsFilter::COL_QUESTION_ID ];
+		$filter->field_count = QuizQuestionsFilter::COL_QUESTION_ID;
+		$filter->quiz_id     = $this->get_id();
+		// Order by position of question in quiz (saved by update_question_position).
+		$filter->order_by            = 'qq.' . QuizQuestionsFilter::COL_QUESTION_ORDER . ' ASC, qq.' . QuizQuestionsFilter::COL_QUIZ_QUESTION_ID;
+		$filter->order               = 'ASC';
+		$filter->return_string_query = true;
+		$query_str                   = $lp_question_db->get_quiz_questions( $filter );
+
+		return $lp_question_db->wpdb->get_col( $query_str );
+	}
+
+	/**
 	 * Get all question's ids of the quiz.
 	 *
 	 * @param array $statuses
 	 *
 	 * @return int[]
-	 * @version 1.0.3
+	 * @version 1.0.4
 	 * @since 4.2.7.6
 	 */
 	public function get_question_ids( array $statuses = [ 'publish' ] ): array {
-		$lp_question_db = QuizQuestionsDB::getInstance();
-		$question_ids   = [];
+		$question_ids = [];
 
 		try {
-			$filter              = new QuizQuestionsFilter();
-			$filter->only_fields = [ QuizQuestionsFilter::COL_QUESTION_ID ];
-			$filter->field_count = QuizQuestionsFilter::COL_QUESTION_ID;
-			$filter->quiz_id     = $this->get_id();
-			// Order by position of question in quiz (saved by update_question_position).
-			$filter->order_by            = 'qq.' . QuizQuestionsFilter::COL_QUESTION_ORDER . ' ASC, qq.' . QuizQuestionsFilter::COL_QUIZ_QUESTION_ID;
-			$filter->order               = 'ASC';
-			$filter->return_string_query = true;
-			$query_str                   = $lp_question_db->get_quiz_questions( $filter );
-			$question_ids                = $lp_question_db->wpdb->get_col( $query_str );
+			$question_ids = $this->get_question_ids_assigned();
 
 			// Hook old
 			if ( has_filter( 'learn-press/quiz/get-question-ids' ) ) {

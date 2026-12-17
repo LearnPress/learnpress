@@ -307,7 +307,7 @@ class QuizTools {
 					'passing_grade'        => (float) $quiz->get_passing_grade(),
 					'retake_count'         => (int) $quiz->get_retake_count(),
 					'questions_count'      => count( $questions ),
-					'mark'                 => (float) $quiz->get_mark(),
+					'mark'                 => (float) array_sum( array_column( $questions, 'mark' ) ),
 					'instant_check'        => (bool) $quiz->has_instant_check(),
 					'negative_marking'     => (bool) $quiz->has_negative_marking(),
 					'minus_skip_questions' => (bool) $quiz->has_minus_skip_questions(),
@@ -332,7 +332,10 @@ class QuizTools {
 		$questions = array();
 		$order     = 0;
 
-		foreach ( $quiz->get_question_ids() as $question_id ) {
+		// Who can edit quiz gets all questions, others get questions they can see.
+		$question_ids = $privileged ? $quiz->get_question_ids_assigned() : $quiz->get_question_ids();
+
+		foreach ( $question_ids as $question_id ) {
 			$question = QuestionPostModel::find( (int) $question_id, true );
 			if ( ! $question instanceof QuestionPostModel ) {
 				continue;

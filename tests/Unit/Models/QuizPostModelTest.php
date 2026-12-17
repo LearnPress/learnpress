@@ -4,9 +4,13 @@ declare( strict_types=1 );
 
 namespace LearnPress\Tests\Unit\Models;
 
+use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
+use LearnPress\Databases\QuizQuestionsDB;
 use LearnPress\Models\QuizPostModel;
 use LearnPress\Tests\Helpers\BrainMonkeyTestCase;
+use Mockery;
+use ReflectionProperty;
 
 /**
  * Unit tests for QuizPostModel option getters.
@@ -109,5 +113,32 @@ class QuizPostModelTest extends BrainMonkeyTestCase {
 		$quiz = $this->make_quiz_no_meta( '' );
 
 		$this->assertTrue( $quiz->has_review() );
+	}
+
+	// -------------------------------------------------------------------------
+	// get_question_ids_assigned
+	// -------------------------------------------------------------------------
+
+	public function test_get_question_ids_assigned_is_not_changed_by_filter(): void {
+		$wpdb = Mockery::mock();
+		$wpdb->shouldReceive( 'get_col' )->andReturn( [ '1', '2', '3' ] );
+		$db = Mockery::mock( QuizQuestionsDB::class );
+		$db->shouldReceive( 'get_quiz_questions' )->andReturn( 'SQL' );
+		$db->wpdb = $wpdb;
+		$instance = new ReflectionProperty( QuizQuestionsDB::class, '_instance' );
+		$instance->setAccessible( true );
+		$instance->setValue( null, $db );
+
+		// Ex: addon Random Quiz limits questions.
+		Filters\expectApplied( 'learn-press/quiz/question-ids' )->once()->andReturn( [ '3' ] );
+
+		$quiz = $this->make_quiz();
+
+		try {
+			$this->assertSame( [ '3' ], $quiz->get_question_ids() );
+			$this->assertSame( [ '1', '2', '3' ], $quiz->get_question_ids_assigned() );
+		} finally {
+			$instance->setValue( null, null );
+		}
 	}
 }

@@ -649,6 +649,42 @@ test( 'instant check needs answer, then replaces question and updates earned poi
 	assert.equal( $( '.current-point__value' ).textContent, '3' );
 } );
 
+// Random Quiz: order on server can change between requests.
+const randomDoingHtml = () => doingHtml().replace( '<span>Q1</span>', '<span class="question-index">1.</span><span>Q1</span>' );
+const checkedOtherPosition = '<div class="question question-single_choice" data-id="101" data-page="3"><span class="question-index">3.</span><div class="question-response correct"></div></div>';
+
+test( 'instant check keeps page and number of question when server returns other position', ( t ) => {
+	const { $, click, respond } = setup( t, randomDoingHtml() );
+
+	$( '.question[data-id="101"] input[value="b"]' ).checked = true;
+	click( $( '.instant-check' ) );
+	respond( 0, { status: 'success', data: { content: checkedOtherPosition, correct: true, mark: 1, minus: 0 } } );
+
+	assert.ok( $( '.question[data-id="101"] .question-response' ) );
+	assert.equal( $( '.question[data-id="101"]' ).dataset.page, '1' );
+	assert.equal( $( '.question[data-id="101"] .question-index' ).textContent, '1.' );
+
+	click( $( 'a.page-numbers[href="#page-3"]:not(.next)' ) );
+	assert.ok( $( '.question[data-id="101"]' ).classList.contains( 'lp-hidden' ) );
+} );
+
+test( 'guest reload keeps page and number of checked question in the new order', ( t ) => {
+	const { $, respond } = setup( t, introHtml, '', {
+		userId: 0,
+		storage: {
+			LP_Quiz_0_30_20_Guest: JSON.stringify( { startAt: 900000 } ),
+			LP_Quiz_0_30_20_QuestionChecked: '[101]',
+			LP_Quiz_0_30_20_Result: '{"questions":{"101":{"answered":"b","mark":1,"correct":true}}}',
+			LP_Quiz_0_30_20_CheckedHtml: JSON.stringify( { 101: checkedOtherPosition } ),
+		},
+	} );
+	respond( 0, { status: 'success', data: { content: randomDoingHtml(), status: 'started' } } );
+
+	assert.ok( $( '.question[data-id="101"] .question-response' ) );
+	assert.equal( $( '.question[data-id="101"]' ).dataset.page, '1' );
+	assert.equal( $( '.question[data-id="101"] .question-index' ).textContent, '1.' );
+} );
+
 test( 'instant check wrong with negative marking minus earned point, not below 0', ( t ) => {
 	const { $, click, respond } = setup( t );
 
