@@ -425,8 +425,8 @@
     "learnpress-authorizenet-payment": {
         "name": "Authorize.Net Add-on for LearnPress",
         "basename": "learnpress-authorizenet-payment/learnpress-authorizenet-payment.php",
-        "version": "4.0.2",
-        "require_lp": "4.2.7.7",
+        "version": "4.0.3",
+        "require_lp": "4.5.1",
         "description": "Process seamless credit card payments directly through Authorize.Net.",
         "image": "https://updates.thimpress.com/images/learnpress-authorizenet-payment.png",
         "link": "https://thimpress.com/product/authorize-net-add-on-learnpress/",
