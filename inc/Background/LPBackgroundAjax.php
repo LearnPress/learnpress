@@ -3,32 +3,54 @@ namespace LearnPress\Background;
 
 use LearnPress\Ajax\AbstractAjax;
 use LP_Settings;
-use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Class LPBackgroundAjax
- * To handle a function that can be run in background
- * Via call class:method extends AbstractAjax
- * $data_send: must have key 'lp-load-ajax' to call method handle
+ *
+ * Run a method of an AbstractAjax class in background:
+ * POST to lp-ajax-handle with 'lp-load-ajax' => method name.
+ *
+ * Flow:
+ * - handle(): build the request now (nonces, cookies of current user) and queue it.
+ * - flush() on 'shutdown' (last priority): finish the response to the browser, then send the queue.
+ *
+ * Cases:
+ * - PHP-FPM, LiteSpeed: the browser gets the response before requests are sent.
+ * - Other SAPI (mod_php, CLI): requests are sent at the end, the client still waits for them.
+ * - handle() during 'shutdown', before flush(): still queued, sent in order.
+ * - handle() after flush(): sent immediately.
+ * - Non-blocking: the action result is not returned, only transport errors are logged.
  *
  * @since 4.2.9.1
- * @version 1.0.2
+ * @version 1.0.3
  */
 class LPBackgroundAjax {
 	/**
-	 * Method async handle
+	 * Requests waiting for flush().
 	 *
-	 * @param array $data_send data POST to lp-ajax-handle, must have key 'lp-load-ajax'
-	 * @param array $args args of wp_remote_post
-	 * @param string $ajax_class class of action called via 'lp-load-ajax' (ex: SendEmailAjax::class).
-	 * If the class declares $action_nonce, a nonce is created here (server-side)
-	 * and sent in 'data', so the action is only callable via background,
-	 * not forged by a request from outside.
+	 * @var array[] list of [ url, args of wp_remote_post ]
+	 */
+	protected static $queue = [];
+
+	/**
+	 * True once flush() has run: later requests are sent immediately.
 	 *
-	 * @return array|WP_Error Response of wp_remote_post (empty body for non-blocking),
-	 * or WP_Error when the request could not be sent at all.
+	 * @var bool
+	 */
+	protected static $flushed = false;
+
+	/**
+	 * Build a background request and queue it, or send it now if flush() already ran.
+	 * Nonces and cookies are taken now (current user/session), only sending is deferred.
+	 *
+	 * @param array $data_send POST data, must have 'lp-load-ajax' (method of $ajax_class).
+	 * @param array $args args of wp_remote_post, override the defaults.
+	 * @param string $ajax_class class of the action (ex: SendEmailAjax::class).
+	 * If it declares $action_nonce, a nonce is added to 'data', so only the server can trigger the action.
+	 *
+	 * @return void
 	 */
 	public static function handle( array $data_send = [], array $args = [], string $ajax_class = '' ) {
 		$url = LP_Settings::url_handle_lp_ajax();
@@ -63,6 +85,60 @@ class LPBackgroundAjax {
 			$args
 		);
 
+		// flush() already ran: nothing will send the queue again.
+		if ( self::$flushed ) {
+			self::send( $url, $args );
+			return;
+		}
+
+		if ( empty( self::$queue ) ) {
+			if ( did_action( 'shutdown' ) ) {
+				// Shutdown running: add_action at the current priority could be skipped, PHP runs this after it.
+				register_shutdown_function( [ __CLASS__, 'flush' ] );
+			} else {
+				// After wp_ob_end_flush_all (priority 1), so output is flushed before finishing the request.
+				add_action( 'shutdown', [ __CLASS__, 'flush' ], PHP_INT_MAX );
+			}
+		}
+		self::$queue[] = [ $url, $args ];
+	}
+
+	/**
+	 * Send queued requests. Run on 'shutdown'.
+	 * Finish the response to the browser first when the SAPI allows it (PHP-FPM, LiteSpeed).
+	 *
+	 * @return void
+	 * @since 4.5.2
+	 */
+	public static function flush() {
+		self::$flushed = true;
+
+		if ( empty( self::$queue ) ) {
+			return;
+		}
+
+		if ( function_exists( 'fastcgi_finish_request' ) ) {
+			fastcgi_finish_request();
+		} elseif ( function_exists( 'litespeed_finish_request' ) ) {
+			litespeed_finish_request();
+		}
+
+		$queue       = self::$queue;
+		self::$queue = [];
+		foreach ( $queue as [ $url, $args ] ) {
+			self::send( $url, $args );
+		}
+	}
+
+	/**
+	 * Send one request (non-blocking), log transport errors.
+	 *
+	 * @param string $url
+	 * @param array $args
+	 *
+	 * @return void
+	 */
+	protected static function send( string $url, array $args ) {
 		$response = wp_remote_post( $url, $args );
 		if ( is_wp_error( $response ) ) {
 			error_log(
@@ -73,7 +149,5 @@ class LPBackgroundAjax {
 				)
 			);
 		}
-
-		return $response;
 	}
 }
