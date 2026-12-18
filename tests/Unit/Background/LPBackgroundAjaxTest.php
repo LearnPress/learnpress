@@ -4,7 +4,9 @@ declare( strict_types=1 );
 
 namespace LearnPress\Tests\Unit\Background;
 
+use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
+use LearnPress\Ajax\AbstractAjax;
 use LearnPress\Ajax\LoadContentViaAjax;
 use LearnPress\Ajax\SendEmailAjax;
 use LearnPress\Background\LPBackgroundAjax;
@@ -14,6 +16,13 @@ use LearnPress\Tests\Helpers\BrainMonkeyTestCase;
  * Unit tests for LPBackgroundAjax::handle() and flush().
  */
 class LPBackgroundAjaxTest extends BrainMonkeyTestCase {
+
+	/**
+	 * Value of filter 'learn-press/background-ajax/use-socket'. Off by default: tests capture wp_remote_post.
+	 *
+	 * @var bool
+	 */
+	private $use_socket = false;
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -38,6 +47,50 @@ class LPBackgroundAjaxTest extends BrainMonkeyTestCase {
 		Functions\when( 'is_wp_error' )->justReturn( false );
 		// Once defined by a stub, it exists for the rest of the run, so every test must stub it.
 		Functions\when( 'litespeed_finish_request' )->justReturn( true );
+		Functions\when( 'wp_parse_url' )->alias( 'parse_url' );
+		Functions\when( 'get_bloginfo' )->justReturn( '6.9' );
+		Functions\when( 'home_url' )->justReturn( 'https://lp.test/' );
+		Filters\expectApplied( 'learn-press/background-ajax/use-socket' )->andReturnUsing(
+			function () {
+				return $this->use_socket;
+			}
+		);
+	}
+
+	/**
+	 * Call a protected static method of LPBackgroundAjax.
+	 *
+	 * @param string $method
+	 * @param array  $args
+	 *
+	 * @return mixed
+	 */
+	private function call_protected( string $method, array $args ) {
+		return \Closure::bind(
+			static function () use ( $method, $args ) {
+				return LPBackgroundAjax::$method( ...$args );
+			},
+			null,
+			LPBackgroundAjax::class
+		)();
+	}
+
+	/**
+	 * Run $callback with error_log written to a temp file, return what was logged.
+	 *
+	 * @param callable $callback
+	 *
+	 * @return string
+	 */
+	private function capture_error_log( callable $callback ): string {
+		$log = tempnam( sys_get_temp_dir(), 'lpbg' );
+		$old = ini_set( 'error_log', $log );
+		$callback();
+		ini_set( 'error_log', (string) $old );
+		$logged = (string) file_get_contents( $log );
+		unlink( $log );
+
+		return $logged;
 	}
 
 	protected function tearDown(): void {
@@ -289,5 +342,105 @@ class LPBackgroundAjaxTest extends BrainMonkeyTestCase {
 
 		// The server-side generated 'wp_rest' nonce always wins.
 		$this->assertSame( 'wp_rest-ok', $args['body']['nonce'] );
+	}
+
+	public function test_handle_marks_request_as_background_and_caller_cannot_unset_it() {
+		[ $url, $args ] = $this->dispatch(
+			[
+				'lp-load-ajax'                 => 'some_action',
+				AbstractAjax::FIELD_BACKGROUND => 0,
+			]
+		);
+
+		$this->assertSame( 1, $args['body'][ AbstractAjax::FIELD_BACKGROUND ] );
+	}
+
+	public function test_build_socket_request_same_data_as_wp_remote_post() {
+		$request = $this->call_protected(
+			'build_socket_request',
+			[
+				'lp.test:8443',
+				'/sub/lp-ajax-handle?lang=vi',
+				[
+					'body'    => [
+						'lp-load-ajax' => 'a',
+						'data'         => '{"t":"Tiếng Việt"}',
+					],
+					'cookies' => [
+						'wordpress_logged_in_x' => 'admin|123|tok',
+						'evil'                  => "x\r\nX-Injected: 1",
+						"bad\nname"             => 'v',
+					],
+					'headers' => [
+						'Referer' => 'https://lp.test/lp-ajax-handle',
+						'X-Bad'   => "a\r\nX-Injected: 2",
+					],
+				],
+			]
+		);
+
+		[ $head, $body ] = explode( "\r\n\r\n", $request, 2 );
+		$this->assertSame( 'lp-load-ajax=a&data=%7B%22t%22%3A%22Ti%E1%BA%BFng+Vi%E1%BB%87t%22%7D', $body );
+		$this->assertStringStartsWith( "POST /sub/lp-ajax-handle?lang=vi HTTP/1.1\r\n", $head );
+		$this->assertStringContainsString( "Host: lp.test:8443\r\n", $head );
+		$this->assertStringContainsString( 'Content-Length: ' . strlen( $body ) . "\r\n", $head );
+		$this->assertStringContainsString( "Cookie: wordpress_logged_in_x=admin|123|tok\r\n", $head );
+		$this->assertStringContainsString( "Referer: https://lp.test/lp-ajax-handle\r\n", $head );
+		$this->assertStringEndsWith( 'Connection: close', $head );
+		$this->assertStringNotContainsString( 'X-Injected', $request );
+		$this->assertStringNotContainsString( 'X-Bad', $request );
+	}
+
+	public function test_send_via_socket_writes_request_and_does_not_call_wp_remote_post() {
+		$this->use_socket = true;
+		$captured         = $this->capture_remote_post();
+		$server           = stream_socket_server( 'tcp://127.0.0.1:0', $errno, $errstr );
+		$this->assertNotFalse( $server, $errstr );
+		$address = stream_socket_get_name( $server, false );
+		$url     = 'http://' . $address . '/lp-ajax-handle?lang=vi';
+
+		$start = microtime( true );
+		$this->call_protected( 'send', [ $url, [ 'body' => [ 'lp-load-ajax' => 'a' ] ] ] );
+		$elapsed = microtime( true ) - $start;
+
+		$conn     = stream_socket_accept( $server, 1 );
+		$received = (string) stream_get_contents( $conn );
+		fclose( $conn );
+		fclose( $server );
+
+		$this->assertCount( 0, $captured );
+		$this->assertStringStartsWith( "POST /lp-ajax-handle?lang=vi HTTP/1.1\r\n", $received );
+		// Not the default port: kept in the Host header.
+		$this->assertStringContainsString( "\r\nHost: {$address}\r\n", $received );
+		$this->assertStringEndsWith( "\r\n\r\nlp-load-ajax=a", $received );
+		// The server never answered: send() did not wait for a response.
+		$this->assertLessThan( 0.5, $elapsed );
+	}
+
+	public function test_send_falls_back_to_wp_remote_post_when_socket_fails() {
+		$this->use_socket = true;
+		$captured         = $this->capture_remote_post();
+		// Free port, nothing listens: connection refused.
+		$server = stream_socket_server( 'tcp://127.0.0.1:0' );
+		$url    = 'http://' . stream_socket_get_name( $server, false ) . '/lp-ajax-handle';
+		fclose( $server );
+
+		$logged = $this->capture_error_log(
+			function () use ( $url ) {
+				$this->call_protected( 'send', [ $url, [ 'body' => [ 'lp-load-ajax' => 'a' ] ] ] );
+			}
+		);
+
+		$this->assertCount( 1, $captured );
+		$this->assertStringContainsString( 'LPBackgroundAjax: socket to ' . $url . ' failed', $logged );
+	}
+
+	public function test_send_blocking_request_uses_wp_remote_post() {
+		$this->use_socket = true;
+		$captured         = $this->capture_remote_post();
+
+		$this->call_protected( 'send', [ 'http://127.0.0.1:9/lp-ajax-handle', [ 'blocking' => true ] ] );
+
+		$this->assertCount( 1, $captured );
 	}
 }

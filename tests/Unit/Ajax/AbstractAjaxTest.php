@@ -102,6 +102,7 @@ class AbstractAjaxTest extends BrainMonkeyTestCase {
 	}
 
 	protected function tearDown(): void {
+		ignore_user_abort( false );
 		unset( $_REQUEST['lp-load-ajax'] );
 		\LP_Request::$params = [];
 		parent::tearDown();
@@ -298,5 +299,25 @@ class AbstractAjaxTest extends BrainMonkeyTestCase {
 		$this->assertSame( 'lp_webhooks_nonce-ok', \LearnPress\Ajax\Webhook\WebhooksAjax::create_action_nonce() );
 		$this->assertSame( 'lp_course_builder_nonce-ok', \LearnPress\Ajax\CourseBuilder\CourseBuilderAjax::create_action_nonce() );
 		$this->assertSame( '', \LearnPress\Ajax\LoadContentViaAjax::create_action_nonce() );
+	}
+
+	public function test_catch_lp_ajax_background_request_ignores_user_abort() {
+		ignore_user_abort( false );
+		$this->request( 'do_allowed' );
+		\LP_Request::$params[ AbstractAjax::FIELD_BACKGROUND ] = 1;
+
+		AbstractAjaxDeclaredFixture::catch_lp_ajax();
+
+		$this->assertSame( [ 'do_allowed' ], AbstractAjaxDeclaredFixture::$called );
+		$this->assertSame( 1, ignore_user_abort() );
+	}
+
+	public function test_catch_lp_ajax_normal_request_keeps_user_abort() {
+		ignore_user_abort( false );
+		$this->request( 'do_allowed' );
+
+		AbstractAjaxDeclaredFixture::catch_lp_ajax();
+
+		$this->assertSame( 0, ignore_user_abort() );
 	}
 }

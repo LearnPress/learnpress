@@ -44,6 +44,13 @@ abstract class AbstractAjax {
 	 */
 	const FIELD_ACTION_NONCE = 'lp_action_nonce';
 
+	/**
+	 * Field set by LPBackgroundAjax: the request is a background one, its sender does not wait.
+	 *
+	 * @since 4.5.2
+	 */
+	const FIELD_BACKGROUND = 'lp-background';
+
 	public static function catch_lp_ajax() {
 		if ( ! empty( $_REQUEST['lp-load-ajax'] ) ) {
 			$action = LP_Request::get_param( 'lp-load-ajax' );
@@ -82,6 +89,11 @@ abstract class AbstractAjax {
 				);
 				wp_send_json( $response );
 				return;
+			}
+
+			// Background sender closes the connection right after sending: keep running to the end.
+			if ( LP_Request::get_param( self::FIELD_BACKGROUND ) ) {
+				ignore_user_abort( true );
 			}
 
 			if ( is_callable( [ $class, $action ] ) ) {
