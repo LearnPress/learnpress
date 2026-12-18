@@ -1,4 +1,4 @@
-.DS_store
+.DS_Store
 .idea/
 __*.php
 node_modules/
@@ -36,7 +36,6 @@ package-lock.json
 /vendor/
 composer.lock
 script.sh
-/.DS_Store
 /.project
 /.buildpath
 /.settings
