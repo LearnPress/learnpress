@@ -116,6 +116,22 @@ class UserItemResultModel extends UserItemModel {
 	}
 
 	/**
+	 * Read one key from decoded result.
+	 *
+	 * @param string $key
+	 * @param mixed  $default_value returned when key missing.
+	 *
+	 * @return mixed
+	 * @since 4.5.2
+	 * @version 1.0.0
+	 */
+	public function get_result_by_key( string $key, $default_value = null ) {
+		$data = $this->get_result();
+
+		return is_array( $data ) ? ( $data[ $key ] ?? $default_value ) : $default_value;
+	}
+
+	/**
 	 * Replace the entire result data with the provided array.
 	 *
 	 * @param array $data

@@ -723,6 +723,20 @@ class UserItemModel {
 	}
 
 	/**
+	 * Read one key from `extra_data`.
+	 *
+	 * @param string $key
+	 * @param mixed  $default_value returned when key missing.
+	 *
+	 * @return mixed
+	 * @since 4.5.2
+	 * @version 1.0.0
+	 */
+	public function get_extra_data_by_key( string $key, $default_value = null ) {
+		return $this->get_extra_data()[ $key ] ?? $default_value;
+	}
+
+	/**
 	 * Write one key into `extra_data`, preserving the others. Does not save().
 	 *
 	 * @param string $key

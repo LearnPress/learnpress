@@ -570,15 +570,15 @@ class UserCourseModel extends UserItemModel {
 	 *
 	 * @return int
 	 * @since 4.2.7.3
-	 * @version 1.0.1
+	 * @version 1.0.2
 	 */
 	public function get_retaken_count(): int {
-		$extra_data = $this->get_extra_data();
-		if ( array_key_exists( self::META_KEY_RETAKEN_COUNT, $extra_data ) ) {
-			return (int) $extra_data[ self::META_KEY_RETAKEN_COUNT ];
+		$count = $this->get_extra_data_by_key( self::META_KEY_RETAKEN_COUNT );
+		if ( null === $count ) {
+			$count = $this->get_meta_value_from_key( self::META_KEY_RETAKEN_COUNT, 0 );
 		}
 
-		return (int) $this->get_meta_value_from_key( self::META_KEY_RETAKEN_COUNT, 0 );
+		return (int) $count;
 	}
 
 	/**
@@ -602,11 +602,11 @@ class UserCourseModel extends UserItemModel {
 	 * Whether an admin added the course to the user (assign tool or manual order).
 	 *
 	 * @return bool
-	 * @since 4.5.0
+	 * @since 4.5.2
 	 * @version 1.0.0
 	 */
 	public function is_add_via_manual(): bool {
-		return self::TYPE_ADD_VIA_MANUAL === ( $this->get_extra_data()[ self::EXTRA_KEY_TYPE ] ?? '' );
+		return self::TYPE_ADD_VIA_MANUAL === $this->get_extra_data_by_key( self::EXTRA_KEY_TYPE, '' );
 	}
 
 	/**

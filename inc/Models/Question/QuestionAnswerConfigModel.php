@@ -80,6 +80,20 @@ class QuestionAnswerConfigModel {
 	}
 
 	/**
+	 * Read one key from decoded `answers`.
+	 *
+	 * @param int|string $key
+	 * @param mixed      $default_value returned when key missing.
+	 *
+	 * @return mixed
+	 * @since 4.5.2
+	 * @version 1.0.0
+	 */
+	public function get_answer_by_key( $key, $default_value = null ) {
+		return $this->get_answers()[ $key ] ?? $default_value;
+	}
+
+	/**
 	 * Write one key into `answers`, preserving the others. Does not save().
 	 *
 	 * @param int|string $key

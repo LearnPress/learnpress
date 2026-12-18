@@ -214,9 +214,9 @@ class UserQuizModel extends UserItemModel {
 		}
 
 		// Merge answers saved by Instant Check.
-		$result_instant_check = $userItemResultModel->get_result();
-		if ( ! empty( $result_instant_check['questions'] ) ) {
-			foreach ( $result_instant_check['questions'] as $question_id => $question_answer ) {
+		$questions_instant_check = $userItemResultModel->get_result_by_key( 'questions', array() );
+		if ( ! empty( $questions_instant_check ) ) {
+			foreach ( $questions_instant_check as $question_id => $question_answer ) {
 				if ( ! empty( $question_answer['answered'] ) ) {
 					$answered[ $question_id ] = $question_answer['answered'];
 				}
@@ -541,15 +541,15 @@ class UserQuizModel extends UserItemModel {
 	 *
 	 * @move from LP_Quiz
 	 * @return integer
-	 * @version 1.0.1
+	 * @version 1.0.2
 	 */
 	public function get_retaken_count(): int {
-		$extra_data = $this->get_extra_data();
-		if ( array_key_exists( UserQuizMetaModel::KEY_RETAKEN_COUNT, $extra_data ) ) {
-			return absint( $extra_data[ UserQuizMetaModel::KEY_RETAKEN_COUNT ] );
+		$count = $this->get_extra_data_by_key( UserQuizMetaModel::KEY_RETAKEN_COUNT );
+		if ( null === $count ) {
+			$count = $this->get_meta_value_from_key( UserQuizMetaModel::KEY_RETAKEN_COUNT, 0 );
 		}
 
-		return absint( $this->get_meta_value_from_key( UserQuizMetaModel::KEY_RETAKEN_COUNT, 0 ) );
+		return absint( $count );
 	}
 
 	/**
@@ -692,7 +692,7 @@ class UserQuizModel extends UserItemModel {
 		// Answers of questions checked before, they are calculated again with the question checking.
 		if ( $userItemResultModel instanceof UserItemResultModel ) {
 			$questions_result = $this->filter_questions_checked(
-				$userItemResultModel->get_result()['questions'] ?? array(),
+				$userItemResultModel->get_result_by_key( 'questions', array() ),
 				$questions_checked
 			);
 

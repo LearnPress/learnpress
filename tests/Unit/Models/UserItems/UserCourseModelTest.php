@@ -305,6 +305,19 @@ class UserCourseModelTest extends BrainMonkeyTestCase {
 		$this->assertSame( 1, $userCourseModel->get_extra_data()['other'] );
 	}
 
+	public function test_get_extra_data_by_key_returns_value_or_default(): void {
+		$userCourseModel = new UserCourseModel();
+		$this->assertNull( $userCourseModel->get_extra_data_by_key( 'missing' ) );
+
+		$userCourseModel->extra_data = 'not-json';
+		$this->assertSame( 'def', $userCourseModel->get_extra_data_by_key( 'missing', 'def' ) );
+
+		$userCourseModel->set_extra_data( [ 'zero' => 0, 'name' => 'x' ] );
+		$this->assertSame( 0, $userCourseModel->get_extra_data_by_key( 'zero', 5 ) );
+		$this->assertSame( 'x', $userCourseModel->get_extra_data_by_key( 'name' ) );
+		$this->assertSame( 'def', $userCourseModel->get_extra_data_by_key( 'missing', 'def' ) );
+	}
+
 	public static function evaluate_by_question_types(): array {
 		return [
 			'questions, admin views quiz completed' => [ 'evaluate_questions', 'completed', 20, 100 ],
