@@ -6,17 +6,20 @@ $msg-border-success: #28A746;
 $msg-border-error: #E31A1A;
 $msg-border-warning: #F8A100;
 $msg-border-info: #2E91FA;
+$msg-padding: 10px 12px;
+@import "variables";
 
 .learn-press-message {
 	position: relative;
 	display: flex;
 	align-items: center;
 	margin: 0 !important; // fix system WP override
-	padding: 10px 12px;
+	padding: $msg-padding;
 	border-radius: var( --lp-border-radius, 5px);
 	background-color: #E5F7FF;
 	color: #111111;
 	max-width: 100%;
+	font-size: $font-size-small;
 
 	&::before {
 		display: inline-block;
@@ -36,7 +39,7 @@ $msg-border-info: #2E91FA;
 		background-color: $msg-error;
 		//color: #FF3B30;
 		border: 1px solid $msg-border-error;
-		padding: 10px 12px; // to override style of WP for this class
+		padding: $msg-padding; // to override style of WP for this class
 
 		&::before {
 			content: "\f071";
@@ -133,15 +136,35 @@ $msg-border-info: #2E91FA;
 	}
 }
 
+// `#wpadminbar *` resets padding and border-radius (id beats the class rules above).
+#wpadminbar .learn-press-message {
+	padding: $msg-padding;
+	border-radius: var( --lp-border-radius, 5px);
+	font-size: $font-size-small !important;
+}
+
 // Message Toastify
 .lp-toast{
 	&.toastify{
 		background: $msg-success;
-		color :#3AB500;
+		color: #111111;
+		border: 1px solid $msg-border-success;
 		border-radius: var( --lp-border-radius, 5px);
 		box-shadow: 0 0 0;
 		display: flex;
 		align-items: center;
+		padding: $msg-padding; // Also overrides WP backend div.error
+		&::before {
+			display: inline-block;
+			margin-right: 8px;
+			font-family: 'lp-icon';
+			font-size: 20px;
+			font-style: normal;
+			font-weight: normal;
+			line-height: 1;
+			content: "\f058";
+			color: $msg-border-success;
+		}
 		.toast-close{
 			background: transparent!important;
  			font-size: 0;
@@ -159,24 +182,33 @@ $msg-border-info: #2E91FA;
 		}
 		&.error{
 			background-color: $msg-error;
-			color: #FF3B30;
-			padding: 12px 20px; // Fixed by on Backend of WP has style div.error
-			border: none; // Fixed by on Backend of WP has style div.error
+			color: #111111;
+			border: 1px solid $msg-border-error; // Fixed by on Backend of WP has style div.error
 			margin: 0 auto; // Fixed by on Backend of WP has style div.error
+			&::before {
+				content: "\f071";
+				color: $msg-border-error;
+			}
 		}
 		&.warning{
 			background-color: $msg-warning;
-			color: #fb9422;
-			padding: 12px 20px;
-			border: none;
+			color: #111111;
+			border: 1px solid $msg-border-warning;
 			margin: 0 auto;
+			&::before {
+				content: "\f06a";
+				color: $msg-border-warning;
+			}
 		}
 		&.info{
 			background-color: $msg-info;
-			color: #277afc;
-			padding: 12px 20px;
-			border: none;
+			color: #111111;
+			border: 1px solid $msg-border-info;
 			margin: 0 auto;
+			&::before {
+				content: "\e931";
+				color: $msg-border-info;
+			}
 		}
 	}
 }
