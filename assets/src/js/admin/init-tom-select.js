@@ -18,7 +18,7 @@ const handleResponse = (
 	customOptions = {},
 	callBack
 ) => {
-	if ( ! response || ! tomSelectEl || ! dataStruct || ! fetchAPI || ! callBack ) {
+	if ( ! tomSelectEl || ! dataStruct || ! fetchAPI || ! callBack ) {
 		return;
 	}
 
@@ -39,9 +39,13 @@ const handleResponse = (
 	const defaultIds = tomSelectEl.dataset?.saved ? JSON.parse( tomSelectEl.dataset.saved ) : 0;
 	let options = [];
 
+	// Error or non-LP response (nonce expired, WAF page...): still build the select, return undefined.
+	const items = response?.data?.[ dataStruct.dataType ];
+	const isValidResponse = Array.isArray( items );
+
 	// Format response data set option tom-select
-	if ( response.data[ dataStruct.dataType ].length > 0 ) {
-		options = response.data[ dataStruct.dataType ].map( ( item ) => ( {
+	if ( isValidResponse && items.length > 0 ) {
+		options = items.map( ( item ) => ( {
 			value: item[ dataStruct.keyGetValue.value ],
 			text: getTextOption( item ),
 		} ) );
@@ -71,7 +75,7 @@ const handleResponse = (
 
 	if ( null != tomSelectEl.tomSelectInstance ) {
 		tomSelectEl.tomSelectInstance.addOptions( options );
-		return options;
+		return isValidResponse ? options : undefined;
 	}
 
 	tomSelectEl.tomSelectInstance = AdminUtilsFunctions.buildTomSelect(
@@ -82,7 +86,7 @@ const handleResponse = (
 		callBack
 	);
 
-	return options;
+	return isValidResponse ? options : undefined;
 };
 
 //Init Tom-select with available options
@@ -184,6 +188,11 @@ const initTomSelect = ( tomSelectEl, customOptions = {}, customParams = {} ) => 
 				settingTomSelect,
 				callBackApi
 			);
+		},
+		error: ( err ) => {
+			console.error( 'LearnPress search failed:', err );
+			// Build empty select so user can still search.
+			handleResponse( null, tomSelectEl, dataStruct, fetchFunction, settingTomSelect, callBackApi );
 		},
 	};
 

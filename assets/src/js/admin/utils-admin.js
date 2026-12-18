@@ -45,7 +45,10 @@ const AdminUtilsFunctions = {
 				fetchAPI(
 					keySearch,
 					dataSend,
-					AdminUtilsFunctions.callBackTomSelectSearchAPI( callbackTom, callBackHandleData )
+					AdminUtilsFunctions.callBackTomSelectSearchAPI( callbackTom, callBackHandleData, () => {
+						// Tom Select marks the query loaded before fetch; unmark so retyping it fetches again.
+						delete elTomSelect.tomselect?.loadedSearches[ keySearch ];
+					} )
 				);
 			};
 		}
@@ -78,12 +81,33 @@ const AdminUtilsFunctions = {
 
 		return new TomSelect( elTomSelect, options );
 	},
-	callBackTomSelectSearchAPI( callbackTom, callBackHandleData ) {
+	callBackTomSelectSearchAPI( callbackTom, callBackHandleData, onError ) {
+		const fail = ( err ) => {
+			console.error( 'LearnPress search failed:', err );
+			if ( 'function' === typeof onError ) {
+				onError();
+			}
+			callbackTom( [] );
+		};
+
 		return {
 			success: ( response ) => {
-				const options = callBackHandleData.success( response );
+				let options;
+				try {
+					options = callBackHandleData.success( response );
+				} catch ( err ) {
+					fail( err );
+					return;
+				}
+
+				if ( ! Array.isArray( options ) ) {
+					fail( response );
+					return;
+				}
+
 				callbackTom( options );
 			},
+			error: fail,
 		};
 	},
 	fetchCourses( keySearch = '', dataSend = {}, callback ) {
