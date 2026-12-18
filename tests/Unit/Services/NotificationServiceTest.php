@@ -50,6 +50,8 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 		Functions\when( 'sanitize_text_field' )->alias(
 			static fn( $text ) => trim( strip_tags( (string) $text ) )
 		);
+		// LP_Helper::sanitize_params_submitted() unslashes before sanitizing.
+		Functions\when( 'wp_unslash' )->alias( static fn( $value ) => is_string( $value ) ? stripslashes( $value ) : $value );
 		Functions\when( 'wp_check_invalid_utf8' )->alias( static fn( $text ) => (string) $text );
 		Functions\when( 'wp_parse_url' )->alias( static fn( $url ) => parse_url( (string) $url ) );
 		Functions\when( 'esc_html' )->alias(
@@ -168,7 +170,7 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 			->andReturn( $id );
 	}
 
-	public function test_create_persists_sanitized_snapshot_and_fires_created_hook_for_inserted_users(): void {
+	public function test_create_persists_sanitized_snapshot_and_fires_created_hook_when_rows_inserted(): void {
 		$service = NotificationService::instance();
 
 		$this->expect_message_insert(
@@ -186,8 +188,14 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 
 		$this->user_db->shouldReceive( 'insert_recipients' )
 			->once()
-			->with( 101, array( 7, 8 ), '2026-12-02 10:00:00' )
-			->andReturn( array( 7, 8 ) );
+			->with(
+				array(
+					'notification_id' => 101,
+					'receiver_ids'    => array( 7, 8 ),
+					'created_at'      => '2026-12-02 10:00:00',
+				)
+			)
+			->andReturn( 2 );
 
 		Actions\expectDone( 'learn-press/notification/created' )
 			->once()
@@ -201,16 +209,16 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 				'course_enrolled'
 			);
 
-		$id = $service->create(
-			'course_enrolled',
+		$id = $service->create_notification(
 			array(
-				'user_id'   => 7,
-				'course_id' => 77,
-			),
-			array( 7, '8', 7, 0, -3 ),
-			array(
-				'event_key'  => 'course_enrolled:55',
-				'created_at' => '2026-12-02 10:00:00',
+				'type'         => 'course_enrolled',
+				'payload'      => array(
+					'user_id'   => 7,
+					'course_id' => 77,
+				),
+				'receiver_ids' => array( 7, '8', 7, 0, -3 ),
+				'event_key'    => 'course_enrolled:55',
+				'created_at'   => '2026-12-02 10:00:00',
 			)
 		);
 
@@ -221,7 +229,13 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 		$service = NotificationService::instance();
 
 		try {
-			$service->create( 'custom', array(), array( 5 ) );
+			$service->create_notification(
+				array(
+					'type'         => 'custom',
+					'payload'      => array(),
+					'receiver_ids' => array( 5 ),
+				)
+			);
 			$this->fail( 'Expected exception for empty payload.' );
 		} catch ( Exception $e ) {
 			$this->assertStringContainsString( 'payload', $e->getMessage() );
@@ -229,11 +243,13 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 
 		// Oversized event_key (> 191 chars).
 		try {
-			$service->create(
-				'custom',
-				array( 'title' => 'Valid' ),
-				array( 5 ),
-				array( 'event_key' => str_repeat( 'a', 192 ) )
+			$service->create_notification(
+				array(
+					'type'         => 'custom',
+					'payload'      => array( 'title' => 'Valid' ),
+					'receiver_ids' => array( 5 ),
+					'event_key'    => str_repeat( 'a', 192 ),
+				)
 			);
 			$this->fail( 'Expected exception for oversized event_key.' );
 		} catch ( Exception $e ) {
@@ -246,22 +262,24 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 
 		Actions\expectDone( 'learn-press/notification/created' )->never();
 
-		$result = $service->create(
-			'custom',
-			array( 'title' => 'No valid users' ),
-			array( 0, -10, '', 'guest' )
+		$result = $service->create_notification(
+			array(
+				'type'         => 'custom',
+				'payload'      => array( 'title' => 'No valid users' ),
+				'receiver_ids' => array( 0, -10, '', 'guest' ),
+			)
 		);
 
 		$this->assertSame( 0, $result );
 	}
 
-	public function test_create_message_data_filter_changes_event_key_and_created_at_but_not_type(): void {
+	public function test_create_message_data_filter_changes_type_event_key_and_created_at(): void {
 		$service = NotificationService::instance();
 
 		Functions\when( 'apply_filters' )->alias(
 			static function ( $hook, $value ) {
 				if ( 'learn-press/notification/message-data' === $hook ) {
-					$value['type']       = 'hacked';
+					$value['type']       = 'custom_changed';
 					$value['event_key']  = 'custom:1';
 					$value['created_at'] = '2026-12-03 11:00:00';
 				}
@@ -273,56 +291,102 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 		$this->expect_message_insert(
 			300,
 			true,
-			static fn( array $data ): bool => 'custom' === $data['type']
+			static fn( array $data ): bool => 'custom_changed' === $data['type']
 				&& 'custom:1' === $data['event_key']
 				&& '2026-12-03 11:00:00' === $data['created_at']
 		);
 		$this->user_db->shouldReceive( 'insert_recipients' )
 			->once()
-			->with( 300, array( 10 ), '2026-12-03 11:00:00' )
-			->andReturn( array() );
+			->with(
+				array(
+					'notification_id' => 300,
+					'receiver_ids'    => array( 10 ),
+					'created_at'      => '2026-12-03 11:00:00',
+				)
+			)
+			->andReturn( 0 );
 
-		$this->assertSame( 300, $service->create( 'custom', array( 'title' => 'T' ), array( 10 ) ) );
+		$this->assertSame(
+			300,
+			$service->create_notification(
+				array(
+					'type'         => 'custom',
+					'payload'      => array( 'title' => 'T' ),
+					'receiver_ids' => array( 10 ),
+				)
+			)
+		);
 	}
 
-	public function test_create_retry_semantics_only_emit_hook_for_newly_inserted_users_and_propagate_partial_failures(): void {
+	public function test_create_message_data_filter_invalid_event_key_throws(): void {
 		$service = NotificationService::instance();
 
-		// Full duplicate retry: insert_recipients returns [] -> created hook MUST NOT fire.
+		Functions\when( 'apply_filters' )->alias(
+			static function ( $hook, $value ) {
+				if ( 'learn-press/notification/message-data' === $hook ) {
+					$value['event_key']       = array( 'bad' );
+					$value['notification_id'] = 99;
+				}
+
+				return $value;
+			}
+		);
+
+		$this->user_db->shouldNotReceive( 'insert_recipients' );
+		$this->expectException( Exception::class );
+		$this->expectExceptionMessage( 'Invalid notification event_key.' );
+
+		$service->create_notification(
+			array(
+				'type'         => 'custom',
+				'payload'      => array( 'title' => 'T' ),
+				'receiver_ids' => array( 10 ),
+			)
+		);
+	}
+
+	public function test_create_retry_semantics_emit_hook_only_when_rows_inserted_and_propagate_partial_failures(): void {
+		$service = NotificationService::instance();
+
+		// Full duplicate retry: insert_recipients inserts 0 rows -> created hook MUST NOT fire.
 		$this->expect_message_insert( 200, true );
 		$this->user_db->shouldReceive( 'insert_recipients' )
 			->once()
-			->andReturn( array() );
+			->andReturn( 0 );
 
 		Actions\expectDone( 'learn-press/notification/created' )->never();
 
 		$this->assertSame(
 			200,
-			$service->create(
-				'order_completed',
-				array( 'title' => 'Order #50' ),
-				array( 10, 11 ),
-				array( 'event_key' => 'order_completed:50' )
+			$service->create_notification(
+				array(
+					'type'         => 'order_completed',
+					'payload'      => array( 'title' => 'Order #50' ),
+					'receiver_ids' => array( 10, 11 ),
+					'event_key'    => 'order_completed:50',
+				)
 			)
 		);
 
-		// Partial-batch retry: users 10 & 11 existed, 12 newly attached -> hook fires with [12] only.
+		// Partial-batch retry: users 10 & 11 existed, 12 newly attached -> hook fires with all receivers.
 		$this->expect_message_insert( 200, true );
 		$this->user_db->shouldReceive( 'insert_recipients' )
 			->once()
-			->andReturn( array( 12 ) );
+			->andReturn( 1 );
 
 		Actions\expectDone( 'learn-press/notification/created' )
 			->once()
-			->with( 200, array( 12 ), Mockery::type( 'array' ), 'order_completed' );
+			->with( 200, array( 10, 11, 12 ), Mockery::type( 'array' ), 'order_completed' );
 
 		$this->assertSame(
 			200,
-			$service->create(
-				'order_completed',
-				array( 'title' => 'Order #50' ),
-				array( 10, 11, 12 ),
-				array( 'event_key' => 'order_completed:50' )
+			$service->create_notification(
+				array(
+					'type'         => 'order_completed',
+					'payload'      => array( 'title' => 'Order #50' ),
+					'receiver_ids' => array( 10, 11, 12 ),
+					'event_key'    => 'order_completed:50',
+				)
 			)
 		);
 
@@ -333,7 +397,13 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 			->andThrow( new Exception( 'Batch recipient insert failed' ) );
 
 		$this->expectException( Exception::class );
-		$service->create( 'custom', array( 'title' => 'Failure' ), array( 10 ) );
+		$service->create_notification(
+			array(
+				'type'         => 'custom',
+				'payload'      => array( 'title' => 'Failure' ),
+				'receiver_ids' => array( 10 ),
+			)
+		);
 	}
 
 	public function test_get_list_cursor_pagination_ignores_forged_args_and_stays_stable_under_arrivals_and_deletes(): void {

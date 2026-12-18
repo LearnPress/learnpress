@@ -100,78 +100,34 @@ class NotificationUserDB extends DataBase {
 	}
 
 	/**
-	 * Find which candidate user IDs are already attached to a notification.
+	 * Attach recipients in bounded batches, returning the number of new rows.
 	 *
-	 * @param int   $notification_id Notification ID.
-	 * @param int[] $user_ids        Candidate user IDs.
+	 * A user holds one row per message (UNIQUE `user_notification`): `INSERT IGNORE`
+	 * skips users already attached, so no lookup is needed.
 	 *
-	 * @return int[] Existing user IDs.
+	 * @param array<string, mixed> $data Keys:
+	 *                                   - notification_id (int): notification ID.
+	 *                                   - receiver_ids (int[]): recipient user IDs.
+	 *                                   - created_at (string, optional): UTC `Y-m-d H:i:s`.
+	 *
+	 * @return int Number of new rows.
 	 * @throws Exception
 	 */
-	public function get_existing_user_ids( int $notification_id, array $user_ids ): array {
-		$ids = $this->sanitize_ids( $user_ids );
+	public function insert_recipients( array $data = [] ): int {
+		$notification_id = (int) ( $data['notification_id'] ?? 0 );
+		$ids             = $this->sanitize_ids( (array) ( $data['receiver_ids'] ?? [] ) );
 		if ( $notification_id <= 0 || empty( $ids ) ) {
-			return array();
+			return 0;
 		}
 
-		$existing = array();
-		foreach ( array_chunk( $ids, self::MAX_BATCH_LIMIT ) as $chunk ) {
-			$ids_format = LP_Helper::db_format_array( $chunk, '%d' );
-			$params     = array_merge( array( $notification_id ), $chunk );
-			// phpcs:disable WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Dynamic %d placeholders generated from sanitized integer IDs.
-			$query = $this->wpdb->prepare(
-				"SELECT user_id
-				FROM {$this->tb_lp_notification_users}
-				WHERE notification_id = %d AND user_id IN ({$ids_format})",
-				$params
-			);
-			// phpcs:enable WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-
-			$rows = $this->wpdb->get_results( $query );
-			$this->check_execute_has_error();
-
-			if ( is_array( $rows ) ) {
-				foreach ( $rows as $row ) {
-					$existing[] = (int) $row->user_id;
-				}
-			}
-		}
-
-		return array_values( array_unique( $existing ) );
-	}
-
-	/**
-	 * Attach recipients in bounded batches, returning the user IDs that got a new row.
-	 *
-	 * A user holds one row per message (UNIQUE `user_notification`): users already attached get none.
-	 * `INSERT IGNORE` covers a concurrent insert between the lookup and the insert.
-	 *
-	 * @param int    $notification_id Notification ID.
-	 * @param int[]  $user_ids        Recipient user IDs.
-	 * @param string $created_at      UTC datetime (`Y-m-d H:i:s`).
-	 *
-	 * @return int[] User IDs with a new row.
-	 * @throws Exception
-	 */
-	public function insert_recipients( int $notification_id, array $user_ids, string $created_at = '' ): array {
-		$ids = $this->sanitize_ids( $user_ids );
-		if ( $notification_id <= 0 || empty( $ids ) ) {
-			return array();
-		}
-
-		$created_at = '' !== trim( $created_at ) ? trim( $created_at ) : gmdate( LPDateTime::FORMAT_MYSQL );
-		$inserted   = array();
+		$created_at = trim( (string) ( $data['created_at'] ?? '' ) );
+		$created_at = '' !== $created_at ? $created_at : gmdate( LPDateTime::FORMAT_MYSQL );
+		$inserted   = 0;
 
 		foreach ( array_chunk( $ids, self::MAX_BATCH_LIMIT ) as $chunk ) {
-			$to_insert = array_values( array_diff( $chunk, $this->get_existing_user_ids( $notification_id, $chunk ) ) );
-
-			if ( empty( $to_insert ) ) {
-				continue;
-			}
-
 			$tuples = array();
 			$values = array();
-			foreach ( $to_insert as $uid ) {
+			foreach ( $chunk as $uid ) {
 				$tuples[] = '(%d, %d, %s)';
 				$values[] = $notification_id;
 				$values[] = $uid;
@@ -185,10 +141,10 @@ class NotificationUserDB extends DataBase {
 				$values
 			);
 			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-			$this->wpdb->query( $query );
+			$rows = $this->wpdb->query( $query );
 			$this->check_execute_has_error();
 
-			$inserted = array_merge( $inserted, $to_insert );
+			$inserted += (int) $rows;
 		}
 
 		return $inserted;

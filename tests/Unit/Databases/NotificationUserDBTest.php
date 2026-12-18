@@ -65,41 +65,38 @@ class NotificationUserDBTest extends BrainMonkeyTestCase {
 		return $this->normalize_sql( (string) end( $this->wpdb->queries ) );
 	}
 
-	public function test_insert_recipients_skips_existing_and_returns_only_newly_inserted_users(): void {
+	public function test_insert_recipients_inserts_ignore_without_lookup_and_returns_new_row_count(): void {
 		$db = NotificationUserDB::getInstance();
 
-		$this->assertSame( array(), $db->insert_recipients( 0, array( 10 ) ) );
-		$this->assertSame( array(), $db->insert_recipients( 50, array( 0, -2, 'abc' ) ) );
+		$this->assertSame( 0, $db->insert_recipients( array( 'notification_id' => 0, 'receiver_ids' => array( 10 ) ) ) );
+		$this->assertSame( 0, $db->insert_recipients( array( 'notification_id' => 50, 'receiver_ids' => array( 0, -2, 'abc' ) ) ) );
 		$this->assertSame( array(), $this->wpdb->queries );
 
-		// User 10 already exists; users 11 and 12 are new.
-		$this->wpdb->results_queue = array(
-			array( (object) array( 'user_id' => '10' ) ),
+		// User 10 already attached: INSERT IGNORE skips it, 2 new rows.
+		$this->wpdb->affected = 2;
+
+		$inserted = $db->insert_recipients(
+			array(
+				'notification_id' => 50,
+				'receiver_ids'    => array( 10, '11', 12, 11, 0 ),
+				'created_at'      => '2026-12-02 09:00:00',
+			)
 		);
-		$this->wpdb->affected      = 2;
 
-		$inserted = $db->insert_recipients( 50, array( 10, '11', 12, 11, 0 ), '2026-12-02 09:00:00' );
-
-		$this->assertSame( array( 11, 12 ), $inserted );
-		$this->assertCount( 2, $this->wpdb->queries );
-		$this->assertStringContainsString( 'WHERE notification_id = 50 AND user_id IN (10,11,12)', $this->normalize_sql( $this->wpdb->queries[0] ) );
+		$this->assertSame( 2, $inserted );
+		// INSERT only, no SELECT lookup.
+		$this->assertCount( 1, $this->wpdb->queries );
 		$this->assertSame(
-			"INSERT IGNORE INTO wp_learnpress_notification_users (notification_id, user_id, created_at) VALUES (50, 11, '2026-12-02 09:00:00'), (50, 12, '2026-12-02 09:00:00')",
+			"INSERT IGNORE INTO wp_learnpress_notification_users (notification_id, user_id, created_at) VALUES (50, 10, '2026-12-02 09:00:00'), (50, 11, '2026-12-02 09:00:00'), (50, 12, '2026-12-02 09:00:00')",
 			$this->last_query()
 		);
 	}
 
-	public function test_insert_recipients_returns_empty_when_all_already_exist(): void {
+	public function test_insert_recipients_returns_zero_when_all_already_exist(): void {
 		$db = NotificationUserDB::getInstance();
 
-		$this->wpdb->results_queue = array(
-			array(
-				(object) array( 'user_id' => 10 ),
-				(object) array( 'user_id' => 11 ),
-			),
-		);
-		$this->assertSame( array(), $db->insert_recipients( 50, array( 10, 11 ) ) );
-		// Lookup only, no INSERT.
+		$this->wpdb->affected = 0;
+		$this->assertSame( 0, $db->insert_recipients( array( 'notification_id' => 50, 'receiver_ids' => array( 10, 11 ) ) ) );
 		$this->assertCount( 1, $this->wpdb->queries );
 	}
 

@@ -136,6 +136,24 @@ class NotificationMessageModelTest extends BrainMonkeyTestCase {
 		$this->assertSame( array(), $model->get_payload_data() );
 	}
 
+	public function test_get_payload_data_by_key_returns_value_or_default(): void {
+		$model = new NotificationMessageModel();
+		$this->assertNull( $model->get_payload_data_by_key( 'course_id' ) );
+
+		$model->payload = 'not-json';
+		$this->assertSame( 0, $model->get_payload_data_by_key( 'course_id', 0 ) );
+
+		$model->set_payload_data(
+			array(
+				'course_id' => 5,
+				'is_manual' => false,
+			)
+		);
+		$this->assertSame( 5, $model->get_payload_data_by_key( 'course_id', 0 ) );
+		$this->assertFalse( $model->get_payload_data_by_key( 'is_manual', true ) );
+		$this->assertSame( 0, $model->get_payload_data_by_key( 'order_id', 0 ) );
+	}
+
 	public function test_find_and_find_by_event_key(): void {
 		$this->assertFalse( NotificationMessageModel::find( 0 ) );
 		$this->assertFalse( NotificationMessageModel::find( -3 ) );

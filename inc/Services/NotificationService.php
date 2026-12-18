@@ -13,6 +13,7 @@ use LearnPress\Models\Notification\NotificationUserModel;
 use LearnPress\Models\UserItems\UserCourseModel;
 use LearnPress\Models\UserModel;
 use LP_Debug;
+use LP_Helper;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -195,13 +196,19 @@ class NotificationService {
 	}
 
 	/**
-	 * Create a `course_enrolled` notification for the course author/instructor, or only for
-	 * the student when an admin added the course (assign tool or manual order).
+	 * Create a `course_enrolled` notification.
 	 *
-	 * The hook arguments are ( ref/order ID, course ID, user ID ). Dedupe is per order:
-	 * an order set to completed again (LearnPress then recreates the user_item) notifies
-	 * nothing new, a repurchase with a new order notifies again (even when the repurchase
-	 * keeps the old user_item). Without an order ID the user_item_id is the scope.
+	 * Recipient:
+	 * - Added by admin (assign tool / manual order): the student only, payload has `is_manual`.
+	 * - Otherwise: the course author.
+	 *
+	 * Dedupe (event_key):
+	 * - Has order ID: `course_enrolled:{order_id}:{course_id}:{user_id}` — the same order
+	 *   completed again notifies nothing new; a repurchase (new order) notifies again.
+	 * - No order ID: `course_enrolled:{user_item_id}`.
+	 *
+	 * Skipped when: event disabled, invalid user/course ID, no user_item, course not found,
+	 * or course author not found.
 	 *
 	 * @param mixed $order_id  Order/ref ID from the hook.
 	 * @param mixed $course_id Course ID.
@@ -221,15 +228,19 @@ class NotificationService {
 				return;
 			}
 
-			// Must not use the cache
-			$userCourseModel = UserCourseModel::find( $user_id, $course_id );
+			$userCourseModel = UserCourseModel::find( $user_id, $course_id, true );
 			$user_item_id    = $userCourseModel ? $userCourseModel->get_user_item_id() : 0;
 			if ( $user_item_id <= 0 ) {
 				return;
 			}
 
-			$course = CourseModel::find( $course_id, true );
-			if ( ! $course instanceof CourseModel ) {
+			$courseModel = CourseModel::find( $course_id, true );
+			if ( ! $courseModel instanceof CourseModel ) {
+				return;
+			}
+
+			$authorModel = $courseModel->get_author_model();
+			if ( ! $authorModel instanceof UserModel ) {
 				return;
 			}
 
@@ -247,19 +258,20 @@ class NotificationService {
 				$payload['is_manual'] = true;
 				$recipient_id         = $user_id;
 			} else {
-				// Notify the course author/instructor, not the enrolling student.
-				$recipient_id = $this->get_course_author_id( $course, $course_id );
+				$recipient_id = $authorModel->get_id();
 			}
 
 			if ( $recipient_id <= 0 ) {
 				return;
 			}
 
-			$this->create(
-				'course_enrolled',
-				$payload,
-				array( $recipient_id ),
-				array( 'event_key' => $event_key )
+			$this->create_notification(
+				[
+					'type'         => 'course_enrolled',
+					'payload'      => $payload,
+					'receiver_ids' => array( $recipient_id ),
+					'event_key'    => $event_key,
+				]
 			);
 		} catch ( Exception $e ) {
 			LP_Debug::error_log( $e );
@@ -302,43 +314,35 @@ class NotificationService {
 			}
 			$ref_id = $userCourseModel ? (int) $userCourseModel->ref_id : 0;
 
-			$course = CourseModel::find( $course_id, true );
-			if ( ! $course instanceof CourseModel ) {
+			$courseModel = CourseModel::find( $course_id, true );
+			if ( ! $courseModel instanceof CourseModel ) {
 				return;
 			}
 
-			$author_id = $this->get_course_author_id( $course, $course_id );
+			$authorModel = $courseModel->get_author_model();
+			if ( ! $authorModel instanceof UserModel ) {
+				return;
+			}
+
+			$author_id = $authorModel->get_id();
 			if ( $author_id <= 0 ) {
 				return;
 			}
 
-			$this->create(
-				'course_finished',
-				array(
-					'user_id'   => $user_id,
-					'course_id' => $course_id,
-				),
-				array( $author_id ),
-				array( 'event_key' => "course_finished:{$user_item_id}:{$ref_id}" )
+			$this->create_notification(
+				[
+					'type'         => 'course_finished',
+					'payload'      => array(
+						'user_id'   => $user_id,
+						'course_id' => $course_id,
+					),
+					'receiver_ids' => array( $author_id ),
+					'event_key'    => "course_finished:{$user_item_id}:{$ref_id}",
+				]
 			);
 		} catch ( Exception $e ) {
 			LP_Debug::error_log( $e );
 		}
-	}
-
-	/**
-	 * Course author ID. post_author on learnpress_courses can be stale/0 for courses
-	 * created before the table was synced — fall back to the post record.
-	 *
-	 * @param CourseModel $course    Course.
-	 * @param int         $course_id Course ID.
-	 *
-	 * @return int
-	 */
-	protected function get_course_author_id( CourseModel $course, int $course_id ): int {
-		$author_id = (int) $course->post_author;
-
-		return $author_id > 0 ? $author_id : (int) get_post_field( 'post_author', $course_id );
 	}
 
 	/**
@@ -379,18 +383,18 @@ class NotificationService {
 				return;
 			}
 
-			$this->create(
-				'order_completed',
-				array(
-					// Buyer (0 for a guest order).
-					'user_id'  => $user_ids ? (int) reset( $user_ids ) : 0,
-					'order_id' => $order_id,
-				),
-				$recipient_ids,
-				array(
+			$this->create_notification(
+				[
+					'type'         => 'order_completed',
+					'payload'      => array(
+						// Buyer (0 for a guest order).
+						'user_id'  => $user_ids ? (int) reset( $user_ids ) : 0,
+						'order_id' => $order_id,
+					),
+					'receiver_ids' => $recipient_ids,
 					// Time suffix: each change to completed is a new event, hence a new message.
-					'event_key' => 'order_completed:' . $order_id . ':' . time(),
-				)
+					'event_key'    => 'order_completed:' . $order_id . ':' . time(),
+				]
 			);
 		} catch ( Exception $e ) {
 			LP_Debug::error_log( $e );
@@ -437,82 +441,72 @@ class NotificationService {
 	 * For an event that can repeat, put a time suffix in `event_key` to get a new message.
 	 *
 	 * Fires `learn-press/notification/created` after recipient attachment with
-	 * `( int $notification_id, int[] $inserted_user_ids, array $payload, string $type )`
-	 * only when at least one new recipient row was inserted.
+	 * `( int $notification_id, int[] $receiver_ids, array $payload, string $type )`
+	 * only when at least one new recipient row was inserted. `$receiver_ids` are all valid
+	 * recipients of this call; some may have been attached before.
 	 *
-	 * @param string               $type     Notification type slug (e.g. course_enrolled).
-	 * @param array<string, mixed> $payload  IDs the type needs, e.g. user_id, course_id.
-	 * @param array<int, mixed>    $user_ids Recipient user IDs.
-	 * @param array<string, mixed> $args     Optional: event_key, created_at.
+	 * @param array<string, mixed> $data Keys:
+	 *                                   - type (string): notification type slug (e.g. course_enrolled).
+	 *                                   - payload (array): IDs the type needs, e.g. user_id, course_id.
+	 *                                   - receiver_ids (int[]): recipient user IDs.
+	 *                                   - event_key (string, optional).
+	 *                                   - created_at (string, optional): UTC `Y-m-d H:i:s`.
 	 *
 	 * @return int Notification ID, or 0 when no valid recipients remain.
 	 * @throws Exception When type, payload, URLs, or optional args are invalid or DB fails.
 	 */
-	public function create( string $type, array $payload, array $user_ids, array $args = array() ): int {
-		$normalized_type    = $this->validate_type( $type );
-		$normalized_payload = $this->sanitize_data_tree( $payload );
-		if ( empty( $normalized_payload ) ) {
-			throw new Exception( 'Notification payload cannot be empty.' );
-		}
-
-		$event_key  = $this->validate_event_key( $args['event_key'] ?? null );
-		$created_at = $this->validate_optional_utc_datetime( $args['created_at'] ?? null, 'created_at' )
-			?? gmdate( LPDateTime::FORMAT_MYSQL );
-
-		$normalized_users = $this->sanitize_positive_ids( $user_ids );
-		if ( empty( $normalized_users ) ) {
-			return 0;
-		}
-
-		/**
-		 * Filter the data used to build the notification message model.
-		 *
-		 * Only `event_key` and `created_at` are read back (and validated); `type` is fixed.
-		 *
-		 * @param array<string, mixed> $message_data Keys: type, event_key, created_at.
-		 * @param array<string, mixed> $payload      Normalized payload.
-		 * @param int[]                $user_ids     Normalized recipient user IDs.
-		 * @param array<string, mixed> $args         Args passed to create().
-		 */
+	public function create_notification( array $data = [] ): int {
 		$message_data = apply_filters(
 			'learn-press/notification/message-data',
 			array(
-				'type'       => $normalized_type,
-				'event_key'  => $event_key,
-				'created_at' => $created_at,
+				'type'       => $data['type'] ?? '',
+				'event_key'  => $data['event_key'] ?? null,
+				'created_at' => $data['created_at'] ?? null,
+				'payload'    => $data['payload'] ?? [],
 			),
-			$normalized_payload,
-			$normalized_users,
-			$args
+			$data
 		);
 
 		if ( ! is_array( $message_data ) ) {
 			throw new Exception( 'Invalid notification message data.' );
 		}
 
-		$message = new NotificationMessageModel(
-			array(
-				'type'       => $normalized_type,
-				'event_key'  => $event_key,
-				'created_at' => $created_at,
-			)
-		);
+		$type               = $this->validate_type( $message_data['type'] ?? '' );
+		$normalized_payload = LP_Helper::sanitize_params_submitted( $message_data['payload'] ?? [] );
+		if ( empty( $normalized_payload ) ) {
+			throw new Exception( 'Notification payload cannot be empty.' );
+		}
+
+		$event_key  = $this->validate_event_key( $message_data['event_key'] ?? null );
+		$created_at = $this->validate_optional_utc_datetime(
+			$message_data['created_at'] ?? null,
+			'created_at'
+		) ?? gmdate( LPDateTime::FORMAT_MYSQL );
+
+		$normalized_users = $this->sanitize_positive_ids( (array) ( $data['receiver_ids'] ?? [] ) );
+		if ( empty( $normalized_users ) ) {
+			return 0;
+		}
+
+		$message = new NotificationMessageModel( compact( 'type', 'event_key', 'created_at' ) );
 		$message->set_payload_data( $normalized_payload );
 		$notification_id = $message->save()->get_notification_id();
 
-		$inserted_user_ids = NotificationUserDB::getInstance()->insert_recipients(
-			$notification_id,
-			$normalized_users,
-			$created_at
+		$inserted_count = NotificationUserDB::getInstance()->insert_recipients(
+			[
+				'notification_id' => $notification_id,
+				'receiver_ids'    => $normalized_users,
+				'created_at'      => $created_at,
+			]
 		);
 
-		if ( ! empty( $inserted_user_ids ) ) {
+		if ( $inserted_count > 0 ) {
 			do_action(
 				'learn-press/notification/created',
 				$notification_id,
-				$inserted_user_ids,
+				$normalized_users,
 				$normalized_payload,
-				$normalized_type
+				$type
 			);
 		}
 
@@ -836,7 +830,9 @@ class NotificationService {
 	 */
 	protected function validate_type( string $type ): string {
 		$trimmed = strtolower( trim( $type ) );
-		if ( '' === $trimmed || strlen( $trimmed ) > self::MAX_TYPE_LENGTH || ! preg_match( '/^[a-z0-9_.:-]+$/', $trimmed ) ) {
+		if ( '' === $trimmed
+			|| strlen( $trimmed ) > self::MAX_TYPE_LENGTH
+			|| ! preg_match( '/^[a-z0-9_.:-]+$/', $trimmed ) ) {
 			throw new Exception( 'Invalid notification type.' );
 		}
 
@@ -901,44 +897,6 @@ class NotificationService {
 		}
 
 		return $trimmed;
-	}
-
-	/**
-	 * Recursively normalize payload values so only JSON-safe scalars/arrays are stored.
-	 *
-	 * @param array<mixed> $data Raw data array.
-	 * @param int          $depth Recursion depth.
-	 *
-	 * @return array<mixed>
-	 * @throws Exception When nested depth is excessive or unsupported values are passed.
-	 */
-	protected function sanitize_data_tree( array $data, int $depth = 0 ): array {
-		if ( $depth > 5 ) {
-			throw new Exception( 'Notification payload data nesting exceeds maximum depth.' );
-		}
-
-		$result = array();
-		foreach ( $data as $key => $value ) {
-			$clean_key = is_int( $key ) ? $key : sanitize_text_field( (string) $key );
-			if ( null === $value || is_bool( $value ) || is_int( $value ) ) {
-				$result[ $clean_key ] = $value;
-			} elseif ( is_float( $value ) ) {
-				if ( is_nan( $value ) || is_infinite( $value ) ) {
-					throw new Exception( 'Invalid float in notification payload data.' );
-				}
-				$result[ $clean_key ] = $value;
-			} elseif ( is_string( $value ) ) {
-				$result[ $clean_key ] = function_exists( 'wp_check_invalid_utf8' )
-					? wp_check_invalid_utf8( $value, true )
-					: $value;
-			} elseif ( is_array( $value ) ) {
-				$result[ $clean_key ] = $this->sanitize_data_tree( $value, $depth + 1 );
-			} else {
-				throw new Exception( 'Unsupported value type in notification payload data.' );
-			}
-		}
-
-		return $result;
 	}
 
 	/**

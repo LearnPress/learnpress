@@ -9,6 +9,7 @@ use Brain\Monkey\Functions;
 use Exception;
 use LearnPress\Models\CourseModel;
 use LearnPress\Models\UserItems\UserCourseModel;
+use LearnPress\Models\UserModel;
 use LearnPress\Services\NotificationService;
 use LearnPress\Tests\Helpers\BrainMonkeyTestCase;
 use Mockery;
@@ -38,16 +39,16 @@ class TestableNotificationService extends NotificationService {
 		return $this->admin_ids;
 	}
 
-	public function create( string $type, array $payload, array $user_ids, array $args = array() ): int {
+	public function create_notification( array $data = [] ): int {
 		if ( $this->create_exception ) {
 			throw $this->create_exception;
 		}
 
 		$this->created[] = array(
-			'type'     => $type,
-			'payload'  => $payload,
-			'user_ids' => $user_ids,
-			'args'     => $args,
+			'type'     => $data['type'] ?? '',
+			'payload'  => $data['payload'] ?? array(),
+			'user_ids' => $data['receiver_ids'] ?? array(),
+			'args'     => array_intersect_key( $data, array_flip( array( 'event_key', 'created_at' ) ) ),
 		);
 
 		return 1;
@@ -66,6 +67,9 @@ class NotificationEventsTest extends BrainMonkeyTestCase {
 
 	/** @var CourseModel|false|null What CourseModel::find() returns. */
 	private $course = null;
+
+	/** @var int Author ID of $course: get_author_model() returns false when 0. */
+	private $author_id = 0;
 
 	/** @var array<string, int> user_item_id by "user:course". */
 	private $user_item_ids = array();
@@ -98,6 +102,9 @@ class NotificationEventsTest extends BrainMonkeyTestCase {
 		$course_class->shouldReceive( 'get_title' )->andReturn( 'PHP & MySQL' );
 		$course_class->shouldReceive( 'get_image_url' )->andReturn( 'https://example.com/course.jpg' );
 		$course_class->shouldReceive( 'get_permalink' )->andReturn( 'https://example.com/courses/php-mysql/' );
+		$course_class->shouldReceive( 'get_author_model' )->andReturnUsing(
+			fn() => $this->author_id > 0 ? new UserModel( array( 'ID' => $this->author_id ) ) : false
+		);
 
 		$user_course_class = Mockery::mock( 'overload:' . UserCourseModel::class );
 		$user_course_class->shouldReceive( 'find' )->andReturnUsing( fn( $user_id, $course_id ) => $this->find_user_course( $user_id, $course_id ) );
@@ -127,6 +134,7 @@ class NotificationEventsTest extends BrainMonkeyTestCase {
 	private function make_course( int $author_id = 42 ): CourseModel {
 		$course              = new CourseModel();
 		$course->post_author = $author_id;
+		$this->author_id     = $author_id;
 
 		return $course;
 	}
@@ -225,10 +233,14 @@ class NotificationEventsTest extends BrainMonkeyTestCase {
 
 	public function test_course_enrolled_by_admin_notifies_only_the_student(): void {
 		$service = $this->make_service();
-		// No author: the student is still notified.
+		// No author: skipped, even when added by an admin.
 		$this->course                = $this->make_course( 0 );
 		$this->user_item_ids['7:30'] = 88;
 		$this->manual                = array( '7:30' );
+		$service->on_course_enrolled( 0, 30, 7 );
+		$this->assertCount( 0, $service->created );
+
+		$this->course = $this->make_course();
 
 		// Assign tool (no order), then manual order.
 		$service->on_course_enrolled( 0, 30, 7 );
@@ -290,7 +302,7 @@ class NotificationEventsTest extends BrainMonkeyTestCase {
 		$service->on_course_enrolled( 55, 30, 7 );
 
 		$event_keys = array_column( array_column( $service->created, 'args' ), 'event_key' );
-		// Same event_key: create() reuses the message and attaches nobody new.
+		// Same event_key: create_notification() reuses the message and attaches nobody new.
 		$this->assertSame( array( 'course_enrolled:55:30:7', 'course_enrolled:55:30:7' ), $event_keys );
 	}
 

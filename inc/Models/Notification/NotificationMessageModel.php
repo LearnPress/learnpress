@@ -116,6 +116,20 @@ class NotificationMessageModel {
 	}
 
 	/**
+	 * Read one key from decoded `payload`.
+	 *
+	 * @param string $key
+	 * @param mixed  $default_value returned when key missing.
+	 *
+	 * @return mixed
+	 * @since 4.5.2
+	 * @version 1.0.0
+	 */
+	public function get_payload_data_by_key( string $key, $default_value = null ) {
+		return $this->get_payload_data()[ $key ] ?? $default_value;
+	}
+
+	/**
 	 * Set `payload` from an array. Does not save().
 	 *
 	 * @param array<string, mixed> $data Payload data.
