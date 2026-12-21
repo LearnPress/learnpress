@@ -345,10 +345,11 @@ class UserNotificationsTemplate {
 	 * Result count, bulk buttons, table and numbered pagination.
 	 *
 	 * @param NotificationUserModel[] $items Rows of the page.
-	 * @param array                   $query Sanitized query.
-	 * @param int                     $total Total matching rows.
+	 * @param array $query Sanitized query.
+	 * @param int $total Total matching rows.
 	 *
 	 * @return string
+	 * @throws Exception
 	 */
 	public static function html_table( array $items, array $query, int $total ): string {
 		$from = ( $query['paged'] - 1 ) * $query['per_page'] + 1;
@@ -432,7 +433,10 @@ class UserNotificationsTemplate {
 
 		$view = '' !== $url
 			? sprintf(
-				'<a class="lp-notification-item__main lp-button" href="%1$s" title="%2$s" aria-label="%2$s"><span class="lp-icon-eye" aria-hidden="true"></span></a>',
+				'<a class="lp-notification-item__main lp-button"
+					href="%1$s" title="%2$s" aria-label="%2$s">
+					<span class="lp-icon-eye" aria-hidden="true"></span>
+				</a>',
 				esc_url( $url, array( 'http', 'https' ) ),
 				esc_attr__( 'View', 'learnpress' )
 			)

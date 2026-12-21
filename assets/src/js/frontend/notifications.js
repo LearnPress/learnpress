@@ -435,7 +435,8 @@ export class Notifications {
 		}
 
 		state.stale = true;
-		el.querySelectorAll( Notifications.selectors.elRefresh ).forEach( ( btn ) => lpUtils.lpSetLoadingEl( btn, 1 ) );
+		el.querySelectorAll( Notifications.selectors.elRefresh )
+			.forEach( ( btn ) => lpUtils.lpSetLoadingEl( btn, 1 ) );
 		this.ensureList( el );
 		this.refreshCount( false );
 	}
