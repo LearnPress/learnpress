@@ -100,14 +100,13 @@ class NotificationUserDBTest extends BrainMonkeyTestCase {
 		$this->assertCount( 1, $this->wpdb->queries );
 	}
 
-	public function test_get_inbox_rows_joins_messages_and_applies_cursor(): void {
+	public function test_get_inbox_rows_joins_messages_and_clamps_limit(): void {
 		$db = NotificationUserDB::getInstance();
 
 		$this->assertSame( array(), $db->get_inbox_rows( 0 ) );
 		$this->assertSame( array(), $this->wpdb->queries );
 
-		// First page (before_id = 0) with clamped limit.
-		$db->get_inbox_rows( 7, 500, 0 );
+		$db->get_inbox_rows( 7, 500 );
 		$first_sql = $this->last_query();
 
 		$this->assertStringContainsString( 'FROM wp_learnpress_notification_users AS u', $first_sql );
@@ -115,24 +114,17 @@ class NotificationUserDBTest extends BrainMonkeyTestCase {
 		$this->assertStringContainsString( 'AND u.user_id = 7', $first_sql );
 		$this->assertStringNotContainsString( 'archived_at', $first_sql );
 		$this->assertStringNotContainsString( 'expires_at', $first_sql );
-		$this->assertStringNotContainsString( 'u.id <', $first_sql );
 		$this->assertStringContainsString( 'ORDER BY u.id DESC', $first_sql );
 		$this->assertStringContainsString( 'LIMIT 0, 100', $first_sql );
-
-		// Next cursor page (before_id = 250).
-		$db->get_inbox_rows( 7, 21, 250 );
-		$cursor_sql = $this->last_query();
-		$this->assertStringContainsString( 'AND u.id < 250', $cursor_sql );
-		$this->assertStringContainsString( 'LIMIT 0, 21', $cursor_sql );
 	}
 
 	public function test_get_inbox_rows_only_unread_adds_read_filter(): void {
 		$db = NotificationUserDB::getInstance();
 
-		$db->get_inbox_rows( 7, 21, 0 );
+		$db->get_inbox_rows( 7, 20 );
 		$this->assertStringNotContainsString( 'read_at IS NULL', $this->last_query() );
 
-		$db->get_inbox_rows( 7, 21, 0, true );
+		$db->get_inbox_rows( 7, 20, true );
 		$this->assertStringContainsString( 'AND u.read_at IS NULL', $this->last_query() );
 	}
 

@@ -514,23 +514,19 @@ class NotificationService {
 	}
 
 	/**
-	 * Get cursor-paginated inbox notifications for a user (newest first by recipient ID).
+	 * Get the newest inbox notifications of a user (newest first by recipient ID).
 	 *
 	 * Never reads `user_id` from `$args` so forged request params cannot cross user boundaries.
 	 *
 	 * @param int                  $user_id User ID.
-	 * @param array<string, mixed> $args    Optional: before_id (int), limit (int, 1..50), only_unread (bool).
+	 * @param array<string, mixed> $args    Optional: limit (int, 1..50), only_unread (bool).
 	 *
-	 * @return array{items: NotificationUserModel[], has_more: bool, next_cursor: int|null}
+	 * @return NotificationUserModel[]
 	 * @throws Exception
 	 */
 	public function get_list( int $user_id, array $args = array() ): array {
 		if ( $user_id <= 0 ) {
-			return array(
-				'items'       => array(),
-				'has_more'    => false,
-				'next_cursor' => null,
-			);
+			return array();
 		}
 
 		$limit = isset( $args['limit'] ) && is_numeric( $args['limit'] )
@@ -538,34 +534,12 @@ class NotificationService {
 			: self::DEFAULT_LIST_LIMIT;
 		$limit = max( 1, min( self::MAX_LIST_LIMIT, $limit ) );
 
-		$before_id = isset( $args['before_id'] ) && is_numeric( $args['before_id'] ) && (int) $args['before_id'] > 0
-			? (int) $args['before_id']
-			: 0;
-
-		$rows     = NotificationUserDB::getInstance()->get_inbox_rows(
-			$user_id,
-			$limit + 1,
-			$before_id,
-			! empty( $args['only_unread'] )
-		);
-		$has_more = count( $rows ) > $limit;
-
-		if ( $has_more ) {
-			$rows = array_slice( $rows, 0, $limit );
-		}
-
+		$rows  = NotificationUserDB::getInstance()->get_inbox_rows( $user_id, $limit, ! empty( $args['only_unread'] ) );
 		$items = array_map( array( self::class, 'item_from_row' ), $rows );
 
 		$this->prime_display_cache( $items );
 
-		$last_item   = ! empty( $items ) ? end( $items ) : null;
-		$next_cursor = $has_more && $last_item instanceof NotificationUserModel ? $last_item->get_id() : null;
-
-		return array(
-			'items'       => $items,
-			'has_more'    => $has_more,
-			'next_cursor' => $next_cursor,
-		);
+		return $items;
 	}
 
 	/**

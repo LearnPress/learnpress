@@ -32,7 +32,6 @@ defined( 'ABSPATH' ) || exit;
 class NotificationTemplate {
 	use Singleton;
 
-	const BADGE_CAP      = 99;
 	const POSITIONS      = array( 'bottom-left', 'bottom-right', 'top-left', 'top-right' );
 	const POSITION       = 'bottom-left';
 	const LIST_METHOD    = 'html_list_notifications';
@@ -300,11 +299,11 @@ class NotificationTemplate {
 	 * Inbox list callback for `load_content_via_ajax` (registered on allow-list).
 	 *
 	 * Personal data: user identity comes from the session, never from $args.
-	 * Cursor pagination uses the recipient row `before_id`.
+	 * Only the newest notifications; the "View All" page has the rest.
 	 *
-	 * @param array<string, mixed> $args Optional: before_id, filter. Page size is server-only.
+	 * @param array<string, mixed> $args Optional: filter. List size is server-only.
 	 *
-	 * @return stdClass { content, has_more, next_cursor, status?, message? }
+	 * @return stdClass { content, status?, message? }
 	 */
 	public static function html_list_notifications( array $args ): stdClass {
 		$response = new stdClass();
@@ -315,17 +314,16 @@ class NotificationTemplate {
 			}
 
 			$only_unread = 'unread' === ( $args['filter'] ?? '' );
-			$data        = NotificationService::instance()->get_list(
+			$items       = NotificationService::instance()->get_list(
 				get_current_user_id(),
 				array(
-					'before_id'   => isset( $args['before_id'] ) ? (int) $args['before_id'] : 0,
 					'limit'       => self::CALLBACK_LIMIT,
 					'only_unread' => $only_unread,
 				)
 			);
 
-			$response->content     = ! empty( $data['items'] )
-				? self::html_items( $data['items'] )
+			$response->content = ! empty( $items )
+				? self::html_items( $items )
 				: Template::print_message(
 					$only_unread
 						? __( 'You have no unread notifications.', 'learnpress' )
@@ -334,8 +332,6 @@ class NotificationTemplate {
 					false,
 					[ 'classes' => 'hidden-icon' ]
 				);
-			$response->has_more    = (bool) $data['has_more'];
-			$response->next_cursor = $data['next_cursor'];
 		} catch ( Throwable $e ) {
 			// LoadContentViaAjax shows `message` (not `content`) when status is error.
 			$response->status  = 'error';
@@ -626,17 +622,6 @@ class NotificationTemplate {
 			esc_attr( $icon ),
 			esc_attr( $pos )
 		);
-	}
-
-	/**
-	 * Badge label capped at BADGE_CAP ("99+").
-	 *
-	 * @param int $count Unread count.
-	 *
-	 * @return string
-	 */
-	public static function badge_label( int $count ): string {
-		return $count > self::BADGE_CAP ? self::BADGE_CAP . '+' : (string) max( 0, $count );
 	}
 
 	/**

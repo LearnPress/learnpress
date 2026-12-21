@@ -243,34 +243,27 @@ class NotificationTemplateTest extends BrainMonkeyTestCase {
 		$this->assertStringContainsString( 'learn-press-message error', $response->content );
 	}
 
-	public function test_list_callback_scopes_to_session_user_and_returns_cursor_metadata(): void {
+	public function test_list_callback_scopes_to_session_user_and_renders_items(): void {
 		$this->service->shouldReceive( 'get_list' )
 			->once()
 			->with(
 				7,
 				Mockery::on(
-					static fn( array $args ): bool => 50 === $args['before_id'] && 20 === $args['limit']
+					static fn( array $args ): bool => 20 === $args['limit'] && ! isset( $args['user_id'] )
 				)
 			)
 			->andReturn(
-				array(
-					'items'       => array( $this->make_item( 60, 600, true ), $this->make_item( 50, 500, false ) ),
-					'has_more'    => true,
-					'next_cursor' => 50,
-				)
+				array( $this->make_item( 60, 600, true ), $this->make_item( 50, 500, false ) )
 			);
 
-		// Forged args (user_id, limit) are never forwarded; before_id is cast to int.
+		// Forged args (user_id, limit) are never forwarded.
 		$response = NotificationTemplate::html_list_notifications(
 			array(
-				'before_id' => '50',
-				'user_id'   => 999,
-				'limit'     => 500,
+				'user_id' => 999,
+				'limit'   => 500,
 			)
 		);
 
-		$this->assertTrue( $response->has_more );
-		$this->assertSame( 50, $response->next_cursor );
 		$this->assertStringContainsString( 'lp-notifications__items', $response->content );
 		$this->assertStringContainsString( 'data-recipient-id="60"', $response->content );
 		$this->assertStringContainsString( 'lp-notification-item--unread', $response->content );
@@ -340,13 +333,7 @@ class NotificationTemplateTest extends BrainMonkeyTestCase {
 		$this->service->shouldReceive( 'get_list' )
 			->once()
 			->with( 7, Mockery::on( static fn( array $args ): bool => true === $args['only_unread'] ) )
-			->andReturn(
-				array(
-					'items'       => array(),
-					'has_more'    => false,
-					'next_cursor' => null,
-				)
-			);
+			->andReturn( array() );
 
 		$response = NotificationTemplate::html_list_notifications( array( 'filter' => 'unread' ) );
 		$this->assertStringContainsString( 'You have no unread notifications.', $response->content );
@@ -354,29 +341,15 @@ class NotificationTemplateTest extends BrainMonkeyTestCase {
 		$this->service->shouldReceive( 'get_list' )
 			->once()
 			->with( 7, Mockery::on( static fn( array $args ): bool => false === $args['only_unread'] ) )
-			->andReturn(
-				array(
-					'items'       => array(),
-					'has_more'    => false,
-					'next_cursor' => null,
-				)
-			);
+			->andReturn( array() );
 		NotificationTemplate::html_list_notifications( array( 'filter' => 'bogus' ) );
 	}
 
 	public function test_list_callback_empty_inbox_and_service_error(): void {
-		$this->service->shouldReceive( 'get_list' )->once()->andReturn(
-			array(
-				'items'       => array(),
-				'has_more'    => false,
-				'next_cursor' => null,
-			)
-		);
+		$this->service->shouldReceive( 'get_list' )->once()->andReturn( array() );
 
 		$response = NotificationTemplate::html_list_notifications( array() );
 		$this->assertStringContainsString( 'learn-press-message info', $response->content );
-		$this->assertFalse( $response->has_more );
-		$this->assertNull( $response->next_cursor );
 
 		$service2 = Mockery::mock( NotificationService::class );
 		$service2->shouldReceive( 'get_list' )->once()->andThrow( new \Exception( 'DB down' ) );
@@ -392,14 +365,6 @@ class NotificationTemplateTest extends BrainMonkeyTestCase {
 		$html = NotificationTemplate::html_items( array( $this->make_item( 60, 600, true ), 'not-a-model' ) );
 
 		$this->assertSame( 1, substr_count( $html, '<li ' ) );
-	}
-
-	public function test_badge_label_caps_at_99(): void {
-		$this->assertSame( '0', NotificationTemplate::badge_label( 0 ) );
-		$this->assertSame( '5', NotificationTemplate::badge_label( 5 ) );
-		$this->assertSame( '99', NotificationTemplate::badge_label( 99 ) );
-		$this->assertSame( '99+', NotificationTemplate::badge_label( 100 ) );
-		$this->assertSame( '99+', NotificationTemplate::badge_label( 1500 ) );
 	}
 
 	public function test_item_content_per_type_from_ids_with_fallbacks(): void {

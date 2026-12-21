@@ -115,7 +115,7 @@ export const listenElementCreated = ( callback ) => {
 };
 
 /**
- * Listen element created.
+ * Listen element ready.
  *
  * @param selector
  * @param callback

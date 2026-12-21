@@ -406,22 +406,15 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 		);
 	}
 
-	public function test_get_list_cursor_pagination_ignores_forged_args_and_stays_stable_under_arrivals_and_deletes(): void {
+	public function test_get_list_returns_newest_items_and_ignores_forged_args(): void {
 		$service = NotificationService::instance();
 
-		$this->assertSame(
-			array(
-				'items'       => array(),
-				'has_more'    => false,
-				'next_cursor' => null,
-			),
-			$service->get_list( 0, array( 'user_id' => 7 ) )
-		);
+		$this->assertSame( array(), $service->get_list( 0, array( 'user_id' => 7 ) ) );
 
-		// Page 1 with limit = 2 -> queries limit + 1 = 3 rows; ignores forged $args['user_id'] = 999.
+		// Ignores forged $args['user_id'] = 999.
 		$this->user_db->shouldReceive( 'get_inbox_rows' )
 			->once()
-			->with( 7, 3, 0, false )
+			->with( 7, 2, false )
 			->andReturn(
 				array(
 					(object) array(
@@ -442,68 +435,26 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 						'type'            => 'course_enrolled',
 						'payload'         => '{"version":1,"title":"N20"}',
 					),
-					(object) array(
-						'id'              => 10,
-						'notification_id' => 100,
-						'user_id'         => 7,
-						'read_at'         => '2026-12-02 10:05:00',
-						'created_at'      => '2026-12-02 10:01:00',
-						'type'            => 'course_enrolled',
-						'payload'         => '{"version":1,"title":"N10"}',
-					),
 				)
 			);
 
-		$page1 = $service->get_list(
+		$items = $service->get_list(
 			7,
 			array(
 				'limit'   => 2,
 				'user_id' => 999,
 			)
 		);
-		$this->assertCount( 2, $page1['items'] );
-		$this->assertTrue( $page1['has_more'] );
-		$this->assertSame( 20, $page1['next_cursor'] );
-		$this->assertSame( 30, $page1['items'][0]->get_id() );
-		$this->assertSame( 20, $page1['items'][1]->get_id() );
-
-		// Even if new item id=31 arrives and item id=30 is deleted before Page 2 loads,
-		// before_id = 20 fetches strictly < 20 without duplicating 20 or skipping 10!
-		$this->user_db->shouldReceive( 'get_inbox_rows' )
-			->once()
-			->with( 7, 3, 20, false )
-			->andReturn(
-				array(
-					(object) array(
-						'id'              => 10,
-						'notification_id' => 100,
-						'user_id'         => 7,
-						'read_at'         => '2026-12-02 10:05:00',
-						'created_at'      => '2026-12-02 10:01:00',
-						'type'            => 'course_enrolled',
-						'payload'         => '{"version":1,"title":"N10"}',
-					),
-				)
-			);
-
-		$page2 = $service->get_list(
-			7,
-			array(
-				'limit'     => 2,
-				'before_id' => $page1['next_cursor'],
-			)
-		);
-		$this->assertCount( 1, $page2['items'] );
-		$this->assertFalse( $page2['has_more'] );
-		$this->assertNull( $page2['next_cursor'] );
-		$this->assertSame( 10, $page2['items'][0]->get_id() );
+		$this->assertCount( 2, $items );
+		$this->assertSame( 30, $items[0]->get_id() );
+		$this->assertSame( 20, $items[1]->get_id() );
 	}
 
 	public function test_get_list_only_unread_and_count_inbox(): void {
 		$service = NotificationService::instance();
 
-		$this->user_db->shouldReceive( 'get_inbox_rows' )->once()->with( 7, 21, 0, true )->andReturn( array() );
-		$this->assertSame( array(), $service->get_list( 7, array( 'only_unread' => true ) )['items'] );
+		$this->user_db->shouldReceive( 'get_inbox_rows' )->once()->with( 7, 20, true )->andReturn( array() );
+		$this->assertSame( array(), $service->get_list( 7, array( 'only_unread' => true ) ) );
 
 		$this->user_db->shouldReceive( 'count_inbox' )->once()->with( 7 )->andReturn(
 			array(

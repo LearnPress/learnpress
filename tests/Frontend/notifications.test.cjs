@@ -8,12 +8,15 @@ const { JSDOM } = require( 'jsdom' );
 
 const read = ( file ) => fs.readFileSync( path.resolve( __dirname, '../../', file ), 'utf8' );
 const utils = read( 'assets/src/js/utils.js' );
-// Real eventHandlers from utils.js; other utils.js helpers are stubbed in the context.
+// Real eventHandlers, resetForm and listenElementCreated from utils.js; other utils.js helpers are stubbed in the context.
 const events = utils
 	.slice( utils.indexOf( 'export const eventHandlers =' ), utils.indexOf( '/**\n * Debounce' ) )
 	.replace( 'export const', 'const' );
 const resetForm = utils
 	.slice( utils.indexOf( 'export const resetForm =' ), utils.indexOf( '/**\n * Event trigger' ) )
+	.replace( 'export const', 'const' );
+const listenCreated = utils
+	.slice( utils.indexOf( 'export const listenElementCreated =' ), utils.indexOf( '/**\n * Listen element ready' ) )
 	.replace( 'export const', 'const' );
 // Strip ESM syntax for vm eval.
 const profileSource = read( 'assets/src/js/frontend/user-notifications-manager.js' )
@@ -27,7 +30,8 @@ const managerOnlySource = events + resetForm + '\nlpUtils.eventHandlers = eventH
 const source =
 	events +
 	resetForm +
-	'\nlpUtils.eventHandlers = eventHandlers;\nlpUtils.resetForm = resetForm;\n' +
+	listenCreated +
+	'\nlpUtils.eventHandlers = eventHandlers;\nlpUtils.resetForm = resetForm;\nlpUtils.listenElementCreated = listenElementCreated;\n' +
 	'{\n' + profileSource + '\nglobalThis.UserNotifications = UserNotifications;\n}\n{\n' +
 	read( 'assets/src/js/frontend/notifications.js' )
 		.replace( /^export /gm, '' ) // strip ESM exports for vm eval
@@ -65,8 +69,7 @@ const ITEMS = ( ids, unread = true ) =>
 				`<a class="lp-notification-item__main" href="http://localhost/n/${ id }/">Item ${ id }</a>` +
 				`<div class="lp-notification-item__actions">` +
 				`<a href="#" role="button" class="lp-notification-item__mark-read"></a>` +
-				`<a href="#" role="button" class="lp-notification-item__mark-unread"></a>` +
-				`<a href="#" role="button" class="lp-notification-item__delete"></a></div></li>`
+				`<a href="#" role="button" class="lp-notification-item__mark-unread"></a></div></li>`
 		)
 		.join( '' ) }</ul>`;
 
@@ -98,7 +101,6 @@ function setup( t, { html = '', responses = [], code = source, globals = {} } ) 
 		},
 	};
 
-	const observed = [];
 	// Confirm dialog stub: tests set `dialog.confirm` and read `dialog.asked`.
 	const dialog = { confirm: true, asked: [] };
 	const context = {
@@ -120,34 +122,14 @@ function setup( t, { html = '', responses = [], code = source, globals = {} } ) 
 		setTimeout: () => 0, // real polling interval never fires in tests
 		clearTimeout: () => {},
 		MutationObserver: dom.window.MutationObserver,
-		IntersectionObserver: class {
-			constructor( cb ) {
-				this.cb = cb;
-				observed.push( this );
-			}
-			observe( el ) {
-				this.el = el;
-			}
-			unobserve( el ) {
-				if ( this.el === el ) {
-					this.el = undefined;
-				}
-			}
-			trigger() {
-				this.cb( [ { isIntersecting: true, target: this.el } ] );
-			}
-		},
 		...globals,
 	};
 	context.window.lpAJAXG = lpAJAXG;
-	context.window.IntersectionObserver = context.IntersectionObserver;
 	vm.createContext( context );
 	vm.runInContext( code, context );
 
-	return { dom, calls, lpNotifications: context.lpNotifications, observed, context };
+	return { dom, calls, lpNotifications: context.lpNotifications, context };
 }
-
-const range = ( from, n ) => Array.from( { length: n }, ( _, i ) => from - i );
 
 const flush = () => new Promise( ( r ) => setTimeout( r, 0 ) );
 const click = ( el ) =>
@@ -197,7 +179,7 @@ test( 'closed dropdown fires no list request; first open fetches first page', as
 		html: BELL_HTML( 'a' ),
 		responses: [
 			{ status: 'success', data: { count: 3 } },
-			{ status: 'success', data: { content: ITEMS( [ 30, 29 ] ), has_more: false, next_cursor: 29 } },
+			{ status: 'success', data: { content: ITEMS( [ 30, 29 ] ) } },
 		],
 	} );
 
@@ -212,60 +194,10 @@ test( 'closed dropdown fires no list request; first open fetches first page', as
 	assert.equal( listCalls.length, 1 );
 	assert.equal( listCalls[ 0 ].callback.class, 'LearnPress\\TemplateHooks\\Notification\\NotificationTemplate' );
 	assert.equal( listCalls[ 0 ].callback.method, 'html_list_notifications' );
-	assert.equal( listCalls[ 0 ].args.before_id, undefined );
 
 	const dropdown = dom.window.document.querySelector( '.lp-notifications__dropdown' );
 	assert.equal( dropdown.hidden, false );
 	assert.equal( dropdown.querySelectorAll( '.lp-notification-item' ).length, 2 );
-} );
-
-test( 'sentinel intersection fetches next page with before_id cursor', async ( t ) => {
-	const ids1 = Array.from( { length: 20 }, ( _, i ) => 100 - i );
-	const { dom, calls, lpNotifications, observed } = setup( t, {
-		html: BELL_HTML( 'a' ),
-		responses: [
-			{ status: 'success', data: { count: 1 } },
-			{ status: 'success', data: { content: ITEMS( ids1 ), has_more: true, next_cursor: 81 } },
-			{ status: 'success', data: { content: ITEMS( [ 80 ] ), has_more: false, next_cursor: null } },
-		],
-	} );
-
-	lpNotifications.init();
-	await flush();
-	click( dom.window.document.querySelector( '.lp-notifications__bell' ) );
-	await flush();
-
-	assert.equal( observed.length, 1, 'sentinel observed once has_more' );
-	observed[ 0 ].trigger();
-	await flush();
-
-	const listCalls = calls.filter( ( c ) => c.callback?.method === 'html_list_notifications' );
-	assert.equal( listCalls.length, 2 );
-	assert.equal( listCalls[ 1 ].args.before_id, 81 );
-	assert.equal(
-		dom.window.document.querySelectorAll( '.lp-notification-item' ).length,
-		21
-	);
-} );
-
-test( 'has_more false stops pagination — no further requests', async ( t ) => {
-	const { calls, lpNotifications, observed } = setup( t, {
-		html: BELL_HTML( 'a' ),
-		responses: [
-			{ status: 'success', data: { count: 0 } },
-			{ status: 'success', data: { content: ITEMS( [ 5 ] ), has_more: false, next_cursor: null } },
-		],
-	} );
-
-	lpNotifications.init();
-	await flush();
-	lpNotifications.ensureList(
-		lpNotifications.instances.keys().next().value
-	);
-	await flush();
-
-	assert.equal( observed[ 0 ]?.el, undefined, 'no sentinel when has_more is false' );
-	assert.equal( calls.length, 2 );
 } );
 
 test( 'count increase invalidates loaded list and refetches when open', async ( t ) => {
@@ -273,9 +205,9 @@ test( 'count increase invalidates loaded list and refetches when open', async ( 
 		html: BELL_HTML( 'a' ),
 		responses: [
 			{ status: 'success', data: { count: 1 } },
-			{ status: 'success', data: { content: ITEMS( [ 9 ] ), has_more: false, next_cursor: 9 } },
+			{ status: 'success', data: { content: ITEMS( [ 9 ] ) } },
 			{ status: 'success', data: { count: 3 } },
-			{ status: 'success', data: { content: ITEMS( [ 12, 11, 9 ] ), has_more: false, next_cursor: 9 } },
+			{ status: 'success', data: { content: ITEMS( [ 12, 11, 9 ] ) } },
 		],
 	} );
 
@@ -315,7 +247,7 @@ test( 'empty first page shows empty state', async ( t ) => {
 		html: BELL_HTML( 'a' ),
 		responses: [
 			{ status: 'success', data: { count: 0 } },
-			{ status: 'success', data: { content: '<div class="lp-message info">Empty</div>', has_more: false, next_cursor: null } },
+			{ status: 'success', data: { content: '<div class="lp-message info">Empty</div>' } },
 		],
 	} );
 
@@ -332,7 +264,7 @@ test( 'outside click closes an open dropdown', async ( t ) => {
 		html: BELL_HTML( 'a' ),
 		responses: [
 			{ status: 'success', data: { count: 0 } },
-			{ status: 'success', data: { content: ITEMS( [ 1 ] ), has_more: false } },
+			{ status: 'success', data: { content: ITEMS( [ 1 ] ) } },
 		],
 	} );
 
@@ -358,7 +290,7 @@ test( 'mark-read waits for the server: button loading, then read state and serve
 		html: BELL_HTML( 'a' ),
 		responses: [
 			{ status: 'success', data: { count: 2 } },
-			{ status: 'success', data: { content: ITEMS( [ 9, 8 ] ), has_more: false } },
+			{ status: 'success', data: { content: ITEMS( [ 9, 8 ] ) } },
 			held,
 		],
 	} );
@@ -390,7 +322,7 @@ test( 'mark-read failure leaves DOM and badge unchanged', async ( t ) => {
 		html: BELL_HTML( 'a' ),
 		responses: [
 			{ status: 'success', data: { count: 1 } },
-			{ status: 'success', data: { content: ITEMS( [ 9 ] ), has_more: false } },
+			{ status: 'success', data: { content: ITEMS( [ 9 ] ) } },
 			{ status: 'error', message: 'Nope' },
 		],
 	} );
@@ -409,58 +341,12 @@ test( 'mark-read failure leaves DOM and badge unchanged', async ( t ) => {
 	assert.equal( doc.querySelector( '.lp-notifications__badge' ).textContent, '1' );
 } );
 
-test( 'delete removes item across instances and updates badge', async ( t ) => {
-	const { dom, lpNotifications } = setup( t, {
-		html: BELL_HTML( 'a' ),
-		responses: [
-			{ status: 'success', data: { count: 2 } },
-			{ status: 'success', data: { content: ITEMS( [ 9, 8 ] ), has_more: false } },
-			{ status: 'success', data: { id: 9, count: 1 } },
-		],
-	} );
-
-	lpNotifications.init();
-	await flush();
-	click( dom.window.document.querySelector( '.lp-notifications__bell' ) );
-	await flush();
-
-	const doc = dom.window.document;
-	click( doc.querySelectorAll( '.lp-notification-item__delete' )[ 0 ] );
-	await flush();
-
-	assert.equal( doc.querySelectorAll( '.lp-notification-item' ).length, 1 );
-	assert.equal( doc.querySelector( '.lp-notifications__badge' ).textContent, '1' );
-} );
-
-test( 'delete failure keeps the item', async ( t ) => {
-	const { dom, lpNotifications } = setup( t, {
-		html: BELL_HTML( 'a' ),
-		responses: [
-			{ status: 'success', data: { count: 1 } },
-			{ status: 'success', data: { content: ITEMS( [ 9 ] ), has_more: false } },
-			new Error( 'network' ),
-		],
-	} );
-
-	lpNotifications.init();
-	await flush();
-	click( dom.window.document.querySelector( '.lp-notifications__bell' ) );
-	await flush();
-
-	const doc = dom.window.document;
-	click( doc.querySelector( '.lp-notification-item__delete' ) );
-	await flush();
-
-	assert.equal( doc.querySelectorAll( '.lp-notification-item' ).length, 1 );
-	assert.equal( doc.querySelector( '.lp-notifications__badge' ).textContent, '1' );
-} );
-
 test( 'mark-all-read clears every unread item and zeroes badges', async ( t ) => {
 	const { dom, calls, lpNotifications } = setup( t, {
 		html: BELL_HTML( 'a' ),
 		responses: [
 			{ status: 'success', data: { count: 2 } },
-			{ status: 'success', data: { content: ITEMS( [ 9, 8 ] ), has_more: false } },
+			{ status: 'success', data: { content: ITEMS( [ 9, 8 ] ) } },
 			{ status: 'success', data: { marked: 2, count: 0 } },
 		],
 	} );
@@ -485,7 +371,7 @@ test( 'Escape closes open dropdown and returns focus to the bell', async ( t ) =
 		html: BELL_HTML( 'a' ),
 		responses: [
 			{ status: 'success', data: { count: 0 } },
-			{ status: 'success', data: { content: ITEMS( [ 1 ] ), has_more: false } },
+			{ status: 'success', data: { content: ITEMS( [ 1 ] ) } },
 		],
 	} );
 
@@ -521,14 +407,37 @@ test( 'dynamically added bell registers and shares count state', async ( t ) => 
 	assert.equal( badge.textContent, '4' );
 } );
 
+test( 'moved bell keeps its loaded list', async ( t ) => {
+	const { dom, calls, lpNotifications } = setup( t, {
+		html: BELL_HTML( 'a' ) + '<div id="mobile-menu"></div>',
+		responses: [
+			{ status: 'success', data: { count: 1 } },
+			{ status: 'success', data: { content: ITEMS( [ 9 ] ) } },
+		],
+	} );
+	const doc = dom.window.document;
+	const bell = doc.querySelector( '[data-notification-instance]' );
+
+	lpNotifications.init();
+	await flush();
+	lpNotifications.setOpen( bell, true );
+	await flush();
+
+	doc.querySelector( '#mobile-menu' ).append( bell );
+	await flush();
+	lpNotifications.setOpen( bell, true );
+	await flush();
+	assert.equal( calls.length, 2, 'list not fetched again after the move' );
+} );
+
 test( 'stale refetch renders the new first page (not an empty list)', async ( t ) => {
 	const { dom, lpNotifications } = setup( t, {
 		html: BELL_HTML( 'a' ),
 		responses: [
 			{ status: 'success', data: { count: 1 } },
-			{ status: 'success', data: { content: ITEMS( [ 9 ] ), has_more: false } },
+			{ status: 'success', data: { content: ITEMS( [ 9 ] ) } },
 			{ status: 'success', data: { count: 3 } },
-			{ status: 'success', data: { content: ITEMS( [ 12, 11, 9 ] ), has_more: false } },
+			{ status: 'success', data: { content: ITEMS( [ 12, 11, 9 ] ) } },
 		],
 	} );
 
@@ -545,78 +454,34 @@ test( 'stale refetch renders the new first page (not an empty list)', async ( t 
 	assert.deepEqual( ids, [ '12', '11', '9' ] );
 } );
 
-test( 'sentinel sits inside the scroll list and keeps paging past page 2', async ( t ) => {
-	const { dom, calls, lpNotifications, observed } = setup( t, {
-		html: BELL_HTML( 'a' ),
-		responses: [
-			{ status: 'success', data: { count: 0 } },
-			{ status: 'success', data: { content: ITEMS( range( 100, 20 ) ), has_more: true } },
-			{ status: 'success', data: { content: ITEMS( range( 80, 20 ) ), has_more: true } },
-			{ status: 'success', data: { content: ITEMS( [ 60 ] ), has_more: false } },
-		],
+test( 'tab switched while the list loads: reloads with the new filter once that fetch ends', async ( t ) => {
+	let releaseAll;
+	const all = new Promise( ( r ) => {
+		releaseAll = () => r( { status: 'success', data: { content: ITEMS( [ 9, 8 ] ) } } );
 	} );
-
-	lpNotifications.init();
-	await flush();
-	click( dom.window.document.querySelector( '.lp-notifications__bell' ) );
-	await flush();
-
-	const list = dom.window.document.querySelector( '.lp-notifications__list' );
-	assert.equal( list.lastElementChild.className, 'lp-notifications__sentinel' );
-
-	observed[ 0 ].trigger();
-	await flush();
-	assert.equal( list.lastElementChild.className, 'lp-notifications__sentinel', 'sentinel stays last' );
-	assert.ok( observed[ 0 ].el, 'sentinel re-observed after page 2' );
-
-	observed[ 0 ].trigger();
-	await flush();
-
-	const listCalls = calls.filter( ( c ) => c.callback?.method === 'html_list_notifications' );
-	assert.deepEqual( listCalls.map( ( c ) => c.args.before_id ), [ undefined, 81, 61 ] );
-	assert.equal( list.querySelectorAll( '.lp-notification-item' ).length, 41 );
-	assert.equal(
-		dom.window.document.querySelectorAll( '[data-notification-instance]' ).length,
-		1,
-		'sentinel is not mistaken for an instance'
-	);
-} );
-
-test( 'new arrival during a page fetch reloads the list once that fetch ends', async ( t ) => {
-	let releasePage2;
-	const page2 = new Promise( ( r ) => {
-		releasePage2 = () => r( { status: 'success', data: { content: ITEMS( [ 80 ] ), has_more: false } } );
-	} );
-	const { dom, calls, lpNotifications, observed } = setup( t, {
+	const { dom, calls, lpNotifications } = setup( t, {
 		html: BELL_HTML( 'a' ),
 		responses: [
 			{ status: 'success', data: { count: 1 } },
-			{ status: 'success', data: { content: ITEMS( range( 100, 20 ) ), has_more: true } },
-			page2, // held until the poll below has landed
-			{ status: 'success', data: { count: 2 } }, // poll lands while page 2 is in flight
-			{ status: 'success', data: { content: ITEMS( [ 101, 100 ] ), has_more: false } },
+			all,
+			{ status: 'success', data: { content: ITEMS( [ 9 ] ) } },
 		],
 	} );
 
 	lpNotifications.init();
 	await flush();
 	click( dom.window.document.querySelector( '.lp-notifications__bell' ) );
-	await flush();
-
-	observed[ 0 ].trigger(); // page 2 request starts (loading)
-	lpNotifications.refreshCount(); // count 1 → 2 while page 2 is still loading
-	await flush();
-	releasePage2();
+	lpNotifications.setFilter( dom.window.document.querySelector( '[data-notification-instance]' ), 'unread' );
+	releaseAll();
 	await flush();
 	await flush();
 
 	const listCalls = calls.filter( ( c ) => c.callback?.method === 'html_list_notifications' );
-	assert.equal( listCalls.length, 3, 'list reloaded after page 2 finished' );
-	assert.equal( listCalls[ 2 ].args.before_id, undefined, 'reload starts from the first page' );
+	assert.deepEqual( listCalls.map( ( c ) => c.args.filter ), [ undefined, 'unread' ] );
 	const ids = [ ...dom.window.document.querySelectorAll( '.lp-notification-item' ) ].map(
 		( li ) => li.dataset.recipientId
 	);
-	assert.deepEqual( ids, [ '101', '100' ] );
+	assert.deepEqual( ids, [ '9' ] );
 } );
 
 test( 'poll sent before a mark-read does not undo it or reload the list', async ( t ) => {
@@ -628,7 +493,7 @@ test( 'poll sent before a mark-read does not undo it or reload the list', async 
 		html: BELL_HTML( 'a' ),
 		responses: [
 			{ status: 'success', data: { count: 3 } },
-			{ status: 'success', data: { content: ITEMS( [ 3, 2, 1 ] ), has_more: false } },
+			{ status: 'success', data: { content: ITEMS( [ 3, 2, 1 ] ) } },
 			poll,
 			{ status: 'success', data: { id: 3, count: 2 } },
 		],
@@ -651,30 +516,13 @@ test( 'poll sent before a mark-read does not undo it or reload the list', async 
 	assert.equal( dom.window.document.querySelectorAll( '.lp-notification-item' ).length, 3 );
 } );
 
-test( 'has_more false on a full page stops paging (no sentinel)', async ( t ) => {
-	const { dom, lpNotifications, observed } = setup( t, {
-		html: BELL_HTML( 'a' ),
-		responses: [
-			{ status: 'success', data: { count: 0 } },
-			{ status: 'success', data: { content: ITEMS( range( 100, 20 ) ), has_more: false } },
-		],
-	} );
-
-	lpNotifications.init();
-	await flush();
-	click( dom.window.document.querySelector( '.lp-notifications__bell' ) );
-	await flush();
-
-	assert.equal( observed[ 0 ]?.el, undefined, 'exactly 20 items with has_more false is the end' );
-} );
-
 test( 'failed mutation shows the server message', async ( t ) => {
 	const { dom, lpNotifications } = setup( t, {
 		html: BELL_HTML( 'a' ),
 		responses: [
 			{ status: 'success', data: { count: 1 } },
-			{ status: 'success', data: { content: ITEMS( [ 3 ] ), has_more: false } },
-			{ status: 'error', message: 'Could not delete the notification.' },
+			{ status: 'success', data: { content: ITEMS( [ 3 ] ) } },
+			{ status: 'error', message: 'Could not update the notification.' },
 		],
 	} );
 
@@ -682,12 +530,12 @@ test( 'failed mutation shows the server message', async ( t ) => {
 	await flush();
 	click( dom.window.document.querySelector( '.lp-notifications__bell' ) );
 	await flush();
-	click( dom.window.document.querySelector( '.lp-notification-item__delete' ) );
+	click( dom.window.document.querySelector( '.lp-notification-item__mark-read' ) );
 	await flush();
 
 	const error = dom.window.document.querySelector( '.lp-notifications__error' );
 	assert.equal( error.classList.contains( 'lp-hidden' ), false );
-	assert.equal( error.textContent, 'Could not delete the notification.' );
+	assert.equal( error.textContent, 'Could not update the notification.' );
 } );
 
 test( 'window focus right after a refresh is skipped; later focus refreshes', async ( t ) => {
@@ -716,7 +564,7 @@ test( 'mark-unread: button loading, unread class + server count on success; fail
 		html: BELL_HTML( 'a' ),
 		responses: [
 			{ status: 'success', data: { count: 0 } },
-			{ status: 'success', data: { content: ITEMS( [ 9, 8 ], false ), has_more: false } },
+			{ status: 'success', data: { content: ITEMS( [ 9, 8 ], false ) } },
 			{ status: 'success', data: { id: 9, count: 1 } },
 			{ status: 'error', message: 'Nope' },
 		],
@@ -881,7 +729,7 @@ const openWithItems = async ( t, items, extra = [] ) => {
 		html: BELL_HTML( 'a' ),
 		responses: [
 			{ status: 'success', data: { count: 2 } },
-			{ status: 'success', data: { content: items, has_more: false } },
+			{ status: 'success', data: { content: items } },
 			...extra,
 		],
 	} );
@@ -920,6 +768,28 @@ test( 'clicking an unread item link marks it read, then follows the link', async
 	await flush();
 	assert.equal( doc.querySelectorAll( '.lp-notification-item--unread' ).length, 1 );
 	assert.deepEqual( env.navigated, [ 'http://localhost/n/9/' ] );
+} );
+
+test( 'second action on an item is ignored while its request runs (bell and table)', async ( t ) => {
+	const pendingForever = new Promise( () => {} );
+	const markReads = ( calls ) => calls.filter( ( c ) => c.action === 'notification_mark_read' ).length;
+
+	const env = await openWithItems( t, ITEMS( [ 9 ] ), [ pendingForever ] );
+	const doc = env.dom.window.document;
+	click( doc.querySelector( '.lp-notification-item__mark-read' ) );
+	click( doc.querySelector( '.lp-notification-item__mark-read' ) );
+	clickLink( doc, 9, { ctrlKey: true } );
+	assert.equal( markReads( env.calls ), 1 );
+
+	const { context, calls } = setup( t, {
+		html: `<div class="lp-user-notifications">${ ITEMS( [ 9 ] ) }</div>`,
+		code: managerOnlySource,
+		responses: [ pendingForever ],
+	} );
+	new context.UserNotifications().init();
+	click( context.document.querySelector( '.lp-notification-item__mark-read' ) );
+	click( context.document.querySelector( '.lp-notification-item__mark-read' ) );
+	assert.equal( markReads( calls ), 1 );
 } );
 
 test( 'item link: new-tab click marks read without blocking; read item navigates normally', async ( t ) => {
@@ -965,7 +835,7 @@ test( 'item link: slow mark-read still follows the link after the timeout', asyn
 
 test( 'refresh button refetches the list from page 1 and resyncs the badge', async ( t ) => {
 	const env = await openWithItems( t, ITEMS( [ 9, 8 ] ), [
-		{ status: 'success', data: { content: ITEMS( [ 12, 11 ] ), has_more: false } },
+		{ status: 'success', data: { content: ITEMS( [ 12, 11 ] ) } },
 		{ status: 'success', data: { count: 3 } },
 	] );
 	const doc = env.dom.window.document;
@@ -976,7 +846,6 @@ test( 'refresh button refetches the list from page 1 and resyncs the badge', asy
 
 	const listCalls = env.calls.filter( ( c ) => c.callback?.method === 'html_list_notifications' );
 	assert.equal( listCalls.length, 2 );
-	assert.ok( ! listCalls[ 1 ].args?.before_id, 'page 1, no cursor' );
 	const ids = [ ...doc.querySelectorAll( '.lp-notification-item' ) ].map( ( el ) => el.dataset.recipientId );
 	assert.deepEqual( ids, [ '12', '11' ], 'old items replaced' );
 	assert.equal( env.calls.filter( ( c ) => c.action === 'notification_count' ).length, 2 );
@@ -1017,8 +886,8 @@ test( 'tabs show All/Unread counts and switch the list filter', async ( t ) => {
 		html: BELL_HTML( 'a' ),
 		responses: [
 			{ status: 'success', data: { count: 2, total: 5 } },
-			{ status: 'success', data: { content: ITEMS( [ 9, 8 ] ), has_more: false } },
-			{ status: 'success', data: { content: ITEMS( [ 9 ] ), has_more: false } },
+			{ status: 'success', data: { content: ITEMS( [ 9, 8 ] ) } },
+			{ status: 'success', data: { content: ITEMS( [ 9 ] ) } },
 			{ status: 'success', data: { id: 9, count: 1, total: 4 } },
 		],
 	} );
@@ -1043,11 +912,11 @@ test( 'tabs show All/Unread counts and switch the list filter', async ( t ) => {
 	assert.equal( unreadTab.getAttribute( 'aria-selected' ), 'true' );
 	assert.equal( doc.querySelectorAll( '.lp-notification-item' ).length, 1, 'list replaced' );
 
-	// Same tab again: no reload. Delete response updates both counts.
+	// Same tab again: no reload. A mutation response updates both counts.
 	click( unreadTab );
 	await flush();
 	assert.equal( env.calls.filter( ( c ) => c.callback?.method === 'html_list_notifications' ).length, 2 );
-	click( doc.querySelector( '.lp-notification-item__delete' ) );
+	click( doc.querySelector( '.lp-notification-item__mark-read' ) );
 	await flush();
 	assert.equal( count( 'all' ), '(4)' );
 	assert.equal( count( 'unread' ), '(1)' );
@@ -1056,7 +925,7 @@ test( 'tabs show All/Unread counts and switch the list filter', async ( t ) => {
 test( 'href="#" controls never navigate; Space activates them', async ( t ) => {
 	const env = setup( t, {
 		html: BELL_HTML( 'a' ),
-		responses: [ { status: 'success', data: { count: 0, total: 0 } }, { status: 'success', data: { content: '', has_more: false } } ],
+		responses: [ { status: 'success', data: { count: 0, total: 0 } }, { status: 'success', data: { content: '' } } ],
 	} );
 	env.lpNotifications.init();
 	await flush();

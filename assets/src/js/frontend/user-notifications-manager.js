@@ -150,7 +150,7 @@ export class UserNotifications {
 		e.stopPropagation();
 		const link = args.target.closest( selectors.elItemLink );
 		const item = link.closest( selectors.elItem );
-		if ( ! item || ! isUnread( item ) || item.dataset.pending ) {
+		if ( ! item || ! isUnread( item ) || item.hasAttribute( 'data-pending' ) ) {
 			return;
 		}
 
@@ -225,7 +225,7 @@ export class UserNotifications {
 	 */
 	runItemAction( item, btn, action, onSuccess, onDone = null ) {
 		const recipientId = toInt( item.dataset.recipientId );
-		if ( ! recipientId || item.dataset.pending ) {
+		if ( ! recipientId || item.hasAttribute( 'data-pending' ) ) {
 			return;
 		}
 

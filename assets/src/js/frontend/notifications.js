@@ -3,8 +3,8 @@
  *
  * One count poller drives every bell badge on the page. Dropdown lists load
  * lazily on first open. The user's notifications table is standalone: ./user-notifications-manager.js.
- * Pagination uses the recipient `before_id` cursor via
- * IntersectionObserver. Item/header actions show lp-button `loading` until the server answers.
+ * A dropdown shows only the newest notifications; "View All" leads to the rest.
+ * Item/header actions show lp-button `loading` until the server answers.
  *
  * Uses window.lpAJAXG.fetchAJAX (provided by the 'lp-load-ajax' dependency) so the
  * X-LP-Nonce-Invalid refresh/retry flow applies to cached pages automatically.
@@ -14,10 +14,8 @@ import * as lpUtils from 'lpAssetsJsPath/utils.js';
 const CLASS_ITEM = 'lp-notification-item';
 const CLASS_ITEM_UNREAD = 'lp-notification-item--unread';
 const CLASS_ITEM_MARK_READ = 'lp-notification-item__mark-read';
-const CLASS_SENTINEL = 'lp-notifications__sentinel';
 
 const BADGE_CAP = 99;
-const LIST_LIMIT = 20;
 const POLL_INTERVAL = 60000;
 const POLL_MAX_BACKOFF = POLL_INTERVAL * 5;
 const REFRESH_MIN_GAP = 2000; // focus + visibilitychange fire together on tab return
@@ -28,7 +26,6 @@ const ACTION_COUNT = 'notification_count';
 const ACTION_MARK_READ = 'notification_mark_read';
 const ACTION_MARK_UNREAD = 'notification_mark_unread';
 const ACTION_MARK_ALL = 'notification_mark_all_read';
-const ACTION_DELETE = 'notification_delete';
 
 const toInt = ( value ) => Math.max( 0, parseInt( value, 10 ) || 0 );
 
@@ -55,17 +52,6 @@ const itemsFor = ( recipientId ) => [
  */
 const listTarget = ( listEl ) => listEl.querySelector( '.lp-target' ) || listEl;
 
-/**
- * Last recipient id in a list — the `before_id` cursor for the next page.
- *
- * @param {Element} listEl
- * @return {number} recipient id
- */
-const lastRecipientId = ( listEl ) => {
-	const items = listEl.querySelectorAll( `.${ CLASS_ITEM }[data-recipient-id]` );
-	return items.length ? toInt( items[ items.length - 1 ].dataset.recipientId ) : 0;
-};
-
 export class Notifications {
 	static selectors = {
 		elDocument: 'html',
@@ -86,7 +72,6 @@ export class Notifications {
 		elItemLink: `a.${ CLASS_ITEM }__main`,
 		elItemMarkRead: `.${ CLASS_ITEM_MARK_READ }`,
 		elItemReadToggle: `.${ CLASS_ITEM_MARK_READ }, .${ CLASS_ITEM }__mark-unread`,
-		elItemDelete: `.${ CLASS_ITEM }__delete`,
 		elControlNoLink: '[data-notification-instance] a[href="#"]',
 		elControlRole: '[data-notification-instance] a[role="button"], [data-notification-instance] a[role="tab"]',
 	};
@@ -106,7 +91,6 @@ export class Notifications {
 		this.lastRefreshAt = 0;
 		// Bumped by every mutation: a poll sent before it carries a pre-mutation count.
 		this.mutationSeq = 0;
-		this.sentinelObserver = null;
 		this.permissionAsked = false;
 	}
 
@@ -116,8 +100,8 @@ export class Notifications {
 			return; // Singleton, or nothing to drive.
 		}
 
-		this.initSentinelObserver(); // before registering instances
-		document.querySelectorAll( elInstance ).forEach( ( el ) => this.registerInstance( el ) );
+		document.querySelectorAll( elInstance )
+			.forEach( ( el ) => this.registerInstance( el ) );
 		this.initDomObserver();
 		this.events();
 		this.refreshCount();
@@ -130,7 +114,6 @@ export class Notifications {
 			{ selector: selectors.elControlNoLink, callBack: this.preventControlLink.bind( this ) },
 			{ selector: selectors.elBell, callBack: this.toggleDropdown.bind( this ) },
 			{ selector: selectors.elItemReadToggle, callBack: this.clickReadToggle.bind( this ) },
-			{ selector: selectors.elItemDelete, callBack: this.clickDelete.bind( this ) },
 			{ selector: selectors.elMarkAll, callBack: this.clickMarkAll.bind( this ) },
 			{ selector: selectors.elTab, callBack: this.clickTab.bind( this ) },
 			{ selector: selectors.elRefresh, callBack: this.clickRefresh.bind( this ) },
@@ -171,14 +154,6 @@ export class Notifications {
 		const item = btn.closest( Notifications.selectors.elItem );
 		if ( item ) {
 			this.setReadState( item, btn.classList.contains( CLASS_ITEM_MARK_READ ), btn );
-		}
-	}
-
-	clickDelete( args ) {
-		const btn = args.target.closest( Notifications.selectors.elItemDelete );
-		const item = btn.closest( Notifications.selectors.elItem );
-		if ( item ) {
-			this.deleteItem( item, btn );
 		}
 	}
 
@@ -225,7 +200,7 @@ export class Notifications {
 		const { selectors } = Notifications;
 		const link = args.target.closest( selectors.elItemLink );
 		const item = link.closest( selectors.elItem );
-		if ( ! item || ! isUnread( item ) || item.dataset.pending ) {
+		if ( ! item || ! isUnread( item ) || item.hasAttribute( 'data-pending' ) ) {
 			return;
 		}
 
@@ -286,7 +261,6 @@ export class Notifications {
 			loaded: false,
 			stale: false,
 			loading: false,
-			hasMore: true,
 			listEl: el.querySelector( selectors.elList ),
 			loadingEl: el.querySelector( selectors.elLoading ),
 			errorEl: el.querySelector( selectors.elError ),
@@ -331,45 +305,15 @@ export class Notifications {
 		} );
 	}
 
-	initSentinelObserver() {
-		if ( 'undefined' === typeof IntersectionObserver ) {
-			return;
-		}
-
-		this.sentinelObserver = new IntersectionObserver( ( entries ) => {
-			entries.forEach( ( entry ) => {
-				const el = entry.isIntersecting && entry.target.closest( Notifications.selectors.elWrap );
-				if ( el ) {
-					this.fetchListPage( el );
-				}
-			} );
-		} );
-	}
-
-	// Widgets/blocks rendered after init register themselves; removed ones are dropped.
+	// Widgets/blocks rendered after init register themselves.
 	initDomObserver() {
-		if ( 'undefined' === typeof MutationObserver ) {
-			return;
-		}
-
 		const { elInstance } = Notifications.selectors;
-		const forEachInstance = ( nodes, callBack ) =>
-			nodes.forEach( ( node ) => {
-				if ( 1 !== node.nodeType ) {
-					return;
-				}
-				if ( node.matches( elInstance ) ) {
-					callBack( node );
-				}
-				node.querySelectorAll( elInstance ).forEach( callBack );
-			} );
-
-		new MutationObserver( ( mutations ) => {
-			mutations.forEach( ( mutation ) => {
-				forEachInstance( mutation.addedNodes, ( el ) => this.registerInstance( el ) );
-				forEachInstance( mutation.removedNodes, ( el ) => this.instances.delete( el ) );
-			} );
-		} ).observe( document.body || document.documentElement, { childList: true, subtree: true } );
+		lpUtils.listenElementCreated( ( node ) => {
+			if ( node.matches( elInstance ) ) {
+				this.registerInstance( node );
+			}
+			node.querySelectorAll( elInstance ).forEach( ( el ) => this.registerInstance( el ) );
+		} );
 	}
 
 	// ---------------------------------------------------------------------
@@ -377,7 +321,7 @@ export class Notifications {
 	// ---------------------------------------------------------------------
 
 	/**
-	 * Load the first page of a list that is not loaded yet or is stale.
+	 * Load a list that is not loaded yet or is stale.
 	 *
 	 * @param {Element} el
 	 */
@@ -390,128 +334,55 @@ export class Notifications {
 		if ( state.stale ) {
 			listTarget( state.listEl ).innerHTML = '';
 		}
-		// Cleared list = first page again; applyListPage only fills when !loaded.
-		Object.assign( state, { hasMore: true, loaded: false, stale: false } );
-		this.fetchListPage( el );
+		Object.assign( state, { loaded: false, stale: false } );
+		this.fetchList( el );
 	}
 
-	fetchListPage( el ) {
+	fetchList( el ) {
 		const state = this.instances.get( el );
-		if ( ! state || state.loading || ! state.hasMore ) {
-			return;
-		}
-
 		// TemplateAJAX .lp-target holds the request data (args + callback).
 		const elTarget = state.listEl?.querySelector( '.lp-target[data-send]' );
 		if ( ! elTarget ) {
 			return;
 		}
 
-		const { selectors } = Notifications;
-		// Instance removed (or re-registered) while the request ran: drop the response.
-		const isCurrent = () => this.instances.get( el ) === state;
-
 		state.loading = true;
 		lpUtils.lpShowHideEl( state.loadingEl, 1 );
 
 		const dataSend = window.lpAJAXG.getDataSetCurrent( elTarget );
 		const args = { ...dataSend.args };
-		delete args.before_id;
-		delete args.filter;
 		if ( 'unread' === state.filter ) {
 			args.filter = 'unread';
-		}
-		const beforeId = lastRecipientId( state.listEl );
-		if ( beforeId ) {
-			args.before_id = beforeId;
 		}
 
 		window.lpAJAXG.fetchAJAX(
 			{ ...dataSend, args },
 			{
 				success: ( response ) => {
-					if ( ! isCurrent() ) {
-						return;
-					}
-
 					const { status, data } = response;
 					if ( 'success' !== status ) {
 						this.showError( el, response.message );
 						return;
 					}
 
-					const added = this.applyListPage( state, data.content );
+					// The items <ul> or the server's empty message.
+					listTarget( state.listEl ).innerHTML = data.content ?? '';
 					state.loaded = true;
-					// Trust the server's has_more; guess from page size for callbacks that omit it.
-					state.hasMore = 'boolean' === typeof data.has_more ? data.has_more : added >= LIST_LIMIT;
-
 					lpUtils.lpShowHideEl( state.errorEl, 0 );
-					if ( state.hasMore && state.listEl.querySelector( selectors.elItem ) ) {
-						this.ensureSentinel( state.listEl );
-					}
 				},
-				error: () => {
-					if ( isCurrent() ) {
-						this.showError( el );
-					}
-				},
+				error: () => this.showError( el ),
 				completed: () => {
-					el.querySelectorAll( selectors.elRefresh ).forEach( ( btn ) => lpUtils.lpSetLoadingEl( btn, 0 ) );
-					if ( ! isCurrent() ) {
-						return;
-					}
-
+					el.querySelectorAll( Notifications.selectors.elRefresh )
+						.forEach( ( btn ) => lpUtils.lpSetLoadingEl( btn, 0 ) );
 					state.loading = false;
 					lpUtils.lpShowHideEl( state.loadingEl, 0 );
-					// New arrivals while this page loaded: ensureList skipped them, reload now.
+					// Tab switched while this list loaded: ensureList skipped it, reload now.
 					if ( state.stale && this.isOpen( el ) ) {
 						this.ensureList( el );
 					}
 				},
 			}
 		);
-	}
-
-	/**
-	 * Append one fetched page to the list; the first page replaces the list content.
-	 *
-	 * @param {Object} state   instance state
-	 * @param {string} content page HTML
-	 * @return {number} items added
-	 */
-	applyListPage( state, content = '' ) {
-		const tmp = document.createElement( 'div' );
-		tmp.innerHTML = content;
-		const newItems = tmp.querySelectorAll( Notifications.selectors.elItem );
-		const itemsEl = state.listEl.querySelector( '.lp-notifications__items' );
-
-		if ( newItems.length && itemsEl ) {
-			itemsEl.append( ...newItems );
-		} else if ( ! state.loaded ) {
-			// First page: the items <ul> or the server's empty message.
-			listTarget( state.listEl ).innerHTML = content;
-		}
-
-		return newItems.length;
-	}
-
-	/**
-	 * Sentinel lives at the end of the scrollable list (so overflow clipping hides
-	 * it until scrolled into view) and is re-observed after each page: observe()
-	 * on an already-observed target never fires again while it stays visible.
-	 *
-	 * @param {Element} listEl
-	 */
-	ensureSentinel( listEl ) {
-		let sentinel = listEl.querySelector( `:scope > .${ CLASS_SENTINEL }` );
-		if ( ! sentinel ) {
-			sentinel = document.createElement( 'div' );
-			sentinel.className = CLASS_SENTINEL;
-		}
-		listEl.append( sentinel ); // keep it last, after newly appended pages
-
-		this.sentinelObserver?.unobserve( sentinel );
-		this.sentinelObserver?.observe( sentinel );
 	}
 
 	/**
@@ -532,7 +403,7 @@ export class Notifications {
 	}
 
 	/**
-	 * Tab click: switch the list filter and reload it from page 1.
+	 * Tab click: switch the list filter and reload it.
 	 *
 	 * @param {Element} el
 	 * @param {string}  filter 'all' | 'unread'
@@ -553,7 +424,7 @@ export class Notifications {
 	}
 
 	/**
-	 * Refresh button: refetch the list from page 1 and resync the badge.
+	 * Refresh button: refetch the list and resync the badge.
 	 *
 	 * @param {Element} el
 	 */
@@ -579,7 +450,7 @@ export class Notifications {
 			if ( ! state.loaded || ( onlyEmpty && state.listEl.querySelector( Notifications.selectors.elItem ) ) ) {
 				return;
 			}
-			Object.assign( state, { stale: true, hasMore: true } );
+			state.stale = true;
 			// Dropdowns only refetch when open.
 			if ( this.isOpen( el ) ) {
 				this.ensureList( el );
@@ -622,17 +493,16 @@ export class Notifications {
 	}
 
 	/**
-	 * Run one item action; every rendered copy of the item is locked until it finishes.
+	 * Mark one notification read / unread; every rendered copy is locked until the request finishes.
 	 *
 	 * @param {Element}       item
-	 * @param {Element|null}  btn       clicked button
-	 * @param {string}        action    AJAX action
-	 * @param {Function}      onSuccess ( copies ) => void
-	 * @param {Function|null} onDone    called when the request finishes (success or failure)
+	 * @param {boolean}       read   true: mark read, false: mark unread
+	 * @param {Element|null}  btn    clicked button, shows loading
+	 * @param {Function|null} onDone called when the request finishes (success or failure)
 	 */
-	runItemAction( item, btn, action, onSuccess, onDone = null ) {
+	setReadState( item, read, btn = null, onDone = null ) {
 		const recipientId = toInt( item.dataset.recipientId );
-		if ( ! recipientId || item.dataset.pending ) {
+		if ( ! recipientId || item.hasAttribute( 'data-pending' ) || isUnread( item ) !== read ) {
 			return;
 		}
 
@@ -641,50 +511,15 @@ export class Notifications {
 
 		setPending( true );
 		this.mutate(
-			{ action, id: recipientId },
+			{ action: read ? ACTION_MARK_READ : ACTION_MARK_UNREAD, id: recipientId },
 			btn,
-			() => onSuccess( itemsFor( recipientId ) ),
+			() => itemsFor( recipientId ).forEach( ( el ) => applyRead( el, read ) ),
 			() => {
 				setPending( false );
 				onDone?.();
 			},
 			item
 		);
-	}
-
-	/**
-	 * Mark one notification read / unread across all rendered copies.
-	 *
-	 * @param {Element}       item
-	 * @param {boolean}       read   true: mark read, false: mark unread
-	 * @param {Element|null}  btn    clicked button, shows loading
-	 * @param {Function|null} onDone called when the request finishes (success or failure)
-	 */
-	setReadState( item, read, btn = null, onDone = null ) {
-		if ( isUnread( item ) !== read ) {
-			return;
-		}
-
-		this.runItemAction(
-			item,
-			btn,
-			read ? ACTION_MARK_READ : ACTION_MARK_UNREAD,
-			( copies ) => copies.forEach( ( el ) => applyRead( el, read ) ),
-			onDone
-		);
-	}
-
-	/**
-	 * Delete one notification: removed everywhere once the server confirms.
-	 *
-	 * @param {Element}      item
-	 * @param {Element|null} btn  clicked button, shows loading
-	 */
-	deleteItem( item, btn = null ) {
-		this.runItemAction( item, btn, ACTION_DELETE, ( copies ) => {
-			copies.forEach( ( el ) => el.remove() );
-			this.invalidateLists( true );
-		} );
 	}
 
 	/**
@@ -842,8 +677,7 @@ export class Notifications {
 		this.pollDelay = failed ? Math.min( this.pollDelay * 2, POLL_MAX_BACKOFF ) : POLL_INTERVAL;
 
 		this.pollTimer = setTimeout( () => {
-			if ( this.instances.size
-				&& ( 'visible' === document.visibilityState || this.canShowOSNotification() ) ) {
+			if ( 'visible' === document.visibilityState || this.canShowOSNotification() ) {
 				this.refreshCount();
 			} else {
 				this.schedulePoll( false );

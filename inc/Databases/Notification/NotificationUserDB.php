@@ -175,18 +175,16 @@ class NotificationUserDB extends DataBase {
 	}
 
 	/**
-	 * Fetch inbox rows for a user, ordered newest-first by recipient ID
-	 * with cursor pagination (`u.id < before_id`).
+	 * Fetch the newest inbox rows for a user, ordered by recipient ID.
 	 *
 	 * @param int  $user_id     User ID.
 	 * @param int  $limit       Maximum rows to fetch (clamped to 1..100).
-	 * @param int  $before_id   Cursor recipient ID (`0` = first page).
 	 * @param bool $only_unread Only unread rows (the "Unread" tab).
 	 *
 	 * @return object[]
 	 * @throws Exception
 	 */
-	public function get_inbox_rows( int $user_id, int $limit = 20, int $before_id = 0, bool $only_unread = false ): array {
+	public function get_inbox_rows( int $user_id, int $limit = 20, bool $only_unread = false ): array {
 		if ( $user_id <= 0 ) {
 			return array();
 		}
@@ -210,10 +208,6 @@ class NotificationUserDB extends DataBase {
 			'm.event_key',
 			'm.created_at AS message_created_at',
 		);
-
-		if ( $before_id > 0 ) {
-			$filter->where[] = $this->wpdb->prepare( 'AND u.id < %d', $before_id );
-		}
 
 		$filter->order_by        = 'u.id';
 		$filter->order           = FilterBase::ORDER_DESC;

@@ -91,7 +91,7 @@ $lp-noti-pad: 16px;
 		border-radius: $border-radius-global;
 		background: $color-white;
 		box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-		max-height: 620px;
+		max-height: min(620px, calc(100vh - 120px));
 
 		// Not on [hidden]: display would override the attribute.
 		&:not([hidden]) {
@@ -270,10 +270,6 @@ $lp-noti-pad: 16px;
 			color: $color-primary;
 			text-decoration: underline;
 		}
-	}
-
-	&__sentinel {
-		height: 1px;
 	}
 
 	// Small screens: full-width sheet whatever the position (same specificity as the
