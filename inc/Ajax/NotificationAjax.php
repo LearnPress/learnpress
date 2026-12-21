@@ -53,8 +53,18 @@ class NotificationAjax extends AbstractAjax {
 			$counts           = NotificationService::instance()->count_inbox( get_current_user_id() );
 			$response->status = 'success';
 			$response->data   = array(
-				'count' => $counts['unread'],
-				'total' => $counts['total'],
+				'count'   => $counts['unread'],
+				'total'   => $counts['total'],
+				'message' => sprintf(
+					/* translators: %d: number of unread notifications. */
+					_n(
+						'You have %d unread notification',
+						'You have %d unread notifications',
+						(int) $counts['unread'],
+						'learnpress'
+					),
+					(int) $counts['unread']
+				),
 			);
 		} catch ( Throwable $e ) {
 			$response->message = $e->getMessage();

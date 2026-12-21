@@ -22,6 +22,7 @@ const POLL_INTERVAL = 60000;
 const POLL_MAX_BACKOFF = POLL_INTERVAL * 5;
 const REFRESH_MIN_GAP = 2000; // focus + visibilitychange fire together on tab return
 const LINK_READ_TIMEOUT = 1500; // max wait for mark-read before following an item link
+const OS_NOTIFICATION_TAG = 'lp-notifications'; // one OS notification at a time, across tabs
 
 const ACTION_COUNT = 'notification_count';
 const ACTION_MARK_READ = 'notification_mark_read';
@@ -106,6 +107,7 @@ export class Notifications {
 		// Bumped by every mutation: a poll sent before it carries a pre-mutation count.
 		this.mutationSeq = 0;
 		this.sentinelObserver = null;
+		this.permissionAsked = false;
 	}
 
 	init() {
@@ -157,6 +159,7 @@ export class Notifications {
 	}
 
 	toggleDropdown( args ) {
+		this.askOSPermission();
 		const el = args.target.closest( Notifications.selectors.elWrap );
 		if ( el ) {
 			this.setOpen( el, ! this.isOpen( el ) );
@@ -767,8 +770,11 @@ export class Notifications {
 					if ( mutationAtStart === this.mutationSeq ) {
 						const previous = this.unreadCount;
 						this.setCounts( data );
-						if ( invalidate && null !== previous && this.unreadCount > previous ) {
-							this.invalidateLists();
+						if ( null !== previous && this.unreadCount > previous ) {
+							this.showOSNotification( data.message );
+							if ( invalidate ) {
+								this.invalidateLists();
+							}
 						}
 					}
 					this.schedulePoll( false );
@@ -776,6 +782,46 @@ export class Notifications {
 				error: () => this.schedulePoll( true ),
 			}
 		);
+	}
+
+	// ---------------------------------------------------------------------
+	// OS notification (Notification API)
+	// ---------------------------------------------------------------------
+
+	/** Ask once per page, inside the bell click gesture (browsers block prompts without one). */
+	askOSPermission() {
+		if ( this.permissionAsked || 'undefined' === typeof Notification || 'default' !== Notification.permission ) {
+			return;
+		}
+
+		this.permissionAsked = true;
+		// Old Safari: callback form, returns undefined.
+		Notification.requestPermission()?.catch( () => {} );
+	}
+
+	canShowOSNotification() {
+		return 'undefined' !== typeof Notification && 'granted' === Notification.permission;
+	}
+
+	/**
+	 * Skipped while the user is on the page: the badge already shows the new count.
+	 *
+	 * @param {string} message server text, pluralized for the new unread count
+	 */
+	showOSNotification( message ) {
+		if ( ! message || document.hasFocus() || ! this.canShowOSNotification() ) {
+			return;
+		}
+
+		try {
+			const notice = new Notification( message, { tag: OS_NOTIFICATION_TAG } );
+			notice.onclick = () => {
+				window.focus();
+				notice.close();
+			};
+		} catch ( e ) {
+			// Android Chrome: the constructor throws (needs a service worker); the badge still shows.
+		}
 	}
 
 	/** Refresh on tab/window return, skipping a duplicate request fired within REFRESH_MIN_GAP. */
@@ -786,7 +832,8 @@ export class Notifications {
 	}
 
 	/**
-	 * Schedule the next poll: back off exponentially after failures, poll only while visible.
+	 * Schedule the next poll: back off exponentially after failures. A hidden tab polls only
+	 * when it can show an OS notification.
 	 *
 	 * @param {boolean} failed
 	 */
@@ -795,7 +842,8 @@ export class Notifications {
 		this.pollDelay = failed ? Math.min( this.pollDelay * 2, POLL_MAX_BACKOFF ) : POLL_INTERVAL;
 
 		this.pollTimer = setTimeout( () => {
-			if ( 'visible' === document.visibilityState && this.instances.size ) {
+			if ( this.instances.size
+				&& ( 'visible' === document.visibilityState || this.canShowOSNotification() ) ) {
 				this.refreshCount();
 			} else {
 				this.schedulePoll( false );

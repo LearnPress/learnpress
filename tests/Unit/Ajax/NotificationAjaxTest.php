@@ -146,6 +146,15 @@ class NotificationAjaxTest extends BrainMonkeyTestCase {
 		$this->assertSame( 'success', $this->sent->status );
 		$this->assertSame( 5, $this->sent->data['count'] );
 		$this->assertSame( 10, $this->sent->data['total'], 'All tab count' );
+		$this->assertSame( 'You have 5 unread notifications', $this->sent->data['message'] );
+	}
+
+	public function test_notification_count_message_is_singular_for_one(): void {
+		$this->service->shouldReceive( 'count_inbox' )->once()->with( 7 )->andReturn( array( 'total' => 3, 'unread' => 1 ) );
+
+		( new NotificationAjax() )->notification_count();
+
+		$this->assertSame( 'You have 1 unread notification', $this->sent->data['message'] );
 	}
 
 	public function test_notification_mark_read_success_and_forged_id(): void {

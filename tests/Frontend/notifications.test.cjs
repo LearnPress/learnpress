@@ -73,7 +73,7 @@ const ITEMS = ( ids, unread = true ) =>
 /**
  * @param {object} opts html, responses: array of {status, data} or Error for fetchAJAX queue.
  */
-function setup( t, { html = '', responses = [], code = source } ) {
+function setup( t, { html = '', responses = [], code = source, globals = {} } ) {
 	const dom = new JSDOM( html, { url: 'http://localhost/' } );
 	t.after( () => dom.window.close() );
 
@@ -137,6 +137,7 @@ function setup( t, { html = '', responses = [], code = source } ) {
 				this.cb( [ { isIntersecting: true, target: this.el } ] );
 			}
 		},
+		...globals,
 	};
 	context.window.lpAJAXG = lpAJAXG;
 	context.window.IntersectionObserver = context.IntersectionObserver;
@@ -749,6 +750,130 @@ test( 'mark-unread: button loading, unread class + server count on success; fail
 	await flush();
 	assert.equal( doc.querySelectorAll( '.lp-notification-item--unread' ).length, 1 );
 	assert.equal( doc.querySelector( '.lp-notifications__badge' ).textContent, '1' );
+} );
+
+const fakeNotification = ( permission ) => {
+	const shown = [];
+	const asked = [];
+	class FakeNotification {
+		constructor( title, options ) {
+			shown.push( { title, options } );
+		}
+		close() {}
+	}
+	FakeNotification.permission = permission;
+	FakeNotification.requestPermission = () => {
+		asked.push( true );
+		return Promise.resolve( 'granted' );
+	};
+	return { FakeNotification, shown, asked };
+};
+
+test( 'OS notification: shown with the server message only when the unread count rises', async ( t ) => {
+	const { FakeNotification, shown } = fakeNotification( 'granted' );
+	const { lpNotifications } = setup( t, {
+		html: BELL_HTML( 'a' ),
+		responses: [
+			{ status: 'success', data: { count: 1, message: 'You have 1 unread notification' } },
+			{ status: 'success', data: { count: 3, message: 'You have 3 unread notifications' } },
+			{ status: 'success', data: { count: 2, message: 'You have 2 unread notifications' } },
+		],
+		globals: { Notification: FakeNotification },
+	} );
+
+	lpNotifications.init();
+	await flush();
+	assert.equal( shown.length, 0, 'first count is the baseline' );
+
+	lpNotifications.refreshCount();
+	await flush();
+	assert.equal( shown.length, 1 );
+	assert.equal( shown[ 0 ].title, 'You have 3 unread notifications' );
+	assert.equal( shown[ 0 ].options.tag, 'lp-notifications' );
+
+	lpNotifications.refreshCount();
+	await flush();
+	assert.equal( shown.length, 1, 'no notification when the count drops' );
+} );
+
+test( 'OS notification: nothing shown without permission', async ( t ) => {
+	const { FakeNotification, shown } = fakeNotification( 'denied' );
+	const { lpNotifications } = setup( t, {
+		html: BELL_HTML( 'a' ),
+		responses: [
+			{ status: 'success', data: { count: 1, message: 'm1' } },
+			{ status: 'success', data: { count: 3, message: 'm3' } },
+		],
+		globals: { Notification: FakeNotification },
+	} );
+
+	lpNotifications.init();
+	await flush();
+	lpNotifications.refreshCount();
+	await flush();
+	assert.equal( shown.length, 0 );
+} );
+
+test( 'OS notification: nothing shown while the page has focus', async ( t ) => {
+	const { FakeNotification, shown } = fakeNotification( 'granted' );
+	const { dom, lpNotifications } = setup( t, {
+		html: BELL_HTML( 'a' ),
+		responses: [
+			{ status: 'success', data: { count: 1, message: 'm1' } },
+			{ status: 'success', data: { count: 3, message: 'm3' } },
+		],
+		globals: { Notification: FakeNotification },
+	} );
+	dom.window.document.hasFocus = () => true;
+
+	lpNotifications.init();
+	await flush();
+	lpNotifications.refreshCount();
+	await flush();
+	assert.equal( shown.length, 0 );
+	assert.equal( dom.window.document.querySelector( '.lp-notifications__badge' ).textContent, '3' );
+} );
+
+test( 'hidden tab: polls and notifies with permission, stays quiet without it', async ( t ) => {
+	for ( const [ permission, expectedCalls, expectedShown ] of [ [ 'granted', 2, 1 ], [ 'default', 1, 0 ] ] ) {
+		const { FakeNotification, shown } = fakeNotification( permission );
+		const timers = [];
+		const { dom, calls, lpNotifications } = setup( t, {
+			html: BELL_HTML( 'a' ),
+			responses: [
+				{ status: 'success', data: { count: 1, message: 'm1' } },
+				{ status: 'success', data: { count: 2, message: 'm2' } },
+			],
+			globals: { Notification: FakeNotification, setTimeout: ( fn ) => timers.push( fn ) },
+		} );
+		Object.defineProperty( dom.window.document, 'visibilityState', { value: 'hidden' } );
+
+		lpNotifications.init();
+		await flush();
+		timers.pop()(); // The poll timer fires.
+		await flush();
+
+		assert.equal( calls.length, expectedCalls, permission );
+		assert.equal( shown.length, expectedShown, permission );
+		assert.ok( timers.length, 'next poll scheduled' );
+	}
+} );
+
+test( 'OS notification: first bell click asks permission once', async ( t ) => {
+	const { FakeNotification, asked } = fakeNotification( 'default' );
+	const { dom, lpNotifications } = setup( t, {
+		html: BELL_HTML( 'a' ),
+		responses: [ { status: 'success', data: { count: 0 } } ],
+		globals: { Notification: FakeNotification },
+	} );
+
+	lpNotifications.init();
+	await flush();
+	const bell = dom.window.document.querySelector( '.lp-notifications__bell' );
+	click( bell );
+	click( bell );
+	await flush();
+	assert.equal( asked.length, 1 );
 } );
 
 const openWithItems = async ( t, items, extra = [] ) => {

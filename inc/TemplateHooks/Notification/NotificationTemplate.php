@@ -207,16 +207,14 @@ class NotificationTemplate {
 
 		$instance_id = 'lp-notifications-' . uniqid();
 		$dropdown    = $args['dropdown'] ?? true;
-		$position    = in_array( $args['position'] ?? '', self::POSITIONS, true ) ? $args['position'] : self::POSITION;
+		$position    = in_array( $args['position'] ?? '', self::POSITIONS, true )
+			? $args['position']
+			: self::POSITION;
 
 		$components = array(
 			'wrapper' => sprintf(
-				'<div class="lp-notifications"
-					data-notification-instance="%1$s"
-					data-msg="%2$s">',
-				esc_attr( $instance_id ),
-				/* translators: %d: number of unread notifications. */
-				esc_attr__( 'You have %d unread notifications', 'learnpress' )
+				'<div class="lp-notifications" data-notification-instance="%1$s">',
+				esc_attr( $instance_id )
 			),
 			'bell'    => sprintf(
 				'<a href="#" role="button"
