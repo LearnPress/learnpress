@@ -9,11 +9,14 @@ use Brain\Monkey\Functions;
 use Exception;
 use LearnPress\Databases\Notification\NotificationMessageDB;
 use LearnPress\Databases\Notification\NotificationUserDB;
+use LearnPress\Filters\Notification\NotificationUserFilter;
 use LearnPress\Services\NotificationService;
 use LearnPress\Tests\Helpers\BrainMonkeyTestCase;
+use Mockery;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use ReflectionClass;
+use ReflectionProperty;
 
 if ( ! class_exists( 'LP_Debug', false ) ) {
 	eval( 'class LP_Debug { public static $logged = array(); public static function error_log( $e ) { self::$logged[] = $e->getMessage(); } }' );
@@ -42,8 +45,13 @@ class FakeUserDB extends NotificationUserDB {
 		return count( $ids );
 	}
 
-	public function get_by_id( int $id ) {
-		return $this->row_by_id[ $id ] ?? null;
+	public function get_user_notifications( NotificationUserFilter $filter, int &$total_rows = 0 ) {
+		$row = $this->row_by_id[ $filter->id ] ?? null;
+
+		$this->wpdb = Mockery::mock();
+		$this->wpdb->shouldReceive( 'get_row' )->andReturn( $row && $row->user_id === $filter->user_id ? $row : null );
+
+		return 'SQL';
 	}
 
 	public function delete( int $user_id, int $id ): int {
@@ -129,6 +137,20 @@ class NotificationMaintenanceTest extends BrainMonkeyTestCase {
 			->newInstanceWithoutConstructor();
 		$this->service->user_db    = $this->user_db;
 		$this->service->message_db = $this->message_db;
+		$this->set_user_db_singleton( $this->user_db );
+	}
+
+	protected function tearDown(): void {
+		$this->set_user_db_singleton( null );
+		parent::tearDown();
+	}
+
+	private function set_user_db_singleton( ?NotificationUserDB $instance ): void {
+		$prop = new ReflectionProperty( NotificationUserDB::class, '_instance' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$prop->setAccessible( true );
+		}
+		$prop->setValue( null, $instance );
 	}
 
 	private function row( int $id, int $notification_id ) {
@@ -226,8 +248,9 @@ class NotificationMaintenanceTest extends BrainMonkeyTestCase {
 		$this->user_db->single_delete_result = 0;
 
 		$this->assertFalse( $this->service->delete( 7, 30 ) );
-		// Unknown row: no delete query at all.
+		// Unknown row, or another user's: no delete query at all.
 		$this->assertFalse( $this->service->delete( 7, 31 ) );
+		$this->assertFalse( $this->service->delete( 8, 30 ) );
 		$this->assertCount( 1, $this->user_db->single_deletes );
 		$this->assertNull( $this->message_db->orphan_among_arg );
 		$this->assertEmpty( $this->message_db->deleted_msg_ids );

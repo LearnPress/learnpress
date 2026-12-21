@@ -59,9 +59,10 @@ class NotificationUserDB extends DataBase {
 			$filter->collection_alias = 'u';
 		}
 
+		$alias = $filter->collection_alias;
+
 		if ( empty( $filter->only_fields ) ) {
 			$filter->fields = array_merge( $filter->all_fields, $filter->fields );
-			$alias          = $filter->collection_alias;
 			$filter->fields = array_map(
 				static function ( $field ) use ( $alias ) {
 					return false === strpos( $field, '.' ) && false === strpos( $field, '(' ) ? "{$alias}.{$field}" : $field;
@@ -70,33 +71,56 @@ class NotificationUserDB extends DataBase {
 			);
 		}
 
-		$this->add_where_conditions( $filter );
+		if ( isset( $filter->id ) ) {
+			$filter->where[] = $this->wpdb->prepare( "AND {$alias}.id = %d", (int) $filter->id );
+		}
+
+		if ( ! empty( $filter->ids ) ) {
+			$ids = $this->sanitize_ids( $filter->ids );
+			if ( ! empty( $ids ) ) {
+				$ids_format = LP_Helper::db_format_array( $ids, '%d' );
+				// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Dynamic %d placeholders generated from sanitized integer IDs.
+				$filter->where[] = $this->wpdb->prepare( "AND {$alias}.id IN ({$ids_format})", $ids );
+			}
+		}
+
+		if ( isset( $filter->user_id ) ) {
+			$filter->where[] = $this->wpdb->prepare( "AND {$alias}.user_id = %d", (int) $filter->user_id );
+		}
+
+		if ( ! empty( $filter->user_ids ) ) {
+			$user_ids = $this->sanitize_ids( $filter->user_ids );
+			if ( ! empty( $user_ids ) ) {
+				$ids_format = LP_Helper::db_format_array( $user_ids, '%d' );
+				// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Dynamic %d placeholders generated from sanitized integer IDs.
+				$filter->where[] = $this->wpdb->prepare( "AND {$alias}.user_id IN ({$ids_format})", $user_ids );
+			}
+		}
+
+		if ( isset( $filter->notification_id ) ) {
+			$filter->where[] = $this->wpdb->prepare( "AND {$alias}.notification_id = %d", (int) $filter->notification_id );
+		}
+
+		if ( ! empty( $filter->notification_ids ) ) {
+			$notification_ids = $this->sanitize_ids( $filter->notification_ids );
+			if ( ! empty( $notification_ids ) ) {
+				$ids_format = LP_Helper::db_format_array( $notification_ids, '%d' );
+				// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Dynamic %d placeholders generated from sanitized integer IDs.
+				$filter->where[] = $this->wpdb->prepare( "AND {$alias}.notification_id IN ({$ids_format})", $notification_ids );
+			}
+		}
+
+		if ( $filter->only_unread ) {
+			$filter->where[] = "AND {$alias}.read_at IS NULL";
+		}
+
+		if ( $filter->only_read ) {
+			$filter->where[] = "AND {$alias}.read_at IS NOT NULL";
+		}
 
 		$filter = apply_filters( 'learn-press/notification/user-query/filter', $filter );
 
 		return $this->execute( $filter, $total_rows );
-	}
-
-	/**
-	 * Get a recipient row by its primary key.
-	 *
-	 * @param int $id Recipient row ID.
-	 *
-	 * @return object|null
-	 * @throws Exception
-	 */
-	public function get_by_id( int $id ) {
-		if ( $id <= 0 ) {
-			return null;
-		}
-
-		$filter                  = new NotificationUserFilter();
-		$filter->id              = $id;
-		$filter->limit           = 1;
-		$filter->run_query_count = false;
-		$rows                    = $this->get_user_notifications( $filter );
-
-		return is_array( $rows ) && ! empty( $rows ) ? reset( $rows ) : null;
 	}
 
 	/**
@@ -172,7 +196,7 @@ class NotificationUserDB extends DataBase {
 		$filter                   = new NotificationUserFilter();
 		$filter->collection       = $this->tb_lp_notification_users;
 		$filter->collection_alias = 'u';
-		$filter->join_message     = true;
+		$filter->join[]           = "INNER JOIN {$this->tb_lp_notification_messages} AS m ON m.notification_id = u.notification_id";
 		$filter->user_id          = $user_id;
 		$filter->only_unread      = $only_unread;
 		$filter->only_fields      = array(
@@ -188,7 +212,7 @@ class NotificationUserDB extends DataBase {
 		);
 
 		if ( $before_id > 0 ) {
-			$filter->before_id = $before_id;
+			$filter->where[] = $this->wpdb->prepare( 'AND u.id < %d', $before_id );
 		}
 
 		$filter->order_by        = 'u.id';
@@ -217,14 +241,15 @@ class NotificationUserDB extends DataBase {
 			return array();
 		}
 
+		$type          = (string) ( $args['type'] ?? '' );
+		$course_id     = max( 0, (int) ( $args['course_id'] ?? 0 ) );
+		$course_search = (string) ( $args['course_search'] ?? '' );
+
 		$filter                   = new NotificationUserFilter();
 		$filter->collection       = $this->tb_lp_notification_users;
 		$filter->collection_alias = 'u';
-		$filter->join_message     = true;
+		$filter->join[]           = "INNER JOIN {$this->tb_lp_notification_messages} AS m ON m.notification_id = u.notification_id";
 		$filter->user_id          = $user_id;
-		$filter->course_id        = max( 0, (int) ( $args['course_id'] ?? 0 ) );
-		$filter->course_search    = (string) ( $args['course_search'] ?? '' );
-		$filter->type             = (string) ( $args['type'] ?? '' );
 		$filter->only_unread      = 'unread' === ( $args['status'] ?? '' );
 		$filter->only_read        = 'read' === ( $args['status'] ?? '' );
 		$filter->only_fields      = array(
@@ -238,6 +263,38 @@ class NotificationUserDB extends DataBase {
 			'm.event_key',
 			'm.created_at AS message_created_at',
 		);
+
+		if ( '' !== $type ) {
+			$filter->where[] = $this->wpdb->prepare( 'AND m.type = %s', $type );
+		}
+
+		if ( $course_id > 0 ) {
+			$course_id_sql = $this->payload_id_sql( 'course_id' );
+			$order_id_sql  = $this->payload_id_sql( 'order_id' );
+			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed SQL fragments, values are placeholders.
+			$filter->where[] = $this->wpdb->prepare(
+				"AND ( {$course_id_sql} = %d
+				OR EXISTS ( SELECT 1 FROM {$this->tb_lp_order_items} AS oi WHERE oi.order_id = {$order_id_sql} AND oi.item_id = %d ) )",
+				$course_id,
+				$course_id
+			);
+			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		}
+
+		if ( '' !== $course_search ) {
+			// shortcut: parses JSON per row of the user, add indexed ID columns if inboxes get large.
+			$like          = '%' . $this->wpdb->esc_like( $course_search ) . '%';
+			$course_id_sql = $this->payload_id_sql( 'course_id' );
+			$order_id_sql  = $this->payload_id_sql( 'order_id' );
+			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed SQL fragments, values are placeholders.
+			$filter->where[] = $this->wpdb->prepare(
+				"AND ( EXISTS ( SELECT 1 FROM {$this->tb_posts} AS p WHERE p.ID = {$course_id_sql} AND p.post_type = 'lp_course' AND p.post_title LIKE %s )
+				OR EXISTS ( SELECT 1 FROM {$this->tb_lp_order_items} AS oi WHERE oi.order_id = {$order_id_sql} AND oi.order_item_name LIKE %s ) )",
+				$like,
+				$like
+			);
+			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		}
 
 		$filter->order_by = 'u.id';
 		$filter->order    = FilterBase::ORDER_DESC;
@@ -377,7 +434,7 @@ class NotificationUserDB extends DataBase {
 			return array();
 		}
 
-		$limit = $this->clamp_batch_limit( $limit );
+		$limit = max( 1, min( $limit, self::MAX_BATCH_LIMIT ) );
 
 		$query = $this->wpdb->prepare(
 			"SELECT id, notification_id
@@ -426,104 +483,6 @@ class NotificationUserDB extends DataBase {
 	}
 
 	/**
-	 * Append WHERE/JOIN clauses from filter properties.
-	 *
-	 * @param NotificationUserFilter $filter Recipient query filter.
-	 *
-	 * @return void
-	 */
-	protected function add_where_conditions( NotificationUserFilter $filter ): void {
-		$alias = $filter->collection_alias;
-
-		if ( $filter->join_message ) {
-			$filter->join[] = "INNER JOIN {$this->tb_lp_notification_messages} AS m ON m.notification_id = {$alias}.notification_id";
-		}
-
-		if ( isset( $filter->id ) ) {
-			$filter->where[] = $this->wpdb->prepare( "AND {$alias}.id = %d", (int) $filter->id );
-		}
-
-		if ( ! empty( $filter->ids ) ) {
-			$ids = $this->sanitize_ids( $filter->ids );
-			if ( ! empty( $ids ) ) {
-				$ids_format = LP_Helper::db_format_array( $ids, '%d' );
-				// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Dynamic %d placeholders generated from sanitized integer IDs.
-				$filter->where[] = $this->wpdb->prepare( "AND {$alias}.id IN ({$ids_format})", $ids );
-			}
-		}
-
-		if ( isset( $filter->user_id ) ) {
-			$filter->where[] = $this->wpdb->prepare( "AND {$alias}.user_id = %d", (int) $filter->user_id );
-		}
-
-		if ( ! empty( $filter->user_ids ) ) {
-			$user_ids = $this->sanitize_ids( $filter->user_ids );
-			if ( ! empty( $user_ids ) ) {
-				$ids_format = LP_Helper::db_format_array( $user_ids, '%d' );
-				// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Dynamic %d placeholders generated from sanitized integer IDs.
-				$filter->where[] = $this->wpdb->prepare( "AND {$alias}.user_id IN ({$ids_format})", $user_ids );
-			}
-		}
-
-		if ( isset( $filter->notification_id ) ) {
-			$filter->where[] = $this->wpdb->prepare( "AND {$alias}.notification_id = %d", (int) $filter->notification_id );
-		}
-
-		if ( ! empty( $filter->notification_ids ) ) {
-			$notification_ids = $this->sanitize_ids( $filter->notification_ids );
-			if ( ! empty( $notification_ids ) ) {
-				$ids_format = LP_Helper::db_format_array( $notification_ids, '%d' );
-				// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Dynamic %d placeholders generated from sanitized integer IDs.
-				$filter->where[] = $this->wpdb->prepare( "AND {$alias}.notification_id IN ({$ids_format})", $notification_ids );
-			}
-		}
-
-		if ( isset( $filter->before_id ) && (int) $filter->before_id > 0 ) {
-			$filter->where[] = $this->wpdb->prepare( "AND {$alias}.id < %d", (int) $filter->before_id );
-		}
-
-		if ( $filter->only_unread ) {
-			$filter->where[] = "AND {$alias}.read_at IS NULL";
-		}
-
-		if ( $filter->only_read ) {
-			$filter->where[] = "AND {$alias}.read_at IS NOT NULL";
-		}
-
-		if ( '' !== $filter->type && $filter->join_message ) {
-			$filter->where[] = $this->wpdb->prepare( 'AND m.type = %s', $filter->type );
-		}
-
-		if ( $filter->course_id > 0 && $filter->join_message ) {
-			$course_id = $this->payload_id_sql( 'course_id' );
-			$order_id  = $this->payload_id_sql( 'order_id' );
-			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed SQL fragments, values are placeholders.
-			$filter->where[] = $this->wpdb->prepare(
-				"AND ( {$course_id} = %d
-				OR EXISTS ( SELECT 1 FROM {$this->tb_lp_order_items} AS oi WHERE oi.order_id = {$order_id} AND oi.item_id = %d ) )",
-				$filter->course_id,
-				$filter->course_id
-			);
-			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		}
-
-		if ( '' !== $filter->course_search && $filter->join_message ) {
-			// shortcut: parses JSON per row of the user, add indexed ID columns if inboxes get large.
-			$like      = '%' . $this->wpdb->esc_like( $filter->course_search ) . '%';
-			$course_id = $this->payload_id_sql( 'course_id' );
-			$order_id  = $this->payload_id_sql( 'order_id' );
-			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed SQL fragments, values are placeholders.
-			$filter->where[] = $this->wpdb->prepare(
-				"AND ( EXISTS ( SELECT 1 FROM {$this->tb_posts} AS p WHERE p.ID = {$course_id} AND p.post_type = 'lp_course' AND p.post_title LIKE %s )
-				OR EXISTS ( SELECT 1 FROM {$this->tb_lp_order_items} AS oi WHERE oi.order_id = {$order_id} AND oi.order_item_name LIKE %s ) )",
-				$like,
-				$like
-			);
-			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		}
-	}
-
-	/**
 	 * SQL reading a numeric ID of the message payload, NULL when the payload has no such key.
 	 * Not use JSON_EXTRACT: it needs MySQL 5.7.8+. CAST reads the digits right after the key,
 	 * so the ID must be saved as int, not string.
@@ -555,21 +514,6 @@ class NotificationUserDB extends DataBase {
 		}
 
 		return array_values( $clean );
-	}
-
-	/**
-	 * Clamp batch limit to 1..MAX_BATCH_LIMIT.
-	 *
-	 * @param int $limit Requested limit.
-	 *
-	 * @return int
-	 */
-	protected function clamp_batch_limit( int $limit ): int {
-		if ( $limit <= 0 ) {
-			return 1;
-		}
-
-		return min( $limit, self::MAX_BATCH_LIMIT );
 	}
 
 	/**

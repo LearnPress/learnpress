@@ -104,7 +104,6 @@ class NotificationUserModel {
 	 * Get the message of this recipient row: the embedded one, else loaded by notification_id and kept.
 	 *
 	 * @return NotificationMessageModel|false
-	 * @throws Exception
 	 */
 	public function get_message_model() {
 		if ( null === $this->message ) {
@@ -157,17 +156,16 @@ class NotificationUserModel {
 	 *
 	 * @param int $id Recipient row ID.
 	 *
-	 * @return static|false
-	 * @throws Exception
+	 * @return NotificationUserModel|false False when the ID is invalid or no row matches.
 	 */
 	public static function find( int $id ) {
 		if ( $id <= 0 ) {
 			return false;
 		}
 
-		$row = NotificationUserDB::getInstance()->get_by_id( $id );
-
-		return $row ? new static( $row ) : false;
+		$filter     = new NotificationUserFilter();
+		$filter->id = $id;
+		return self::get_item_model_from_db( $filter );
 	}
 
 	/**

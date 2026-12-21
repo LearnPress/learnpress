@@ -65,33 +65,28 @@ class NotificationMessageDB extends DataBase {
 			$filter->fields
 		);
 
-		$this->add_where_conditions( $filter );
+		if ( isset( $filter->notification_id ) ) {
+			$filter->where[] = $this->wpdb->prepare( "AND {$alias}.notification_id = %d", (int) $filter->notification_id );
+		}
+
+		if ( ! empty( $filter->notification_ids ) ) {
+			$ids        = array_map( 'intval', $filter->notification_ids );
+			$ids_format = LP_Helper::db_format_array( $ids, '%d' );
+			// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Dynamic %d placeholders generated from sanitized integer IDs.
+			$filter->where[] = $this->wpdb->prepare( "AND {$alias}.notification_id IN ({$ids_format})", $ids );
+		}
+
+		if ( ! empty( $filter->type ) ) {
+			$filter->where[] = $this->wpdb->prepare( "AND {$alias}.type = %s", (string) $filter->type );
+		}
+
+		if ( ! empty( $filter->event_key ) ) {
+			$filter->where[] = $this->wpdb->prepare( "AND {$alias}.event_key = %s", (string) $filter->event_key );
+		}
 
 		$filter = apply_filters( 'learn-press/notification/message-query/filter', $filter );
 
 		return $this->execute( $filter, $total_rows );
-	}
-
-	/**
-	 * Get a message row by primary key.
-	 *
-	 * @param int $notification_id Notification ID.
-	 *
-	 * @return object|null
-	 * @throws Exception
-	 */
-	public function get_by_id( int $notification_id ) {
-		if ( $notification_id <= 0 ) {
-			return null;
-		}
-
-		$filter                  = new NotificationMessageFilter();
-		$filter->notification_id = $notification_id;
-		$filter->limit           = 1;
-		$filter->run_query_count = false;
-		$rows                    = $this->get_messages( $filter );
-
-		return is_array( $rows ) && ! empty( $rows ) ? reset( $rows ) : null;
 	}
 
 	/**
@@ -104,7 +99,7 @@ class NotificationMessageDB extends DataBase {
 	 * @throws Exception
 	 */
 	public function get_orphan_ids_among( array $notification_ids ): array {
-		$ids = $this->sanitize_ids( $notification_ids );
+		$ids = array_map( 'intval', $notification_ids );
 		if ( empty( $ids ) ) {
 			return array();
 		}
@@ -144,7 +139,7 @@ class NotificationMessageDB extends DataBase {
 	 * @throws Exception
 	 */
 	public function get_orphan_ids_batch( int $limit = self::MAX_BATCH_LIMIT ): array {
-		$limit = $this->clamp_batch_limit( $limit );
+		$limit = max( 1, min( $limit, self::MAX_BATCH_LIMIT ) );
 
 		$query = $this->wpdb->prepare(
 			"SELECT m.notification_id
@@ -171,7 +166,7 @@ class NotificationMessageDB extends DataBase {
 	 * @throws Exception
 	 */
 	public function delete_by_ids( array $notification_ids ): int {
-		$ids = $this->sanitize_ids( $notification_ids );
+		$ids = array_map( 'intval', $notification_ids );
 		if ( empty( $ids ) ) {
 			return 0;
 		}
@@ -190,73 +185,5 @@ class NotificationMessageDB extends DataBase {
 		}
 
 		return $total_deleted;
-	}
-
-	/**
-	 * Append WHERE clauses from filter properties.
-	 *
-	 * @param NotificationMessageFilter $filter Message query filter.
-	 *
-	 * @return void
-	 */
-	protected function add_where_conditions( NotificationMessageFilter $filter ): void {
-		$alias = $filter->collection_alias;
-
-		if ( isset( $filter->notification_id ) ) {
-			$filter->where[] = $this->wpdb->prepare( "AND {$alias}.notification_id = %d", (int) $filter->notification_id );
-		}
-
-		if ( ! empty( $filter->notification_ids ) ) {
-			$ids = $this->sanitize_ids( $filter->notification_ids );
-			if ( ! empty( $ids ) ) {
-				$ids_format = LP_Helper::db_format_array( $ids, '%d' );
-				// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Dynamic %d placeholders generated from sanitized integer IDs.
-				$filter->where[] = $this->wpdb->prepare( "AND {$alias}.notification_id IN ({$ids_format})", $ids );
-			}
-		}
-
-		if ( ! empty( $filter->type ) ) {
-			$filter->where[] = $this->wpdb->prepare( "AND {$alias}.type = %s", (string) $filter->type );
-		}
-
-		if ( ! empty( $filter->event_key ) ) {
-			$filter->where[] = $this->wpdb->prepare( "AND {$alias}.event_key = %s", (string) $filter->event_key );
-		}
-	}
-
-	/**
-	 * Normalize an array of positive unique integers.
-	 *
-	 * @param array $ids Raw IDs.
-	 *
-	 * @return int[]
-	 */
-	protected function sanitize_ids( array $ids ): array {
-		$clean = array();
-		foreach ( $ids as $id ) {
-			if ( is_numeric( $id ) ) {
-				$val = (int) $id;
-				if ( $val > 0 ) {
-					$clean[ $val ] = $val;
-				}
-			}
-		}
-
-		return array_values( $clean );
-	}
-
-	/**
-	 * Clamp batch limit to 1..MAX_BATCH_LIMIT.
-	 *
-	 * @param int $limit Requested limit.
-	 *
-	 * @return int
-	 */
-	protected function clamp_batch_limit( int $limit ): int {
-		if ( $limit <= 0 ) {
-			return 1;
-		}
-
-		return min( $limit, self::MAX_BATCH_LIMIT );
 	}
 }

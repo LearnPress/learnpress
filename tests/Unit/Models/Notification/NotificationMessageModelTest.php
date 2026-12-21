@@ -167,7 +167,12 @@ class NotificationMessageModelTest extends BrainMonkeyTestCase {
 			'created_at'      => '2026-12-02 10:00:00',
 		);
 
-		$this->db_mock->shouldReceive( 'get_by_id' )->once()->with( 15 )->andReturn( $row );
+		$this->db_mock->shouldReceive( 'get_query_single_row' )->once();
+		$this->db_mock->shouldReceive( 'get_messages' )
+			->once()
+			->with( Mockery::on( static fn( NotificationMessageFilter $filter ): bool => 15 === $filter->notification_id ) )
+			->andReturn( 'SQL 15' );
+		$this->db_mock->wpdb->shouldReceive( 'get_row' )->once()->with( 'SQL 15' )->andReturn( $row );
 		$found = NotificationMessageModel::find( 15 );
 		$this->assertInstanceOf( NotificationMessageModel::class, $found );
 		$this->assertSame( 15, $found->get_notification_id() );

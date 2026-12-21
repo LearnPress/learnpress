@@ -76,13 +76,6 @@ class NotificationUserFilter extends FilterBase {
 	public array $user_ids = array();
 
 	/**
-	 * Cursor for recipient pagination (`u.id < before_id`).
-	 *
-	 * @var int|null
-	 */
-	public $before_id;
-
-	/**
 	 * Restrict recipient query to unread rows (`read_at IS NULL`).
 	 *
 	 * @var bool
@@ -95,34 +88,6 @@ class NotificationUserFilter extends FilterBase {
 	 * @var bool
 	 */
 	public bool $only_read = false;
-
-	/**
-	 * Message type. Needs `join_message`.
-	 *
-	 * @var string
-	 */
-	public string $type = '';
-
-	/**
-	 * Rows about this course: the payload course, or an item of the payload order. Needs `join_message`.
-	 *
-	 * @var int
-	 */
-	public int $course_id = 0;
-
-	/**
-	 * Course name or order item name contains this text. Needs `join_message`.
-	 *
-	 * @var string
-	 */
-	public string $course_search = '';
-
-	/**
-	 * Join message table onto recipient queries.
-	 *
-	 * @var bool
-	 */
-	public bool $join_message = false;
 
 	/**
 	 * Disable automatic total-row count subquery by default (cursor pagination is used).

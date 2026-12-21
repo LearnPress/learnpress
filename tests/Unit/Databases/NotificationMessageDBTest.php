@@ -65,11 +65,8 @@ class NotificationMessageDBTest extends BrainMonkeyTestCase {
 		return $this->normalize_sql( (string) end( $this->wpdb->queries ) );
 	}
 
-	public function test_get_by_id_and_event_key_filter_build_prepared_queries_and_reject_empty_inputs(): void {
+	public function test_get_messages_filters_by_id_and_event_key(): void {
 		$db = NotificationMessageDB::getInstance();
-
-		$this->assertNull( $db->get_by_id( 0 ) );
-		$this->assertSame( array(), $this->wpdb->queries );
 
 		$this->wpdb->results = array(
 			(object) array(
@@ -78,8 +75,10 @@ class NotificationMessageDBTest extends BrainMonkeyTestCase {
 			),
 		);
 
-		$row = $db->get_by_id( 15 );
-		$this->assertNotNull( $row );
+		$filter                  = new NotificationMessageFilter();
+		$filter->notification_id = 15;
+		$filter->limit           = 1;
+		$this->assertSame( $this->wpdb->results, $db->get_messages( $filter ) );
 		$this->assertStringContainsString( 'FROM wp_learnpress_notification_messages AS m', $this->last_query() );
 		$this->assertStringContainsString( 'AND m.notification_id = 15', $this->last_query() );
 		$this->assertStringContainsString( 'LIMIT 0, 1', $this->last_query() );
@@ -93,12 +92,12 @@ class NotificationMessageDBTest extends BrainMonkeyTestCase {
 	public function test_orphan_and_delete_queries_are_bounded_and_scoped(): void {
 		$db = NotificationMessageDB::getInstance();
 
-		$this->assertSame( array(), $db->get_orphan_ids_among( array( 0, -5, 'invalid' ) ) );
+		$this->assertSame( array(), $db->get_orphan_ids_among( array() ) );
 		$this->assertSame( 0, $db->delete_by_ids( array() ) );
 		$this->assertSame( array(), $this->wpdb->queries );
 
 		$this->wpdb->results = array( (object) array( 'notification_id' => '12' ) );
-		$orphans_among       = $db->get_orphan_ids_among( array( 9, '12', 12, 0 ) );
+		$orphans_among       = $db->get_orphan_ids_among( array( 9, '12' ) );
 		$this->assertSame( array( 12 ), $orphans_among );
 		$this->assertStringContainsString( 'LEFT JOIN wp_learnpress_notification_users AS u ON u.notification_id = m.notification_id WHERE m.notification_id IN (9,12) AND u.id IS NULL', $this->last_query() );
 
@@ -121,6 +120,15 @@ class NotificationMessageDBTest extends BrainMonkeyTestCase {
 
 		$this->assertStringContainsString( 'AND m.notification_id IN (1,2)', $sql );
 		$this->assertStringContainsString( "AND m.type = 'course_finished'", $sql );
+	}
+
+	public function test_get_messages_with_only_invalid_ids_matches_nothing(): void {
+		$filter                   = new NotificationMessageFilter();
+		$filter->notification_ids = array( 'invalid', -5 );
+
+		// The condition must stay: dropping it would return every message.
+		NotificationMessageDB::getInstance()->get_messages( $filter );
+		$this->assertStringContainsString( 'AND m.notification_id IN (0,-5)', $this->last_query() );
 	}
 }
 

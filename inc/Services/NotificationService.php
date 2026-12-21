@@ -788,15 +788,14 @@ class NotificationService {
 			return false;
 		}
 
-		$user_db = $this->get_user_db();
-		$row     = $user_db->get_by_id( $id );
-		if ( ! $row || (int) $row->user_id !== $user_id || $user_db->delete( $user_id, $id ) <= 0 ) {
+		$item = NotificationUserModel::find_by_user( $user_id, $id );
+		if ( ! $item || $this->get_user_db()->delete( $user_id, $id ) <= 0 ) {
 			return false;
 		}
 
 		// The row is gone; a failure here must not fail the user's action, the daily cron retries.
 		try {
-			$this->delete_orphan_messages( array( (int) $row->notification_id ) );
+			$this->delete_orphan_messages( array( $item->notification_id ) );
 		} catch ( Exception $e ) {
 			LP_Debug::error_log( $e );
 		}

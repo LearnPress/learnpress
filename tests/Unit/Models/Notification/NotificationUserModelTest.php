@@ -82,8 +82,27 @@ class NotificationUserModelTest extends BrainMonkeyTestCase {
 		$this->assertFalse( NotificationUserModel::find( 0 ) );
 	}
 
+	public function test_find_queries_one_row_by_id(): void {
+		$this->db_mock->wpdb = Mockery::mock();
+		$this->db_mock->shouldReceive( 'get_query_single_row' )->once();
+		$this->db_mock->shouldReceive( 'get_user_notifications' )
+			->once()
+			->with( Mockery::on( static fn( NotificationUserFilter $filter ): bool => 501 === $filter->id && ! isset( $filter->user_id ) ) )
+			->andReturn( 'SQL 501' );
+		$this->db_mock->wpdb->shouldReceive( 'get_row' )->once()->with( 'SQL 501' )->andReturn( (object) array( 'id' => 501 ) );
+
+		$found = NotificationUserModel::find( 501 );
+		$this->assertInstanceOf( NotificationUserModel::class, $found );
+		$this->assertSame( 501, $found->get_id() );
+	}
+
 	public function test_get_message_model_returns_embedded_or_loads_once_by_notification_id(): void {
-		$message_db = Mockery::mock( NotificationMessageDB::class );
+		$message_db       = Mockery::mock( NotificationMessageDB::class );
+		$message_db->wpdb = Mockery::mock();
+		$message_db->shouldReceive( 'get_query_single_row' )->twice();
+		$message_db->shouldReceive( 'get_messages' )->twice()->andReturnUsing(
+			static fn( $filter ) => "SQL {$filter->notification_id}"
+		);
 		$this->set_singleton( NotificationMessageDB::class, $message_db );
 
 		// Embedded message: no query (the mock only expects IDs 43 and 44).
@@ -102,9 +121,9 @@ class NotificationUserModelTest extends BrainMonkeyTestCase {
 
 		// Not embedded: loaded once, then kept.
 		$model = new NotificationUserModel( array( 'notification_id' => 43 ) );
-		$message_db->shouldReceive( 'get_by_id' )
+		$message_db->wpdb->shouldReceive( 'get_row' )
 			->once()
-			->with( 43 )
+			->with( 'SQL 43' )
 			->andReturn(
 				(object) array(
 					'notification_id' => 43,
@@ -118,7 +137,7 @@ class NotificationUserModelTest extends BrainMonkeyTestCase {
 		$this->assertSame( $message, $model->get_message_model() );
 
 		// Message row missing: false.
-		$message_db->shouldReceive( 'get_by_id' )->once()->with( 44 )->andReturn( null );
+		$message_db->wpdb->shouldReceive( 'get_row' )->once()->with( 'SQL 44' )->andReturn( null );
 		$this->assertFalse( ( new NotificationUserModel( array( 'notification_id' => 44 ) ) )->get_message_model() );
 
 		$this->set_singleton( NotificationMessageDB::class, null );

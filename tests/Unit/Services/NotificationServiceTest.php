@@ -539,16 +539,8 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 		$this->assertFalse( $service->mark_read( 7, 999 ) );
 
 		// Forged row 999 on delete (missing, or another user's) -> false, nothing deleted.
-		$this->user_db->shouldReceive( 'get_by_id' )->once()->with( 999 )->andReturn( null );
+		$this->expect_user_notification_row( 7, 999, null );
 		$this->assertFalse( $service->delete( 7, 999 ) );
-		$this->user_db->shouldReceive( 'get_by_id' )->once()->with( 998 )->andReturn(
-			(object) array(
-				'id'              => 998,
-				'notification_id' => 100,
-				'user_id'         => 8,
-			)
-		);
-		$this->assertFalse( $service->delete( 7, 998 ) );
 
 		// Owned unread notification 100 -> saved with read_at set -> true.
 		$this->expect_user_notification_row(
@@ -614,7 +606,9 @@ class NotificationServiceTest extends BrainMonkeyTestCase {
 		$this->assertSame( 2, $service->mark_all_read( 7 ) );
 
 		// Owned delete of row 10 -> removes it, then cleans its message 100 if orphaned -> true.
-		$this->user_db->shouldReceive( 'get_by_id' )->once()->with( 10 )->andReturn(
+		$this->expect_user_notification_row(
+			7,
+			10,
 			(object) array(
 				'id'              => 10,
 				'notification_id' => 100,

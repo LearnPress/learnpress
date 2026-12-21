@@ -162,17 +162,16 @@ class NotificationMessageModel {
 	 *
 	 * @param int $notification_id Notification ID.
 	 *
-	 * @return static|false
-	 * @throws Exception
+	 * @return NotificationMessageModel|false False when the ID is invalid or no row matches.
 	 */
 	public static function find( int $notification_id ) {
 		if ( $notification_id <= 0 ) {
 			return false;
 		}
 
-		$row = NotificationMessageDB::getInstance()->get_by_id( $notification_id );
-
-		return $row ? new static( $row ) : false;
+		$filter                  = new NotificationMessageFilter();
+		$filter->notification_id = $notification_id;
+		return self::get_item_model_from_db( $filter );
 	}
 
 	/**
