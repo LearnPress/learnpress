@@ -179,7 +179,7 @@ class CourseService {
 	 *
 	 * @return void
 	 * @since 4.3.7
-	 * @version 1.0.1
+	 * @version 1.0.2
 	 */
 	public static function handle_params_for_query_list_courses( CourseJsonFilter &$filter, array $param = [] ) {
 		$filter->page       = absint( $param['paged'] ?? 1 );
@@ -243,9 +243,13 @@ class CourseService {
 
 		if ( [ PostModel::STATUS_PUBLISH ] !== array_values( (array) $filter->post_status )
 			&& ! current_user_can( UserModel::ROLE_ADMINISTRATOR )
-			&& ! current_user_can( UserModel::ROLE_INSTRUCTOR )
-			&& ! current_user_can( 'edit_lp_courses' ) ) {
-			$filter->post_status = [ PostModel::STATUS_PUBLISH ];
+			&& ! current_user_can( 'edit_others_lp_courses' ) ) {
+			if ( current_user_can( UserModel::ROLE_INSTRUCTOR ) || current_user_can( 'edit_lp_courses' ) ) {
+				// Security: instructor only views non-public courses of their own.
+				$filter->post_author = get_current_user_id();
+			} else {
+				$filter->post_status = [ PostModel::STATUS_PUBLISH ];
+			}
 		}
 
 		// Type price
