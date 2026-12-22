@@ -1,0 +1,98 @@
+// LearnPress > Settings > Notifications.
+.lp-settings-notifications {
+	max-width: 900px;
+
+	.lp-settings-noti-group {
+		margin-bottom: 32px;
+		//padding: 0 20px;
+
+		&--pro {
+			padding: 16px 20px 4px;
+			border: 1px solid #7449fe;
+			border-radius: 10px;
+		}
+
+		&__header {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			justify-content: space-between;
+			gap: 4px 16px;
+
+			h2 {
+				margin: 8px 0;
+				font-size: 16px;
+				font-weight: 600;
+			}
+		}
+
+		&__hint {
+			color: #646970;
+			font-size: 12px;
+		}
+
+		&__badge {
+			padding: 5px 10px;
+			border-radius: 20px;
+			background: #7449fe;
+			color: #fff;
+			font-size: 11px;
+			font-weight: 600;
+			text-transform: uppercase;
+		}
+	}
+
+	.lp-settings-noti-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 24px;
+		padding: 12px 0;
+
+		& + .lp-settings-noti-row {
+			border-top: 1px solid #dcdcde;
+		}
+
+		&.is-disabled h3,
+		&.is-disabled p {
+			opacity: 0.6;
+		}
+
+		h3 {
+			margin: 0 0 6px;
+			font-size: 14px;
+			font-weight: 500;
+		}
+
+		h3 a {
+			margin-inline-start: 6px;
+			font-weight: 400;
+		}
+
+		p {
+			margin: 0;
+			color: #50575e;
+			font-size: 12px;
+		}
+
+		&__control {
+			flex-shrink: 0;
+		}
+
+		&__buttons {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 12px;
+		}
+	}
+
+	@media (max-width: 782px) {
+		.lp-settings-noti-row:has(select),
+		.lp-settings-noti-row:has(button) {
+			flex-direction: column;
+			align-items: flex-start;
+			gap: 12px;
+		}
+	}
+}

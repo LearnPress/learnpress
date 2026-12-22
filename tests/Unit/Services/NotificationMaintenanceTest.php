@@ -22,6 +22,10 @@ if ( ! class_exists( 'LP_Debug', false ) ) {
 	eval( 'class LP_Debug { public static $logged = array(); public static function error_log( $e ) { self::$logged[] = $e->getMessage(); } }' );
 }
 
+if ( ! class_exists( 'LP_Settings', false ) ) {
+	eval( 'class LP_Settings { public static $options = array(); public static function get_option( $name = "", $default = false ) { return self::$options[ $name ] ?? $default; } }' );
+}
+
 /**
  * Fake recipient DB recording every call.
  */
@@ -31,12 +35,30 @@ class FakeUserDB extends NotificationUserDB {
 	public $single_deletes     = array();
 	public $single_delete_result = 1;
 	public $row_by_id            = array();
+	public $expired_batches      = array();
+	public $expired_before       = array();
+	public $read_batches         = array();
+	public $is_emptied           = false;
 
 	public function __construct() {
 	}
 
 	public function get_user_rows_batch( int $user_id, int $limit = 500 ): array {
 		return array_shift( $this->row_batches ) ?? array();
+	}
+
+	public function get_expired_rows_batch( string $before, int $limit = 500 ): array {
+		$this->expired_before[] = $before;
+
+		return array_shift( $this->expired_batches ) ?? array();
+	}
+
+	public function get_read_rows_batch( int $limit = 500 ): array {
+		return array_shift( $this->read_batches ) ?? array();
+	}
+
+	public function empty_table(): void {
+		$this->is_emptied = true;
 	}
 
 	public function delete_by_ids( array $ids ): int {
@@ -69,6 +91,7 @@ class FakeMessageDB extends NotificationMessageDB {
 	public $orphans_among    = array();
 	public $orphan_among_arg = null;
 	public $deleted_msg_ids  = array();
+	public $is_emptied       = false;
 
 	public function __construct() {
 	}
@@ -77,6 +100,10 @@ class FakeMessageDB extends NotificationMessageDB {
 		$this->orphan_among_arg = $notification_ids;
 
 		return $this->orphans_among;
+	}
+
+	public function empty_table(): void {
+		$this->is_emptied = true;
 	}
 
 	public function get_orphan_ids_batch( int $limit = 500 ): array {
@@ -262,6 +289,72 @@ class NotificationMaintenanceTest extends BrainMonkeyTestCase {
 			'notification_id' => $notification_id,
 			'user_id'         => 7,
 		);
+	}
+
+	public function test_cron_deletes_rows_older_than_the_setting_and_their_messages(): void {
+		$this->user_db->expired_batches  = array( array( $this->row( 1, 10 ), $this->row( 2, 10 ) ) );
+		$this->message_db->orphans_among = array( 10 );
+		\LP_Settings::$options           = array( 'noti_retention_days' => '30' );
+
+		$this->service->run_cleanup();
+
+		$this->assertSame( array( array( 1, 2 ) ), $this->user_db->deleted_row_ids );
+		$this->assertSame( array( 10 ), $this->message_db->orphan_among_arg );
+		$this->assertSame( array( array( 10 ) ), $this->message_db->deleted_msg_ids );
+		$this->assertEqualsWithDelta( time() - 30 * DAY_IN_SECONDS, strtotime( $this->user_db->expired_before[0] . ' UTC' ), 5 );
+	}
+
+	public function test_cron_continues_soon_when_expired_rows_remain(): void {
+		Functions\when( 'apply_filters' )->alias(
+			static fn( $tag, $value ) => 'learn-press/notification/cleanup/batch-size' === $tag ? 1 : $value
+		);
+		$this->user_db->expired_batches = array_map( fn( $i ) => array( $this->row( $i, 10 + $i ) ), range( 1, 6 ) );
+		$scheduled                      = array();
+		Functions\when( 'wp_schedule_single_event' )->alias(
+			static function ( $time, $hook ) use ( &$scheduled ) {
+				$scheduled[] = $hook;
+			}
+		);
+
+		$this->service->run_cleanup();
+		$this->assertCount( 5, $this->user_db->deleted_row_ids );
+		$this->assertSame( array( NotificationService::CRON_HOOK ), $scheduled );
+
+		$this->service->run_cleanup();
+		$this->assertCount( 6, $this->user_db->deleted_row_ids );
+		$this->assertCount( 1, $scheduled, 'nothing left: not scheduled again' );
+	}
+
+	public function test_cron_retention_defaults_to_90_days_and_never_or_invalid_keeps_everything(): void {
+		$this->service->run_cleanup();
+		$this->assertEqualsWithDelta( time() - 90 * DAY_IN_SECONDS, strtotime( $this->user_db->expired_before[0] . ' UTC' ), 5 );
+
+		foreach ( array( 'never', '', '-5' ) as $value ) {
+			\LP_Settings::$options           = array( 'noti_retention_days' => $value );
+			$this->message_db->orphan_batches = array( array( 8 ) );
+			$this->service->run_cleanup();
+		}
+		$this->assertCount( 1, $this->user_db->expired_before, 'never queried again' );
+		$this->assertCount( 3, $this->message_db->deleted_msg_ids, 'orphan cleanup still runs' );
+	}
+
+	public function test_delete_read_reports_whether_rows_remain(): void {
+		Functions\when( 'apply_filters' )->alias(
+			static fn( $tag, $value ) => 'learn-press/notification/cleanup/batch-size' === $tag ? 1 : $value
+		);
+		$this->user_db->read_batches = array_map( fn( $i ) => array( $this->row( $i, 10 + $i ) ), range( 1, 6 ) );
+
+		$this->assertTrue( $this->service->delete_read() );
+		$this->assertCount( 5, $this->user_db->deleted_row_ids );
+		$this->assertFalse( $this->service->delete_read() );
+		$this->assertCount( 6, $this->user_db->deleted_row_ids );
+	}
+
+	public function test_delete_all_empties_both_tables(): void {
+		$this->service->delete_all();
+
+		$this->assertTrue( $this->user_db->is_emptied );
+		$this->assertTrue( $this->message_db->is_emptied );
 	}
 
 	public function test_cron_removes_orphaned_messages(): void {

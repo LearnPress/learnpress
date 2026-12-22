@@ -205,10 +205,12 @@ class AdminTemplate {
 	 *                    - classes: CSS classes for the input.
 	 *                    - name:    Input name attribute (default: 'lp_toggle_enable').
 	 *                    - value:   Current value (truthy/falsy).
+	 *                    - disabled:   Optional. True: the switch cannot be changed.
+	 *                    - aria_label: Optional. Accessible name of the input.
 	 *
 	 * @return string HTML markup for the toggle switch.
 	 * @since 4.4.5
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	public static function html_toggle_enable( array $data = [] ): string {
 		$classes = $data['classes'] ?? '';
@@ -216,22 +218,33 @@ class AdminTemplate {
 		$value   = $data['value'] ?? 0;
 		$checked = $value ? 'checked' : '';
 
+		$classes_wrapper = $value ? 'is-enabled' : '';
+		$attributes      = '';
+		if ( ! empty( $data['aria_label'] ) ) {
+			$attributes .= sprintf( ' aria-label="%s"', esc_attr( $data['aria_label'] ) );
+		}
+		if ( ! empty( $data['disabled'] ) ) {
+			$classes_wrapper .= ' is-disabled';
+			$attributes      .= ' disabled';
+		}
+
 		$section = [
 			'wrapper'     => sprintf(
 				'<label class="lp-toggle-enable %s">',
-				$value ? 'is-enabled' : ''
+				esc_attr( $classes_wrapper )
 			),
 			'input'        => sprintf(
 				'<input type="checkbox" class="lp-toggle-enable__input %s"
 				name="%s"
 				value="%s"
 				data-info="%s"
-				%s/>',
+				%s%s/>',
 				esc_attr( $classes ),
 				esc_attr( $name ),
 				esc_attr( $value ),
 				esc_attr( Template::convert_data_to_json( $data ) ),
-				esc_attr( $checked )
+				esc_attr( $checked ),
+				$attributes
 			),
 			'track'        => '<span class="lp-toggle-enable__track"></span>',
 			'wrapper-end' => '</label>',

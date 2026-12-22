@@ -50,7 +50,7 @@
 - [x] Step 27: Bell in the Course Builder header and wp-admin bar — verified: PHPUnit, PHPCS, gulp, static page.
 - [x] Step 28: CSS parity (hover, focus ring, underline, sizes, badge, `z-index`) — verified: gulp, static page; `z-index` compiled CSS only.
 - [x] Step 29: `NotificationsShortcode` (legacy `LP_Shortcodes::notifications` removed) and nav menu box/item — verified: PHPUnit, PHPCS, wp-cli render, static page.
-- [ ] Step 30: Logged-in browser check: admin bar and Course Builder bells (open, badge, mark read), Appearance > Menus add/save, menu bell on the front end, guest view, overlap of the open dropdown.
+- [x] Step 30: Logged-in browser check: admin bar and Course Builder bells (open, badge, mark read), Appearance > Menus add/save, menu bell on the front end, guest view, overlap of the open dropdown.
 
 - [x] Step 31: Notifications block `position` attribute — verified: PHPUnit, PHPCS, build. Not tried in the editor.
 
@@ -58,6 +58,23 @@
 
 
 - [x] Step 34: Review fixes: phone bell, shared markup, refetch after delete, menu comment — verified: PHPUnit, `node --test`, PHPCS, phone width on a static page.
+
+## Phase 6 — Settings tab (2026-12-22)
+> Why: change request, spec.md "Settings tab". Each step also runs PHPCS on its changed PHP files. New PSR-4 classes: none planned.
+
+- [x] Step 35: Fields and tab. `config/settings/notifications.php` with the options of the spec table (`checkbox`, `select`); `LP_Settings_Notifications` (id `notifications`), registered after `emails` in `AdminSettingsPage::get_tabs()`. Pro fields get `is_option => false` while `LP_ADDON_ANNOUNCEMENTS_FILE` is not defined, so saving skips them — verify: `tests/Unit/Settings/NotificationsSettingsTest.php` (IDs, defaults, retention choices, Pro fields skipped without the add-on and saved with it).
+- [x] Step 36: Page layout. `html_toggle_enable()` gets `disabled` and `aria_label`; `admin_page_settings()` renders groups, rows, Pro box and cleanup buttons; `_settings-notifications.scss` imported in `admin.scss`; `assets/src/js/admin/settings-notifications.js` calls `toggleEnable()`, with its webpack entry and `LP_Admin_Assets` registration for `learnpress_page_learn-press-settings` — verify: `NotificationsSettingsTest` (toggle output unchanged without the new keys, escaping), `npm run build`, `gulp styles && gulp mincss`; browser: compare with the mockup, save each switch off then on and reload, keyboard use.
+- [x] Step 37: Recipients of existing events. `NotificationService` reads the switches for `course_enrolled` (student and author; `is_manual` never the author), `course_finished` (student and author) and `order_completed` (administrators only); no recipient, no message. `html_item_type_course_action()` takes the recipient ID and picks the student or instructor wording — verify: `NotificationEventsTest` (each switch alone, both off, student is the author, manual enrolment, filter still wins), `NotificationTemplateTest`.
+- [x] Step 38: `quiz_finished`. Handler on `learn-press/user/quiz-finished` for both call sites (4th argument may be missing), display rule, `get_types()` — verify: `NotificationEventsTest` (both call sites, retake creates a new message, switches), `NotificationTemplateTest` (missing quiz or result).
+- [x] Step 39: `comment_reply`. On `comment_post`, save the validated `comment-post-item-course` as comment meta, then notify if approved; on `transition_comment_status` to approved, notify using that meta. Display rule, `get_types()` — verify: `NotificationEventsTest` (approved at once, approved later, spam, self-reply, guest parent, forged course ID, other post types); browser: reply to a lesson comment with moderation on and off.
+- [x] Step 40: Menu bell, classic themes. Extend the `wp_nav_menu_objects` handler with its `$args`: on = append a `#lp-notifications` item when none exists, off = remove it, for the `primary` location only; `render_menu_item()` prints it — verify: `NotificationIntegrationsTest` (on/off, with and without a hand-placed item, other locations, guest); browser: Twenty Twenty-One and Eduma, desktop and mobile menu.
+- [x] Step 41: Menu bell, block themes. Know the header: `render_block_core_template_part_post` / `_file` (look up the part's area) sets a flag, `render_block_core/template-part` clears it. In `block_core_navigation_render_inner_blocks`, for the first Navigation block in the header: on = append a `learnpress/notifications` block when none exists (search nested blocks too), off = remove it. Add the block to `block_core_navigation_listable_blocks` so it gets an `<li>` (WordPress 6.5+) — verify: `NotificationIntegrationsTest`; browser: Twenty Twenty-Three, Twenty Twenty-Four and Twenty Twenty-Five (header comes from a pattern), customized header, mobile overlay, footer unchanged.
+- [x] Step 42: Course player bell in `popup-header.php` (template version bumped) and its styles — verify: build styles; browser: lesson and quiz pages, open dropdown not hidden behind the content, phone width, option off, guest.
+- [x] Step 43: Retention. `NotificationUserDB::get_expired_rows_batch( $before_utc, $limit )` (joins messages, uses `KEY created_at`); `run_cleanup()` deletes these rows before the orphans, inside the same batch limits; `never` skips it — verify: `NotificationUserDBTest`, `NotificationMaintenanceTest` (91 and 89 days, unread rows, never, invalid value, batch limit).
+- [x] Step 44: Manual cleanup. DB: read-rows batch and emptying both tables; Service `delete_read_batch()` and `delete_all()`; `NotificationAjax::notification_cleanup()` (administrator, `mode` allow-list); buttons with SweetAlert confirmation, loop for `read`, progress and errors in `settings-notifications.js` — verify: `NotificationUserDBTest`, `NotificationMaintenanceTest`, `NotificationAjaxTest` (guest, student, instructor, bad mode, remaining flag), `npm run build`; browser on a disposable database: both buttons, cancel, form not submitted.
+- [x] Step 45: Acceptance pass for the settings tab: every "Settings tab" criterion in spec.md on lp.local, `.pot` regenerated, all notification PHPUnit files and `node --test tests/Frontend/notifications.test.cjs` — verify: results recorded in progress.md.
+
+Add-on work, not in this plan: the four Pro features in `learnpress-announcements`, each reading its option with `LP_Settings::get_option( 'noti_pro_...', 'no' )`.
 
 ## Files to create
 | File | Purpose |
@@ -99,6 +116,13 @@
 | `assets/src/scss/admin/notifications-admin-bar.scss` | Bell styles scoped to the wp-admin bar node |
 | `tests/Unit/TemplateHooks/Notification/ProfileNotificationsTableTest.php` | Profile table tests |
 | `tests/Unit/TemplateHooks/Notification/UserNotificationsTemplateTest.php` | Admin-only rendering tests |
+| `config/settings/notifications.php` | Phase 6: option fields |
+| `inc/admin/settings/class-lp-settings-notifications.php` | Phase 6: settings tab |
+| `assets/src/js/admin/settings-notifications.js` | Phase 6: switches and cleanup buttons |
+| `assets/src/scss/admin/_settings-notifications.scss` | Phase 6: tab styles |
+| `tests/Unit/Settings/NotificationsSettingsTest.php` | Phase 6: fields and rendering tests |
+| `inc/TemplateHooks/Notification/NotificationBlockTemplate.php` | Phase 6: hooks for the header navigation of block themes |
+| `tests/Unit/TemplateHooks/Notification/NotificationBlockTemplateTest.php` | Phase 6: its tests |
 
 ## Files to modify
 | File | Change |
@@ -119,6 +143,16 @@
 | `config/course-builder/menus.php` | Admin-only Notifications menu |
 | `inc/admin/class-lp-admin-assets.php` | Admin screen script and style |
 | `assets/src/js/frontend/user-notifications-manager.js` | Make `ProfileNotifications` safe to extend |
+| `inc/TemplateHooks/Admin/AdminSettingsPage.php` | Phase 6: register the tab |
+| `inc/TemplateHooks/Admin/AdminTemplate.php` | Phase 6: `disabled`, `aria_label` in `html_toggle_enable()` |
+| `inc/Services/NotificationService.php` | Phase 6: switches, new events, retention, cleanup |
+| `inc/Databases/Notification/NotificationUserDB.php`, `NotificationMessageDB.php` | Phase 6: expired / read batches, empty tables |
+| `inc/Ajax/NotificationAjax.php` | Phase 6: `notification_cleanup` |
+| `inc/TemplateHooks/Notification/NotificationTemplate.php` | Phase 6: menu bell, new display rules |
+| `templates/single-course/content-item/popup-header.php` | Phase 6: course player bell |
+| `inc/Gutenberg/Blocks/SingleCourseItemElements/ItemCloseBlockType.php` | Phase 6: course player bell, block themes |
+| `inc/course/lp-course-functions.php` | Phase 6: lesson comment form posts its course ID |
+| `assets/src/scss/admin/admin.scss`, `webpack.config.js`, `inc/admin/class-lp-admin-assets.php` | Phase 6: assets of the tab |
 
 ## Verification
 - Every step includes its own verification gate; do not build above Step 1 until actual activation/upgrade checks pass.

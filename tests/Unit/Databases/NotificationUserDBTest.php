@@ -92,6 +92,29 @@ class NotificationUserDBTest extends BrainMonkeyTestCase {
 		);
 	}
 
+	public function test_cleanup_queries_are_bounded_and_select_the_right_rows(): void {
+		$db = NotificationUserDB::getInstance();
+
+		$db->get_expired_rows_batch( '2026-09-01 00:00:00', 9999 );
+		$this->assertSame(
+			"SELECT u.id, u.notification_id FROM wp_learnpress_notification_messages AS m INNER JOIN wp_learnpress_notification_users AS u ON u.notification_id = m.notification_id WHERE m.created_at < '2026-09-01 00:00:00' LIMIT 500",
+			$this->last_query()
+		);
+
+		$db->get_read_rows_batch( 0 );
+		$this->assertSame(
+			'SELECT id, notification_id FROM wp_learnpress_notification_users WHERE read_at IS NOT NULL LIMIT 1',
+			$this->last_query()
+		);
+
+		$db->empty_table();
+		$this->assertSame( 'TRUNCATE TABLE wp_learnpress_notification_users', $this->last_query() );
+
+		$this->wpdb->last_error = 'denied';
+		$this->expectException( Exception::class );
+		$db->empty_table();
+	}
+
 	public function test_insert_recipients_returns_zero_when_all_already_exist(): void {
 		$db = NotificationUserDB::getInstance();
 

@@ -18,6 +18,10 @@ if ( ! defined( 'LP_PLUGIN_PATH' ) ) {
 	define( 'LP_PLUGIN_PATH', dirname( __DIR__, 4 ) . '/' );
 }
 
+if ( ! class_exists( 'LP_Settings', false ) ) {
+	eval( 'class LP_Settings { public static $options = array(); public static function get_option( $name = "", $default = false ) { return self::$options[ $name ] ?? $default; } }' );
+}
+
 if ( ! class_exists( 'WP_Widget', false ) ) {
 	eval(
 		'class WP_Widget {
@@ -216,18 +220,36 @@ class NotificationIntegrationsTest extends BrainMonkeyTestCase {
 		$this->assertSame( '', $shortcode->render( '' ) );
 	}
 
-	public function test_menu_item_is_removed_for_guests_only(): void {
-		$template = ( new ReflectionClass( NotificationTemplate::class ) )->newInstanceWithoutConstructor();
-		$items    = array(
-			(object) array( 'url' => NotificationTemplate::MENU_ITEM_URL ),
-			(object) array( 'url' => '/courses/' ),
-		);
+	private function count_bells( array $items ): int {
+		return count( array_filter( $items, static fn( $item ) => NotificationTemplate::MENU_ITEM_URL === $item->url ) );
+	}
 
-		Functions\when( 'is_user_logged_in' )->justReturn( false );
-		$this->assertCount( 1, $template->remove_menu_item_for_guest( $items ) );
-
+	public function test_primary_menu_has_one_bell_when_on_and_none_when_off(): void {
 		Functions\when( 'is_user_logged_in' )->justReturn( true );
-		$this->assertCount( 2, $template->remove_menu_item_for_guest( $items ) );
+		$template = $this->template();
+		$link     = (object) array( 'url' => '/courses/' );
+		$bell     = (object) array( 'url' => NotificationTemplate::MENU_ITEM_URL );
+		$primary  = (object) array( 'theme_location' => 'primary' );
+		$footer   = (object) array( 'theme_location' => 'footer' );
+
+		$items = $template->filter_menu_items( array( $link ), $primary );
+		$this->assertSame( NotificationTemplate::MENU_ITEM_URL, end( $items )->url, 'added last' );
+		$this->assertSame( array( $bell, $link ), $template->filter_menu_items( array( $bell, $link ), $primary ), 'hand-placed one stays where it is' );
+		$this->assertSame( 0, $this->count_bells( $template->filter_menu_items( array( $link ), $footer ) ) );
+		$this->assertSame( 0, $this->count_bells( $template->filter_menu_items( array( $link ) ) ), 'no menu arguments' );
+
+		\LP_Settings::$options = array( 'noti_bell_menu' => 'no' );
+		$this->assertSame( array( $link ), array_values( $template->filter_menu_items( array( $bell, $link ), $primary ) ) );
+		$this->assertSame( 1, $this->count_bells( $template->filter_menu_items( array( $bell ), $footer ) ), 'other menus keep theirs' );
+	}
+
+	public function test_guests_have_no_menu_bell(): void {
+		Functions\when( 'is_user_logged_in' )->justReturn( false );
+		$items = array( (object) array( 'url' => NotificationTemplate::MENU_ITEM_URL ), (object) array( 'url' => '/courses/' ) );
+
+		foreach ( array( 'primary', 'footer' ) as $location ) {
+			$this->assertCount( 1, $this->template()->filter_menu_items( $items, (object) array( 'theme_location' => $location ) ) );
+		}
 	}
 
 	public function test_other_menu_items_keep_their_link(): void {

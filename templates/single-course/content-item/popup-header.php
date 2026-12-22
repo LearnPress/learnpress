@@ -6,11 +6,12 @@
  *
  * @author   ThimPress
  * @package  Learnpress/Templates
- * @version  4.0.4
+ * @version  4.0.5
  */
 
 use LearnPress\Models\CourseModel;
 use LearnPress\TemplateHooks\Course\SingleCourseTemplate;
+use LearnPress\TemplateHooks\Notification\NotificationTemplate;
 defined( 'ABSPATH' ) || exit();
 
 if ( ! isset( $course ) || ! isset( $user ) || ! isset( $percentage ) ||
@@ -50,7 +51,7 @@ $singleCourseTemplate = SingleCourseTemplate::instance();
 					sprintf( _n( '%d Quiz', '%d Quizzes', $quiz_count, 'learnpress' ), $quiz_count )
 				);
 			}
-			printf( '<span class="course-duration">%s</span>', $singleCourseTemplate->html_duration($courseModel) );
+			printf( '<span class="course-duration">%s</span>', $singleCourseTemplate->html_duration( $courseModel ) );
 			echo '</span>';
 			?>
 		</h2>
@@ -76,6 +77,7 @@ $singleCourseTemplate = SingleCourseTemplate::instance();
 		</div>
 		<?php endif; ?>
 	</div>
+	<?php echo NotificationTemplate::instance()->html_course_learning_bell(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in the method. ?>
 	<a href="<?php echo esc_url_raw( $course->get_permalink() ); ?>"
 		class="back-course"
 		aria-label="<?php esc_attr_e( 'Back to course', 'learnpress' ); ?>"

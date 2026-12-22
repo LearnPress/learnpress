@@ -628,6 +628,12 @@ function learn_press_get_the_course() {
 function learn_press_comment_post_item_course( $post_id ) {
 	$course = learn_press_get_course();
 	if ( ! $course ) {
+		// The global post is the lesson while its comments are rendered.
+		$item   = LP_Global::course_item();
+		$course = $item ? $item->get_course() : false;
+	}
+
+	if ( ! $course ) {
 		return;
 	}
 
@@ -647,21 +653,19 @@ function learn_press_item_comment_link( $link, $comment, $args, $cpage ) {
 		return $link;
 	}
 
-	$post_id = 0;
-
 	/**
 	 * Ensure there is a course
 	 */
-	if ( empty( $_POST['comment-post-item-course'] ) ) {
-		$course = learn_press_get_course();
-		if ( $course ) {
-			$post_id = $course->get_id();
+	$course_id = LP_Request::get_param( 'comment-post-item-course', 0, 'int', 'post' );
+	$course    = learn_press_get_course( $course_id );
+	if ( ! $course ) {
+		// The global post is the lesson while its comments are rendered.
+		$item = LP_Global::course_item();
+		if ( $item && (int) $item->get_id() === (int) $comment_post_ID ) {
+			$course = $item->get_course();
 		}
-	} else {
-		$post_id = absint( $_POST['comment-post-item-course'] );
 	}
 
-	$course = learn_press_get_course( $post_id );
 	if ( $course ) {
 		$link = str_replace( get_the_permalink( $comment_post_ID ), $course->get_item_link( $comment_post_ID ), $link );
 	}

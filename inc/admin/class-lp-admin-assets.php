@@ -375,6 +375,15 @@ class LP_Admin_Assets extends LP_Abstract_Assets {
 					'',
 					[ 'strategy' => 'defer' ]
 				),
+				'lp-settings-notifications' => new LP_Asset_Key(
+					$this->url( 'js/dist/admin/settings-notifications' . self::$_min_assets . '.js' ),
+					[ 'lp-load-ajax' ],
+					[ 'learnpress_page_learn-press-settings' ],
+					0,
+					1,
+					'',
+					[ 'strategy' => 'defer' ]
+				),
 				'lp-admin-learnpress' => new LP_Asset_Key(
 					$this->url( 'js/dist/admin/learnpress' . self::$_min_assets . '.js' ),
 					array(

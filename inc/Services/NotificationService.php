@@ -11,9 +11,13 @@ use LearnPress\Models\CourseModel;
 use LearnPress\Models\Notification\NotificationMessageModel;
 use LearnPress\Models\Notification\NotificationUserModel;
 use LearnPress\Models\UserItems\UserCourseModel;
+use LearnPress\Models\UserItems\UserQuizModel;
 use LearnPress\Models\UserModel;
 use LP_Debug;
 use LP_Helper;
+use LP_Request;
+use LP_Settings;
+use WP_Comment;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -38,6 +42,7 @@ class NotificationService {
 	const MAX_LIST_LIMIT      = 50;
 	const MAX_TYPE_LENGTH     = 100;
 	const MAX_EVENT_KEY_LEN   = 191;
+	const META_COMMENT_COURSE = '_lp_course_id';
 
 	/**
 	 * Initialize hooks: core events creating notifications (Step 12 adds maintenance).
@@ -48,6 +53,9 @@ class NotificationService {
 		add_action( 'learnpress/user/course-enrolled', array( $this, 'on_course_enrolled' ), 10, 3 );
 		add_action( 'learn-press/user-course-finished', array( $this, 'on_course_finished' ), 10, 3 );
 		add_action( 'learn-press/order/status-completed', array( $this, 'on_order_completed' ), 10, 2 );
+		add_action( 'learn-press/user/quiz-finished', array( $this, 'on_quiz_finished' ), 10, 4 );
+		add_action( 'comment_post', array( $this, 'on_comment_post' ), 10, 2 );
+		add_action( 'transition_comment_status', array( $this, 'on_comment_status_changed' ), 10, 3 );
 
 		// Maintenance: deleted-user cleanup and a bounded daily cron job.
 		add_action( 'deleted_user', array( $this, 'on_deleted_user' ) );
@@ -118,13 +126,27 @@ class NotificationService {
 	}
 
 	/**
-	 * Daily bounded cleanup: orphaned messages (no remaining recipients).
-	 * Does at most `max_batches * batch_limit` rows per run.
+	 * Daily bounded cleanup: notifications older than the retention setting (read or unread),
+	 * then orphaned messages (no remaining recipients).
+	 * Each phase does at most `max_batches * batch_limit` rows per run; when expired rows remain,
+	 * a single event continues a minute later.
 	 *
 	 * @return void
 	 */
 	public function run_cleanup() {
 		try {
+			// 'never' (or an invalid value) is 0: keep everything.
+			$days = (int) LP_Settings::get_option( 'noti_retention_days', '90' );
+			if ( $days > 0 ) {
+				$before   = gmdate( LPDateTime::FORMAT_MYSQL, time() - $days * DAY_IN_SECONDS );
+				$has_more = $this->delete_rows_in_batches(
+					fn( int $limit ) => $this->get_user_db()->get_expired_rows_batch( $before, $limit )
+				);
+				if ( $has_more ) {
+					wp_schedule_single_event( time() + MINUTE_IN_SECONDS, self::CRON_HOOK );
+				}
+			}
+
 			$message_db  = $this->get_message_db();
 			$limit       = $this->cleanup_batch_limit();
 			$max_batches = $this->cleanup_max_batches();
@@ -145,6 +167,59 @@ class NotificationService {
 		} catch ( Exception $e ) {
 			LP_Debug::error_log( $e );
 		}
+	}
+
+	/**
+	 * Delete recipient rows batch by batch, with the messages that lose their last recipient.
+	 *
+	 * @param callable $get_rows Gets the batch limit, returns rows with `id` and `notification_id`.
+	 *
+	 * @return bool True when rows may remain after the maximum number of batches.
+	 * @throws Exception
+	 */
+	protected function delete_rows_in_batches( callable $get_rows ): bool {
+		$limit       = $this->cleanup_batch_limit();
+		$max_batches = $this->cleanup_max_batches();
+
+		for ( $i = 0; $i < $max_batches; $i++ ) {
+			$rows = $get_rows( $limit );
+			if ( empty( $rows ) ) {
+				return false;
+			}
+
+			$this->get_user_db()->delete_by_ids( array_column( $rows, 'id' ) );
+			$this->delete_orphan_messages( array_values( array_unique( array_column( $rows, 'notification_id' ) ) ) );
+
+			if ( count( $rows ) < $limit ) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * Delete the read notifications of all users, a limited number per call.
+	 * The caller checks the permission.
+	 *
+	 * @return bool True when some remain: call again.
+	 * @throws Exception
+	 */
+	public function delete_read(): bool {
+		return $this->delete_rows_in_batches(
+			fn( int $limit ) => $this->get_user_db()->get_read_rows_batch( $limit )
+		);
+	}
+
+	/**
+	 * Delete every notification of all users. The caller checks the permission.
+	 *
+	 * @return void
+	 * @throws Exception
+	 */
+	public function delete_all(): void {
+		$this->get_user_db()->empty_table();
+		$this->get_message_db()->empty_table();
 	}
 
 	/**
@@ -198,9 +273,10 @@ class NotificationService {
 	/**
 	 * Create a `course_enrolled` notification.
 	 *
-	 * Recipient:
-	 * - Added by admin (assign tool / manual order): the student only, payload has `is_manual`.
-	 * - Otherwise: the course author.
+	 * Recipients, each with its own setting:
+	 * - The student.
+	 * - The course author and the administrators, unless an admin added the course (assign tool / manual order,
+	 *   payload has `is_manual`).
 	 *
 	 * Dedupe (event_key):
 	 * - Has order ID: `course_enrolled:{order_id}:{course_id}:{user_id}` — the same order
@@ -208,7 +284,7 @@ class NotificationService {
 	 * - No order ID: `course_enrolled:{user_item_id}`.
 	 *
 	 * Skipped when: event disabled, invalid user/course ID, no user_item, course not found,
-	 * or course author not found.
+	 * or no recipient.
 	 *
 	 * @param mixed $order_id  Order/ref ID from the hook.
 	 * @param mixed $course_id Course ID.
@@ -239,29 +315,26 @@ class NotificationService {
 				return;
 			}
 
-			$authorModel = $courseModel->get_author_model();
-			if ( ! $authorModel instanceof UserModel ) {
-				return;
-			}
-
 			$order_id  = (int) $order_id;
 			$event_key = $order_id > 0
 				? "course_enrolled:{$order_id}:{$course_id}:{$user_id}"
 				: "course_enrolled:{$user_item_id}";
 
-			$payload = array(
+			$payload   = array(
 				'user_id'   => $user_id,
 				'course_id' => $course_id,
 			);
-			if ( $userCourseModel->is_add_via_manual() ) {
-				// An admin added the course: tell only the student.
+			$is_manual = $userCourseModel->is_add_via_manual();
+			if ( $is_manual ) {
 				$payload['is_manual'] = true;
-				$recipient_id         = $user_id;
-			} else {
-				$recipient_id = $authorModel->get_id();
 			}
 
-			if ( $recipient_id <= 0 ) {
+			$receiver_ids = $this->get_course_receivers(
+				'course_enrolled',
+				$user_id,
+				$is_manual ? null : $courseModel
+			);
+			if ( empty( $receiver_ids ) ) {
 				return;
 			}
 
@@ -269,7 +342,7 @@ class NotificationService {
 				[
 					'type'         => 'course_enrolled',
 					'payload'      => $payload,
-					'receiver_ids' => array( $recipient_id ),
+					'receiver_ids' => $receiver_ids,
 					'event_key'    => $event_key,
 				]
 			);
@@ -279,7 +352,7 @@ class NotificationService {
 	}
 
 	/**
-	 * Create a `course_finished` notification for the course author/instructor.
+	 * Create a `course_finished` notification for the student, the course author and the administrators.
 	 *
 	 * Core fires this hook twice with different third arguments: UserCourseModel
 	 * passes the user_item_id (int), LP_Abstract_User passes the complete() result
@@ -319,13 +392,8 @@ class NotificationService {
 				return;
 			}
 
-			$authorModel = $courseModel->get_author_model();
-			if ( ! $authorModel instanceof UserModel ) {
-				return;
-			}
-
-			$author_id = $authorModel->get_id();
-			if ( $author_id <= 0 ) {
+			$receiver_ids = $this->get_course_receivers( 'course_finished', $user_id, $courseModel );
+			if ( empty( $receiver_ids ) ) {
 				return;
 			}
 
@@ -336,7 +404,7 @@ class NotificationService {
 						'user_id'   => $user_id,
 						'course_id' => $course_id,
 					),
-					'receiver_ids' => array( $author_id ),
+					'receiver_ids' => $receiver_ids,
 					'event_key'    => "course_finished:{$user_item_id}:{$ref_id}",
 				]
 			);
@@ -346,9 +414,164 @@ class NotificationService {
 	}
 
 	/**
+	 * Create a `quiz_finished` notification for the student, the course author and the administrators.
+	 *
+	 * Core fires this hook twice: UserQuizModel passes itself as 4th argument, LP_User passes nothing.
+	 * A retake reuses the user_item, so the time in event_key makes it a new message.
+	 *
+	 * @param mixed $quiz_id       Quiz ID.
+	 * @param mixed $course_id     Course ID.
+	 * @param mixed $user_id       User ID, 0 for a guest.
+	 * @param mixed $userQuizModel UserQuizModel or null.
+	 *
+	 * @return void
+	 */
+	public function on_quiz_finished( $quiz_id, $course_id, $user_id, $userQuizModel = null ) {
+		try {
+			if ( ! $this->is_event_enabled( 'quiz_finished' ) ) {
+				return;
+			}
+
+			$quiz_id   = (int) $quiz_id;
+			$course_id = (int) $course_id;
+			$user_id   = (int) $user_id;
+			if ( $quiz_id <= 0 || $course_id <= 0 || $user_id <= 0 ) {
+				return;
+			}
+
+			if ( ! $userQuizModel instanceof UserQuizModel ) {
+				$userQuizModel = UserQuizModel::find_user_item( $user_id, $quiz_id, LP_QUIZ_CPT, $course_id, LP_COURSE_CPT );
+			}
+			$courseModel = CourseModel::find( $course_id, true );
+			if ( ! $userQuizModel || ! $courseModel instanceof CourseModel ) {
+				return;
+			}
+
+			$receiver_ids = $this->get_course_receivers( 'quiz_finished', $user_id, $courseModel );
+			if ( empty( $receiver_ids ) ) {
+				return;
+			}
+
+			$user_item_id = $userQuizModel->get_user_item_id();
+			$this->create_notification(
+				[
+					'type'         => 'quiz_finished',
+					'payload'      => array(
+						'user_id'      => $user_id,
+						'course_id'    => $course_id,
+						'quiz_id'      => $quiz_id,
+						'user_item_id' => $user_item_id,
+					),
+					'receiver_ids' => $receiver_ids,
+					'event_key'    => "quiz_finished:{$user_item_id}:" . time(),
+				]
+			);
+		} catch ( Exception $e ) {
+			LP_Debug::error_log( $e );
+		}
+	}
+
+	/**
+	 * Remember the course of a lesson comment (a lesson can be in several courses), then notify
+	 * when the comment is a reply that needs no moderation.
+	 *
+	 * @param mixed $comment_id Comment ID.
+	 * @param mixed $approved   1 approved, 0 pending, 'spam' or 'trash'.
+	 *
+	 * @return void
+	 */
+	public function on_comment_post( $comment_id, $approved ) {
+		try {
+			$comment = get_comment( $comment_id );
+			if ( ! $comment instanceof WP_Comment || LP_LESSON_CPT !== get_post_type( (int) $comment->comment_post_ID ) ) {
+				return;
+			}
+
+			// The comment form of a lesson posts its course; a reply from wp-admin does not: use the parent's.
+			$course_id = (int) LP_Request::get_param( 'comment-post-item-course', 0, 'int', 'post' );
+			if ( $course_id <= 0 && $comment->comment_parent > 0 ) {
+				$course_id = (int) get_comment_meta( (int) $comment->comment_parent, self::META_COMMENT_COURSE, true );
+			}
+
+			$courseModel = $course_id > 0 ? CourseModel::find( $course_id, true ) : false;
+			if ( ! $courseModel instanceof CourseModel
+				|| $courseModel->get_section_of_item( (int) $comment->comment_post_ID, LP_LESSON_CPT ) <= 0 ) {
+				return;
+			}
+
+			add_comment_meta( (int) $comment->comment_ID, self::META_COMMENT_COURSE, $course_id, true );
+
+			if ( '1' === (string) $approved ) {
+				$this->notify_comment_reply( $comment );
+			}
+		} catch ( Exception $e ) {
+			LP_Debug::error_log( $e );
+		}
+	}
+
+	/**
+	 * A pending comment was approved. Approving it again notifies nobody new (event_key).
+	 *
+	 * @param mixed $new_status New status.
+	 * @param mixed $old_status Old status.
+	 * @param mixed $comment    WP_Comment.
+	 *
+	 * @return void
+	 */
+	public function on_comment_status_changed( $new_status, $old_status, $comment ) {
+		try {
+			if ( 'approved' !== $new_status || ! $comment instanceof WP_Comment
+				|| LP_LESSON_CPT !== get_post_type( (int) $comment->comment_post_ID ) ) {
+				return;
+			}
+
+			$this->notify_comment_reply( $comment );
+		} catch ( Exception $e ) {
+			LP_Debug::error_log( $e );
+		}
+	}
+
+	/**
+	 * Create a `comment_reply` notification for the author of the parent comment.
+	 * Skipped when: not a reply, unknown course, guest parent, or a reply to oneself.
+	 *
+	 * @param WP_Comment $comment Approved lesson comment.
+	 *
+	 * @return void
+	 * @throws Exception
+	 */
+	protected function notify_comment_reply( WP_Comment $comment ): void {
+		if ( (int) $comment->comment_parent <= 0
+			|| ! $this->is_event_enabled( 'comment_reply' )
+			|| ! $this->is_setting_on( 'noti_student_comment_reply' ) ) {
+			return;
+		}
+
+		$parent       = get_comment( (int) $comment->comment_parent );
+		$recipient_id = $parent instanceof WP_Comment ? (int) $parent->user_id : 0;
+		$course_id    = (int) get_comment_meta( (int) $comment->comment_ID, self::META_COMMENT_COURSE, true );
+		if ( $recipient_id <= 0 || $course_id <= 0 || $recipient_id === (int) $comment->user_id ) {
+			return;
+		}
+
+		$this->create_notification(
+			[
+				'type'         => 'comment_reply',
+				'payload'      => array(
+					'user_id'    => (int) $comment->user_id,
+					'course_id'  => $course_id,
+					'comment_id' => (int) $comment->comment_ID,
+				),
+				'receiver_ids' => array( $recipient_id ),
+				'event_key'    => "comment_reply:{$comment->comment_ID}",
+			]
+		);
+	}
+
+	/**
 	 * Create one `order_completed` message per completion of a paid order (event_key `order_completed:{order_id}:{time}`)
 	 * for the order's valid users and the administrators (admins get it for guest orders too,
-	 * but not for manual orders: an admin created those).
+	 * but not for manual orders: an admin created those, nor when the setting is off).
 	 * The template words it and links it per recipient: buyers see their profile order, others
 	 * the order edit screen. Each change to completed creates a new message (time in
 	 * event_key), so completed -> processing -> completed notifies twice. Free orders (total <= 0) create nothing.
@@ -378,7 +601,9 @@ class NotificationService {
 				static fn( $id ) => $id > 0
 			);
 
-			$recipient_ids = $order->is_manual() ? $user_ids : array_merge( $user_ids, $this->get_admin_ids() );
+			$recipient_ids = $order->is_manual() || ! $this->is_setting_on( 'noti_admin_order_completed' )
+				? $user_ids
+				: array_merge( $user_ids, $this->get_admin_ids( 'order_completed' ) );
 			if ( empty( $recipient_ids ) ) {
 				return;
 			}
@@ -402,20 +627,23 @@ class NotificationService {
 	}
 
 	/**
-	 * Administrators notified about completed orders.
-	 * Filter `learn-press/notification/order-completed/admin-ids` to change the list.
+	 * Administrators notified about completed orders and course events.
+	 * Filter `learn-press/notification/admin-ids` to change the list, for all or some types.
+	 *
+	 * @param string $type Notification type (see get_types()).
 	 *
 	 * @return int[]
 	 */
-	protected function get_admin_ids(): array {
+	protected function get_admin_ids( string $type ): array {
 		$ids = (array) apply_filters(
-			'learn-press/notification/order-completed/admin-ids',
+			'learn-press/notification/admin-ids',
 			get_users(
 				array(
 					'role'   => 'administrator',
 					'fields' => 'ID',
 				)
-			)
+			),
+			$type
 		);
 
 		return $this->sanitize_positive_ids( $ids );
@@ -425,12 +653,53 @@ class NotificationService {
 	 * Whether a core event may create notifications.
 	 * Return false from `learn-press/notification/event/{type}` to disable it.
 	 *
-	 * @param string $type Notification type (course_enrolled, course_finished, order_completed).
+	 * @param string $type Notification type (see get_types()).
 	 *
 	 * @return bool
 	 */
 	protected function is_event_enabled( string $type ): bool {
 		return (bool) apply_filters( "learn-press/notification/event/{$type}", true );
+	}
+
+	/**
+	 * Whether a switch of LearnPress > Settings > Notifications is on.
+	 *
+	 * @param string $option        Option ID.
+	 * @param string $default_value Same as `default` in config/settings/notifications.php.
+	 *
+	 * @return bool
+	 */
+	public function is_setting_on( string $option, string $default_value = 'yes' ): bool {
+		return 'yes' === LP_Settings::get_option( $option, $default_value );
+	}
+
+	/**
+	 * Recipients of a course event: the student by their setting, the course author and all
+	 * administrators by the instructor setting.
+	 *
+	 * @param string           $type        Notification type.
+	 * @param int              $student_id  Student ID.
+	 * @param CourseModel|null $courseModel Null: only the student.
+	 *
+	 * @return int[]
+	 */
+	protected function get_course_receivers( string $type, int $student_id, ?CourseModel $courseModel ): array {
+		$receiver_ids = array();
+		if ( $this->is_setting_on( "noti_student_{$type}" ) ) {
+			$receiver_ids[] = $student_id;
+		}
+
+		if ( $courseModel && $this->is_setting_on( "noti_instructor_{$type}" ) ) {
+			$authorModel = $courseModel->get_author_model();
+			if ( $authorModel instanceof UserModel ) {
+				$receiver_ids[] = $authorModel->get_id();
+			}
+
+			// An admin who is the author gets one row; the student only follows their own setting.
+			$receiver_ids = array_merge( $receiver_ids, array_diff( $this->get_admin_ids( $type ), array( $student_id ) ) );
+		}
+
+		return $this->sanitize_positive_ids( $receiver_ids );
 	}
 
 	/**
@@ -603,6 +872,8 @@ class NotificationService {
 				'course_enrolled'       => __( 'Student Enrolled', 'learnpress' ),
 				'course_finished'       => __( 'Course Completed', 'learnpress' ),
 				'order_completed'       => __( 'Order Completed', 'learnpress' ),
+				'quiz_finished'         => __( 'Quiz Completed', 'learnpress' ),
+				'comment_reply'         => __( 'Comment Reply', 'learnpress' ),
 			)
 		);
 	}
@@ -641,6 +912,7 @@ class NotificationService {
 			$user_ids[] = (int) ( $payload['user_id'] ?? 0 );
 			$post_ids[] = (int) ( $payload['course_id'] ?? 0 );
 			$post_ids[] = (int) ( $payload['order_id'] ?? 0 );
+			$post_ids[] = (int) ( $payload['quiz_id'] ?? 0 );
 		}
 
 		cache_users( $this->sanitize_positive_ids( $user_ids ) );

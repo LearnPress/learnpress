@@ -2,6 +2,7 @@
 
 namespace LearnPress\Gutenberg\Blocks\SingleCourseItemElements;
 
+use LearnPress\TemplateHooks\Notification\NotificationTemplate;
 use LP_Debug;
 use Throwable;
 
@@ -62,7 +63,7 @@ class ItemCloseBlockType extends AbstractCourseItemBlockType {
 				esc_attr__( 'Back to course', 'learnpress' )
 			);
 
-			$html = $this->get_output( $html_progress );
+			$html = $this->get_output( NotificationTemplate::instance()->html_course_learning_bell() . $html_progress );
 		} catch ( Throwable $e ) {
 			LP_Debug::error_log( $e );
 		}

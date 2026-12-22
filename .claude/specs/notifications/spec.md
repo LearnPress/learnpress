@@ -92,14 +92,16 @@ Titles are not stored, so search works on the **course name**, resolved from the
   - `mark_read( int $user_id, int $id )`, `mark_unread( int $user_id, int $id )`, `mark_all_read( int $user_id )`, `delete( int $user_id, int $id )` — `$id` is the recipient row ID (a user may hold several rows of one message); every action is scoped to `$user_id`
 
 ### Core events (each can be turned off with a filter)
+> Recipients changed 2026-12-22: see "Settings tab" > Events.
+
 - [ ] `learnpress/user/course-enrolled` → `course_enrolled` to the course author/instructor; payload `{ user_id, course_id }`; scope `event_key` to the order: `course_enrolled:{order_id}:{course_id}:{user_id}` (`course_enrolled:{user_item_id}` when the hook has no order ID), so an order set to completed again (LearnPress recreates the user_item) notifies nothing new and a repurchase with a new order notifies again, even with "keep progress" (decided 2026-12-16)
 - [ ] Enrolled by an admin (assign tool or manual order: user_item `extra_data.type` = `add_via_manual`) → `course_enrolled` goes only to the student, not the author; `order_completed` of a manual order skips the administrators (decided 2026-12-17); the mark is removed when the user enrolls or pays by themself, then the author is notified
 - [ ] `learn-press/user-course-finished` → `course_finished` to the course author/instructor; payload `{ user_id, course_id }`; scope `event_key` to `course_finished:{user_item_id}:{ref_id}` so finishing again after a "keep progress" repurchase (same user_item, new order in `ref_id`) notifies again (decided 2026-12-16) and safely resolve `user_item_id` across both core call sites (`UserCourseModel` passes `int $user_item_id`, `LP_Abstract_User` passes `$return`)
-- [ ] `learn-press/order/status-completed` → one `order_completed` message per order (`event_key`: `order_completed:{order_id}:{time()}`; payload `{ user_id: first buyer or 0, order_id }`) for all valid users from `$order->get_users()` (skip guest/invalid `user_id <= 0`) and the administrators (filter `learn-press/notification/order-completed/admin-ids`, also for paid guest orders), **only for paid orders (`(float) $order->get_total() > 0`)** — enrolling in a free course (`total == 0`) must **not** create any order notification, only `course_enrolled`. Each change to completed creates a new message (time suffix in `event_key`), so completed → processing → completed notifies twice (decided 2026-12-17; `notify_again` removed). Wording and link are per recipient at render time
+- [ ] `learn-press/order/status-completed` → one `order_completed` message per order (`event_key`: `order_completed:{order_id}:{time()}`; payload `{ user_id: first buyer or 0, order_id }`) for all valid users from `$order->get_users()` (skip guest/invalid `user_id <= 0`) and the administrators (filter `learn-press/notification/admin-ids`, 2nd argument: type, also for paid guest orders), **only for paid orders (`(float) $order->get_total() > 0`)** — enrolling in a free course (`total == 0`) must **not** create any order notification, only `course_enrolled`. Each change to completed creates a new message (time suffix in `event_key`), so completed → processing → completed notifies twice (decided 2026-12-17; `notify_again` removed). Wording and link are per recipient at render time
 
 ### Template — `inc/TemplateHooks/Notification/NotificationTemplate.php`
 - [ ] `html_icon_notification()` — bell using LP icon font `lp-icon-bell-o` (exists in `_lp-icon-font.scss`, so no new SVG) + unread badge (`99+` cap); avoid duplicate fixed `id_url` values so multiple bells can coexist on the same page
-- [ ] `html_list_notifications( array $args ): stdClass` — `TemplateAJAX` callback; current user's rows from `learnpress_notification_users` (not archived), `limit` 20, cursor `before_id` for load-more on scroll; renders each item through the display rules above with read/unread state, item actions and next-cursor metadata
+- [ ] `html_list_notifications( array $args ): stdClass` — `TemplateAJAX` callback; current user's rows from `learnpress_notification_users` (not archived), newest 20 only (no load-more, the View All page has the rest); renders each item through the display rules above with read/unread state, item actions
 - [ ] Dropdown layout (header: title + "Mark all as read"; list; footer link to the Profile tab) and empty, loading and error states
 - [ ] Register callbacks via `lp/rest/ajax/allow_callback`
 - [ ] Profile tab `notifications` in `config/profile-tabs.php` + endpoint slug setting `profile_endpoints[notifications]` in `config/settings/permalink.php`, visible only to the profile owner (never public)
@@ -112,8 +114,8 @@ Titles are not stored, so search works on the **course name**, resolved from the
 - [ ] Singleton store/poller shared across all bell instances on the same page (e.g. desktop header, mobile drawer, shortcode/widget/block), keeping badge counts and read/archive state synchronized
 - [ ] On page load (when a bell is present): fetch **only** the unread badge count (with optional short `sessionStorage` cache invalidated on tab focus or user actions) — do **not** preload the notification list on every page view
 - [ ] Lazy-load the first page of `html_list_notifications` when the user first opens a dropdown (or immediately on the Profile `notifications` tab); reload the list when unread count changes while open (or mark stale for next open)
-- [ ] Poll only the unread count every 60s (filterable interval) while `document.visibilityState === 'visible'`; pause when hidden, refresh immediately when visible again, back off on errors, and retry once via LP nonce refresh on `X-LP-Nonce-Invalid: 1`
-- [ ] Load more with `IntersectionObserver` on a sentinel at the end of the list using cursor `before_id`
+- [ ] Poll only the unread count every 60s (filterable interval) while `document.visibilityState === 'visible'`; pause when hidden unless OS notification permission is granted (2026-12-21), refresh immediately when visible again, back off on errors, and retry once via LP nonce refresh on `X-LP-Nonce-Invalid: 1`
+- [ ] ~~Load more with `IntersectionObserver` on a sentinel at the end of the list using cursor `before_id`~~ Removed 2026-12-21: newest 20 only, View All has the rest
 - [ ] Optimistic UI for mark read / mark all / archive, with rollback on error and state synced across all bell instances
 
 ### Display integrations (all render through `NotificationTemplate`)
@@ -142,17 +144,105 @@ The administrator sees **their own** notifications in wp-admin and in Course Bui
 - [ ] On `deleted_user`: delete that user's rows in `learnpress_notification_users` and delete only the affected `notification_id` rows that have no remaining recipients (never run a full-table `LEFT JOIN ... IS NULL` scan inside `deleted_user`)
 - [ ] Scheduled WP-Cron cleanup (in bounded batches, e.g. `LIMIT 500`) of archived rows older than a filterable retention period and any orphaned messages
 
+### Settings tab — LearnPress > Settings > Notifications (added 2026-12-22, from the design mockup)
+Site-wide options for administrators. Implemented 2026-12-22 (plan Phase 6).
+
+**Page**
+- [x] New tab `notifications` between Emails and Permalinks: `LP_Settings_Notifications` in `AdminSettingsPage::get_tabs()`, fields in `config/settings/notifications.php`
+- [x] Layout as in the mockup: groups with a title and a hint on the right; each row has a title and description on the left and its control on the right; one "Save Settings" button (existing form, `lp-settings` nonce, administrator only)
+- [x] The class overrides only `admin_page_settings()` for this layout. Saving stays in `LP_Abstract_Settings_Page::save_settings()`: switches are declared as `checkbox` (stored `yes` / `no`), the retention field as `select` (value checked against its options)
+- [x] Every switch is rendered by `AdminTemplate::html_toggle_enable()`, with `value` passed as a bool (`'yes' === $option`)
+- [x] Call `lpUtils.toggleEnable()` on this page. Without it, a switch that was off posts `0` after being turned on and is saved as `no`
+- [x] `html_toggle_enable()` gets two optional keys, output unchanged when absent: `disabled` (class `is-disabled` on the label, `disabled` on the input) and `aria_label` (the row title)
+
+**Options** (IDs are saved with the `learn_press_` prefix; read with `LP_Settings::get_option( $id, $default )`)
+
+| Group | Row | Option ID | Default | Effect |
+|---|---|---|---|---|
+| Frontend Display & Navigation | Header Navigation Menu Bell | `noti_bell_menu` | `yes` | On: the primary menu has one bell. Off: it has none |
+| | Course Player Top-bar Bell | `noti_bell_course_player` | `no` | Bell in the course player header |
+| Student Notifications (Learners) | Course Enrollment Confirmation | `noti_student_course_enrolled` | `yes` | `course_enrolled` to the student |
+| | Course Completion Congratulation | `noti_student_course_finished` | `yes` | `course_finished` to the student |
+| | Quiz Submission & Feedback | `noti_student_quiz_finished` | `yes` | `quiz_finished` to the student |
+| | Discussion & Q&A Replies | `noti_student_comment_reply` | `yes` | `comment_reply` to the author of the parent comment |
+| Instructor & Administrator Notifications | New Student Enrolled (Instructor & Administrator) | `noti_instructor_course_enrolled` | `yes` | `course_enrolled` to the course author and all administrators |
+| | Student Completed Course (Instructor & Administrator) | `noti_instructor_course_finished` | `yes` | `course_finished` to the course author and all administrators |
+| | Student Submitted Quiz (Instructor & Administrator) | `noti_instructor_quiz_finished` | `yes` | `quiz_finished` to the course author and all administrators |
+| | New Completed Orders (Administrator) | `noti_admin_order_completed` | `yes` | `order_completed` to administrators |
+| Advanced & Broadcast Notifications (PRO ADD-ON) | Course Announcements Broadcast | `noti_pro_announcement` | `no` | Provided by the add-on |
+| | Browser & Desktop Web Push Notifications | `noti_pro_web_push` | `no` | Provided by the add-on |
+| | Drip Content Schedule Alerts | `noti_pro_content_drip` | `no` | Provided by the add-on |
+| | Inactivity Study Reminders | `noti_pro_inactivity` | `no` | Provided by the add-on |
+| Data Retention & Cleanup | Auto-delete Expired Notifications | `noti_retention_days` | `90` | Daily cleanup, see below |
+| | Manual Database Cleanup | (no option) | | Two buttons, see below |
+
+**Bells**
+- [x] `noti_bell_menu` controls the primary menu, in both directions. On: a menu without a bell gets one as its last item; a menu that has one is left alone. Off: any bell in that menu is removed, including one added by hand
+- [x] This happens while the menu is rendered. The saved menu is never changed, so switching back on restores a hand-placed bell at its own position, and the option keeps working after a theme change
+- [x] Classic themes: the menu at theme location `primary` (filter `learn-press/notification/menu-locations`); a bell is the `#lp-notifications` item
+- [x] Block themes: the first Navigation block inside a template part of area `header`; a bell is the `learnpress/notifications` block. Navigation blocks in the footer, sidebar or page content are not touched
+- [x] Not covered: a theme without a `primary` menu or a header Navigation block, and menus printed by page builders. Use the shortcode, widget or block there
+- [x] Bells elsewhere do not change: other menus, shortcode, widget, block outside the header navigation, Elementor widget, wp-admin bar, Course Builder
+- [x] `noti_bell_course_player`: render `html_icon_notification()` in `templates/single-course/content-item/popup-header.php` and, for block themes, in `ItemCloseBlockType` (`item-close` block), before the close button; bump the template version. A theme that overrides this template shows the bell only after updating its copy
+
+**Events**
+- [x] A switch decides the recipients of new notifications. Turning it off keeps existing notifications. No recipient left: no message is created
+- [x] The existing filter `learn-press/notification/event/{type}` still disables a whole event for every recipient
+- [x] `course_enrolled`: one message, recipients are the student and the course author, each by their own switch. Student wording ("Course Enrolled") when the recipient is `payload.user_id`, instructor wording otherwise. Enrolled by an admin (`is_manual`): still never the author (decision 2026-12-17)
+- [x] `course_finished`: one message, same recipient rule, with a new student wording (congratulation)
+- [x] `quiz_finished` (new type) on `learn-press/user/quiz-finished`: student and course author. Payload `{ user_id, course_id, quiz_id, user_item_id }`. The hook has two call sites: the 4th argument is a `UserQuizModel` in one and missing in the other, so load the user quiz when it is missing. `event_key`: `quiz_finished:{user_item_id}:{time()}` because a retake reuses the same user_item
+- [x] `comment_reply` (new type): WordPress comments on `lp_lesson`, when comments are enabled for the lesson. An approved reply notifies the parent comment's author, whoever replied. Payload `{ user_id, course_id, comment_id }`, `event_key` `comment_reply:{comment_id}`. Hooks: `comment_post` when approved at once, `transition_comment_status` when approved later. Skip self-replies, guest parents (`user_id = 0`), and pending or spam comments
+- [x] `comment_reply` course: a comment stores only the lesson ID, and a lesson can be in several courses. The form posts `comment-post-item-course` (`learn_press_comment_post_item_course()`, fixed 2026-12-22: the field was missing on lesson pages): check that the lesson belongs to that course and save the ID as comment meta `_lp_course_id`, so a later approval still has it. A reply without the field (e.g. from wp-admin) uses the course of the parent comment. No valid course ID: no notification
+- [x] `order_completed`: the switch covers administrators only; buyers always keep theirs. Manual orders still skip administrators
+- [x] When the recipient is both the student and the author (or the buyer and an administrator), create one row, shown with the student (buyer) wording
+- [x] Add `quiz_finished` and `comment_reply` to `NotificationService::get_types()` so the type filter and labels include them
+
+Additional display rules:
+
+| `type` | Recipient | Title | Description | Link |
+|---|---|---|---|---|
+| `course_enrolled` | student | Course Enrolled | You have been enrolled in course: {course} | course permalink |
+| `course_finished` | student | Congratulations! | You have completed course: {course} | course permalink |
+| `quiz_finished` | student | Quiz Completed | You completed {quiz}: {result}%, {passed or failed} | quiz link in the course |
+| `quiz_finished` | instructor | Student Submitted Quiz | {student} has submitted quiz: {quiz} | quiz link in the course |
+| `comment_reply` | parent comment author | New Reply | {user} replied to your comment in: {lesson} | lesson link in the course + `#comment-{id}` |
+
+The quiz result is read at render time, so after a retake older rows show the latest result. A missing result shows no grade.
+
+**Pro add-on group**
+> 2026-12-22 (user): temporarily commented out in `config/settings/notifications.php`; the tab shows four groups until it is restored.
+
+- [x] All four options are declared, shown and saved by LearnPress core. The features are coded in the Announcement add-on, which runs one only when its option is `yes`
+- [x] The rows can be changed only while the Announcement add-on is active (`LP_ADDON_ANNOUNCEMENTS_FILE` defined). Otherwise they are dimmed and their switches are off
+- [x] A disabled row is not saved (`is_option => false`), so deactivating the add-on never overwrites its stored value
+- [x] "Announcement Add-on" links to the add-on's page (URL in `config/settings/notifications.php`), opened in a new tab
+
+**Data retention & cleanup**
+- [x] `noti_retention_days`: 30, 60, 90 ("Older than 90 days (Recommended)"), 180, 365 days, or `never`
+- [x] The daily cron `learn-press/notification/cron-cleanup` deletes notifications whose message `created_at` (UTC) is older than the limit, **read or unread**, for all users: recipient rows first, then orphaned messages, inside the existing batch limits. The remainder waits for the next run. `never` skips this and keeps the orphan cleanup
+- [x] "Delete Read Notifications": deletes all users' rows with `read_at` set, then orphaned messages. Unread rows stay, also when another recipient has read the same message
+- [x] "Delete All Notifications": empties both tables (`TRUNCATE`). Settings are kept
+- [x] Both are `type="button"` (they never submit the settings form) and ask for confirmation, stating that notifications of **all users** are deleted and cannot be restored
+- [x] AJAX action `notification_cleanup` in `NotificationAjax`, `mode` = `read` or `all`: nonce + `UserModel::ROLE_ADMINISTRATOR`. `read` deletes a bounded number of batches per request and returns whether rows remain; the script repeats until none do. `all` empties both tables in one request. The script shows progress and reports errors
+
 ## Acceptance Criteria
 - [ ] Both tables exist after fresh activation and after upgrading an existing site
 - [ ] A user only ever sees, reads or archives their own notifications (verified with a forged `notification_id` and forged args)
-- [ ] The badge count matches unread, non-archived rows; it updates within one poll interval, stays synced across multiple bells on the same page, and does not poll while the tab is hidden
-- [ ] The notification list is lazy-loaded on dropdown open (not on every page load), loads 20 items at a time via `before_id` cursor without duplicates or skipped rows when archiving/receiving new items, and stops at the end
+- [ ] The badge count matches unread, non-archived rows; it updates within one poll interval, stays synced across multiple bells on the same page, and does not poll while the tab is hidden, unless OS notification permission is granted
+- [ ] The notification list is lazy-loaded on dropdown open (not on every page load), shows the newest 20 items; older ones are on the View All page
 - [ ] Mark read, mark all read and archive persist after reload and recover cleanly on cached pages with expired nonces (`X-LP-Nonce-Invalid: 1`)
 - [ ] The same event never creates duplicate notifications (`event_key`), while retaking a course still emits new `course_enrolled` / `course_finished` notifications; free courses/orders emit `course_enrolled` without `order_completed`
 - [ ] Shortcode, widget, block, Elementor widget, nav menu item, Course Builder header and wp-admin bar all render the same bell/dropdown; guests see nothing; pages without a bell/tab do not enqueue notification assets
 - [ ] Personal notification markup is never printed into cacheable page HTML (always fetched via AJAX), and rendered image and link URLs strictly allow `http`/`https`
 - [ ] An administrator sees only their own notifications in wp-admin and Course Builder, and can filter by course and type
 - [ ] Instructors, students and guests see no menu and get an error from the admin AJAX callback and admin actions, even with forged args
+- [x] Settings > Notifications shows the five groups of the mockup; every switch keeps its value after saving and reloading, in both directions (off to on, on to off)
+- [x] On a site that never saved the tab, the defaults of the options table apply
+- [x] Each event switch affects only its own recipient group: student off and instructor on still notifies the instructor, and the reverse
+- [x] Header Navigation Menu Bell, on a classic and on a block theme: on shows exactly one bell in the primary menu, with or without a hand-placed one; off shows none; on again restores the hand-placed one. Guests see none; footer navigation never gets one
+- [x] Without the add-on, the Pro switches cannot be changed, and saving the tab keeps their stored values
+- [x] With 90 days selected, the cron deletes a 91-day-old notification, read or unread, and keeps an 89-day-old one; with "never" it keeps both
+- [x] "Delete Read" keeps every unread row; "Delete All" empties both tables; instructors, students and guests get an error from `notification_cleanup`, even with a valid nonce
 - [ ] All output is escaped/sanitized, and the code passes PHPCS and the PHPUnit tests
 
 ## Scope
@@ -181,14 +271,33 @@ The administrator sees **their own** notifications in wp-admin and in Course Bui
 - `assets/src/scss/frontend/notifications.scss`, `assets/src/scss/admin/notifications-admin-bar.scss` — styles
 - `tests/Unit/...` — tests for the DB, Model and Service methods
 
+Settings tab (2026-12-22):
+- `config/settings/notifications.php`, `inc/admin/settings/class-lp-settings-notifications.php` — new: fields and page
+- `inc/TemplateHooks/Admin/AdminSettingsPage.php` — register the tab
+- `inc/TemplateHooks/Admin/AdminTemplate.php` — `disabled` and `aria_label` in `html_toggle_enable()`
+- `inc/Services/NotificationService.php` — switches, new events, retention, manual cleanup
+- `inc/Databases/Notification/NotificationUserDB.php`, `NotificationMessageDB.php` — bounded delete queries
+- `inc/Ajax/NotificationAjax.php` — `notification_cleanup`
+- `inc/TemplateHooks/Notification/NotificationTemplate.php` — menu bell (classic menus), new display rules
+- `inc/TemplateHooks/Notification/NotificationBlockTemplate.php` — menu bell in block themes
+- `templates/single-course/content-item/popup-header.php`, `inc/Gutenberg/Blocks/SingleCourseItemElements/ItemCloseBlockType.php` — course player bell
+- `inc/course/lp-course-functions.php` — course ID field of the lesson comment form
+- `assets/src/js/admin/`, `assets/src/scss/admin/`, `webpack.config.js`, `inc/admin/class-lp-admin-assets.php` — script and styles of the tab
+
 ## Out of scope
 - Snooze, per-user notification preferences
+- Sending for the four Pro rows (announcements, web push, drip alerts, inactivity reminders): add-on work
 - Web/mobile push delivery (the Mobile App add-on can listen to `learn-press/notification/created`)
 - Admin screen for composing notifications by hand
 - REST API endpoints for the mobile app (`payload` is ready for them; phase 2)
 - Migrating `learnpress-announcements` tables
 
 ## Decisions
+- 2026-12-22 — Site-wide options in a Settings > Notifications tab, from the user's mockup; switches use `AdminTemplate::html_toggle_enable()` (user request).
+- 2026-12-22 — Students now get `course_enrolled` and `course_finished` too, also for a normal purchase. Supersedes "author only" in "Core events"; "enrolled by an admin: never the author" stays.
+- 2026-12-22 — Age-based cleanup returns as `noti_retention_days` and covers read and unread rows. Supersedes the 2026-12-15 removal of retention, which was tied to archiving.
+- 2026-12-22 — Confirmed by the user: retention choices 30 / 60 / 90 / 180 / 365 days and never; buyers always receive `order_completed`; the header menu is `primary`, block themes included; "Discussion & Q&A" is WordPress comments on `lp_lesson`; all four Pro rows, drip alerts included, belong to the Announcement add-on: options in LearnPress, features in the add-on. No filter for declaring supported rows.
+- 2026-12-22 — Assumed: the menu bell is added and removed at render time, not by editing the saved menu; the four Pro rows unlock together when the Announcement add-on is active.
 - 2026-12-15 — Shortcode and widget extend the PSR-4 base classes; the legacy `LP_Shortcodes::notifications` was removed (duplicate tag).
 - 2026-12-15 — Admin screen allows mark read (row and bulk) and unread again. Supersedes "no mark-as-read".
 - 2026-12-15 — Admin bar bell keeps a light icon (dark bar) and sits 2px low so the badge is not cut; its base size/colour (20px/1.7, `#28303d`) is copied from the Twenty Twenty-One theme of lp.local.
@@ -210,6 +319,15 @@ The administrator sees **their own** notifications in wp-admin and in Course Bui
 - 2026-12-02 — Hook, expiry & retention defaults: `learn-press/notification/created` fires after recipient attachment with `( int $notification_id, int[] $inserted_user_ids, array $payload, string $type )` (only newly inserted user IDs); daily WP-Cron cleans archived rows older than 30 days and orphans in bounded batches of 500 rows (filterable)
 
 ## Changes
+- 2026-12-22 — Filter `learn-press/notification/order-completed/admin-ids` renamed to `learn-press/notification/admin-ids` with the type as 2nd argument: it also decides the admins of course events (user).
+- 2026-12-22 — Lesson comments in the course player get their own style in `_comments.scss`; comment links on a lesson page no longer use the referer (user).
+- 2026-12-22 — Labels of the three instructor switches say "(Instructor & Administrator)" (user).
+- 2026-12-22 — `course_enrolled`, `course_finished` and `quiz_finished` also go to all administrators, under the instructor switches; an administrator who is the author gets one row. Enrolled by an admin: still only the student (user).
+- 2026-12-22 — `noti_bell_course_player` defaults to `no` (user).
+- 2026-12-22 — Pro add-on group temporarily commented out (user).
+- 2026-12-22 — Settings tab implemented (Phase 6). Differences: bell also in the `item-close` block; add-on link kept in the settings config; lesson comment form fixed so it posts the course ID; `TRUNCATE` for Delete All.
+- 2026-12-22 — Settings tab: menu bell added / removed per the option on classic and block themes; Pro options owned by LearnPress core. Planned as Phase 6.
+- 2026-12-22 — Added the Settings > Notifications tab: bell placement, student / instructor / administrator switches, Pro add-on group, retention and manual cleanup; new types `quiz_finished` and `comment_reply`. Not implemented.
 - 2026-12-15 — Admin and Profile screens share one markup (owned by `UserNotificationsTemplate`), so Profile rows also have "mark unread". The wp-admin bell shows on phones.
 - 2026-12-15 — Notifications widget: "List position" setting (shortcode already had `position`).
 - 2026-12-15 — Notifications block: "List position" setting.

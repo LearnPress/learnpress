@@ -18,6 +18,7 @@ use LearnPress\Helpers\Singleton;
 use LearnPress\Helpers\Template;
 use LearnPress\Models\CourseModel;
 use LearnPress\Models\Notification\NotificationUserModel;
+use LearnPress\Models\UserItemResults\UserItemResultModel;
 use LearnPress\Models\UserModel;
 use LearnPress\Services\NotificationService;
 use LearnPress\TemplateHooks\TemplateAJAX;
@@ -41,10 +42,9 @@ class NotificationTemplate {
 	public function init() {
 		add_filter( 'lp/rest/ajax/allow_callback', array( $this, 'allow_callback' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_bar_assets' ), 100 );
-		// Just before "my account" (9991): the right group lists nodes left to right.
 		add_action( 'admin_bar_menu', array( $this, 'add_admin_bar_bell' ), 9990 );
 		add_action( 'load-nav-menus.php', array( $this, 'add_menu_meta_box' ) );
-		add_filter( 'wp_nav_menu_objects', array( $this, 'remove_menu_item_for_guest' ) );
+		add_filter( 'wp_nav_menu_objects', array( $this, 'filter_menu_items' ), 10, 2 );
 		add_filter( 'walker_nav_menu_start_el', array( $this, 'render_menu_item' ), 10, 4 );
 	}
 
@@ -147,22 +147,76 @@ class NotificationTemplate {
 	}
 
 	/**
+	 * Classic menus. The primary menu has one bell when the setting is on (added as the last item
+	 * when nobody placed one) and none when it is off. Other menus keep a hand-placed bell.
 	 * Guests have no bell, so drop the item instead of leaving an empty <li>.
+	 * Works on the rendered items only, the saved menu does not change.
 	 *
-	 * @param array $items Menu item objects.
+	 * @param array    $items Menu item objects.
+	 * @param stdClass $args  wp_nav_menu() arguments.
 	 *
 	 * @return array
 	 */
-	public function remove_menu_item_for_guest( $items ) {
-		if ( is_user_logged_in() ) {
+	public function filter_menu_items( $items, $args = null ) {
+		$is_bell    = static fn( $item ) => self::MENU_ITEM_URL === $item->url;
+		$locations  = (array) apply_filters( 'learn-press/notification/menu-locations', array( 'primary' ) );
+		$is_primary = in_array( $args->theme_location ?? '', $locations, true );
+
+		if ( ! is_user_logged_in() || ( $is_primary && ! $this->is_menu_bell_on() ) ) {
+			return array_filter( $items, static fn( $item ) => ! $is_bell( $item ) );
+		}
+
+		if ( ! $is_primary || array_filter( $items, $is_bell ) ) {
 			return $items;
 		}
 
-		return array_filter(
-			$items,
-			function ( $item ) {
-				return self::MENU_ITEM_URL !== $item->url;
-			}
+		$items[] = (object) array(
+			'ID'                    => 0,
+			'db_id'                 => 0,
+			'menu_item_parent'      => 0,
+			'object_id'             => 0,
+			'object'                => 'custom',
+			'type'                  => 'custom',
+			'type_label'            => '',
+			'post_type'             => 'nav_menu_item',
+			'post_parent'           => 0,
+			'menu_order'            => count( $items ) + 1,
+			'title'                 => __( 'Notifications', 'learnpress' ),
+			'url'                   => self::MENU_ITEM_URL,
+			'target'                => '',
+			'attr_title'            => '',
+			'description'           => '',
+			'classes'               => array( 'menu-item', 'menu-item-type-custom' ),
+			'xfn'                   => '',
+			'current'               => false,
+			'current_item_ancestor' => false,
+			'current_item_parent'   => false,
+		);
+
+		return $items;
+	}
+
+	/**
+	 * @return bool Setting "Header Navigation Menu Bell".
+	 */
+	protected function is_menu_bell_on(): bool {
+		return NotificationService::instance()->is_setting_on( 'noti_bell_menu' );
+	}
+
+	/**
+	 * Bell in the course player header.
+	 *
+	 * @return string Empty for guests or when the setting is off.
+	 */
+	public function html_course_learning_bell(): string {
+		if ( ! is_user_logged_in()
+			|| ! NotificationService::instance()->is_setting_on( 'noti_bell_course_player', 'no' ) ) {
+			return '';
+		}
+
+		return sprintf(
+			'<div class="popup-header__notifications">%s</div>',
+			$this->html_icon_notification()
 		);
 	}
 
@@ -420,7 +474,7 @@ class NotificationTemplate {
 	 * the Profile table. Add-on types use the `learn-press/notification/render` filter.
 	 *
 	 * @param NotificationMessageModel $message      Message.
-	 * @param int                      $recipient_id Recipient, for the order link.
+	 * @param int                      $recipient_id Recipient, decides the wording and the order link.
 	 *
 	 * @return array{title:string, description:string, label:string, image:string, url:string}
 	 *         title, description and label are safe HTML.
@@ -432,7 +486,13 @@ class NotificationTemplate {
 			switch ( $message->type ) {
 				case 'course_enrolled':
 				case 'course_finished':
-					$content = self::html_item_type_course_action( $message );
+					$content = self::html_item_type_course_action( $message, $recipient_id );
+					break;
+				case 'quiz_finished':
+					$content = self::html_item_type_quiz( $message, $recipient_id );
+					break;
+				case 'comment_reply':
+					$content = self::html_item_type_comment( $message );
 					break;
 				case 'order_completed':
 					$content = self::html_item_type_order( $message, $recipient_id );
@@ -460,14 +520,15 @@ class NotificationTemplate {
 	}
 
 	/**
-	 * Course enrolled / finished. Payload: user_id (student), course_id, is_manual (enrolled by
-	 * an admin: the recipient is the student).
+	 * Course enrolled / finished. One message for the student and the course author, each with
+	 * their own wording. Payload: user_id (student), course_id, is_manual (enrolled by an admin).
 	 *
-	 * @param NotificationMessageModel $message Message.
+	 * @param NotificationMessageModel $message      Message.
+	 * @param int                      $recipient_id Recipient.
 	 *
 	 * @return array|null Null when the payload has no course_id.
 	 */
-	public static function html_item_type_course_action( NotificationMessageModel $message ): ?array {
+	public static function html_item_type_course_action( NotificationMessageModel $message, int $recipient_id ): ?array {
 		$payload   = $message->get_payload_data();
 		$course_id = (int) ( $payload['course_id'] ?? 0 );
 		if ( $course_id <= 0 ) {
@@ -479,7 +540,8 @@ class NotificationTemplate {
 		$course  = CourseModel::find( $course_id, true );
 		$student = $user_id > 0 ? get_userdata( $user_id ) : false;
 
-		if ( 'course_enrolled' === $message->type && ! empty( $payload['is_manual'] ) ) {
+		$is_student = $user_id === $recipient_id;
+		if ( 'course_enrolled' === $message->type && $is_student ) {
 			$title = __( 'Course Enrolled', 'learnpress' );
 			// translators: 2: course title.
 			$description = __( 'You have been enrolled in course: %2$s', 'learnpress' );
@@ -487,6 +549,10 @@ class NotificationTemplate {
 			$title = __( 'New Student Enrolled', 'learnpress' );
 			// translators: 1: student display name, 2: course title.
 			$description = __( '%1$s has enrolled in course: %2$s', 'learnpress' );
+		} elseif ( $is_student ) {
+			$title = __( 'Congratulations!', 'learnpress' );
+			// translators: 2: course title.
+			$description = __( 'You have completed course: %2$s', 'learnpress' );
 		} else {
 			$title = __( 'Student Completed Course', 'learnpress' );
 			// translators: 1: student display name, 2: course title.
@@ -502,6 +568,97 @@ class NotificationTemplate {
 			),
 			'image'       => $user_id > 0 ? $service->get_avatar( $user_id ) : '',
 			'url'         => $course ? (string) $course->get_permalink() : '',
+		);
+	}
+
+	/**
+	 * Quiz finished. Payload: user_id (student), course_id, quiz_id, user_item_id.
+	 * The result is read now, so after a retake an older row shows the latest one.
+	 *
+	 * @param NotificationMessageModel $message      Message.
+	 * @param int                      $recipient_id Recipient.
+	 *
+	 * @return array|null Null when the payload has no quiz_id.
+	 * @throws Exception
+	 */
+	public static function html_item_type_quiz( NotificationMessageModel $message, int $recipient_id ): ?array {
+		$payload = $message->get_payload_data();
+		$quiz_id = (int) ( $payload['quiz_id'] ?? 0 );
+		if ( $quiz_id <= 0 ) {
+			return null;
+		}
+
+		$user_id   = (int) ( $payload['user_id'] ?? 0 );
+		$course    = CourseModel::find( (int) ( $payload['course_id'] ?? 0 ), true );
+		$quiz_name = (string) get_post_field( 'post_title', $quiz_id );
+		$url       = $course && '' !== $quiz_name ? $course->get_item_link( $quiz_id, LP_QUIZ_CPT ) : '';
+		$quiz_name = '' !== $quiz_name ? $quiz_name : '#' . $quiz_id;
+
+		if ( $user_id !== $recipient_id ) {
+			$student     = get_userdata( $user_id );
+			$title       = __( 'Student Submitted Quiz', 'learnpress' );
+			$description = sprintf(
+				// translators: 1: student display name, 2: quiz title.
+				__( '%1$s has submitted quiz: %2$s', 'learnpress' ),
+				$student ? $student->display_name : '#' . $user_id,
+				$quiz_name
+			);
+		} else {
+			$title       = __( 'Quiz Completed', 'learnpress' );
+			$resultModel = UserItemResultModel::find_by_user_item_id( (int) ( $payload['user_item_id'] ?? 0 ), true );
+			$result      = $resultModel ? $resultModel->get_result() : array();
+			if ( isset( $result['result'] ) ) {
+				$description = sprintf(
+					// translators: 1: quiz title, 2: result in percent, 3: Passed or Failed.
+					__( 'You completed %1$s: %2$s%%, %3$s', 'learnpress' ),
+					$quiz_name,
+					round( (float) $result['result'], 2 ),
+					empty( $result['pass'] ) ? __( 'Failed', 'learnpress' ) : __( 'Passed', 'learnpress' )
+				);
+			} else {
+				// translators: %s: quiz title.
+				$description = sprintf( __( 'You completed %s', 'learnpress' ), $quiz_name );
+			}
+		}
+
+		return array(
+			'title'       => esc_html( $title ),
+			'description' => esc_html( $description ),
+			'image'       => $user_id > 0 ? NotificationService::instance()->get_avatar( $user_id ) : '',
+			'url'         => $url,
+		);
+	}
+
+	/**
+	 * Reply to a lesson comment. Payload: user_id (who replied, 0 for a guest), course_id, comment_id.
+	 *
+	 * @param NotificationMessageModel $message Message.
+	 *
+	 * @return array|null Null when the payload has no comment_id or the comment is gone or not public.
+	 */
+	public static function html_item_type_comment( NotificationMessageModel $message ): ?array {
+		$payload    = $message->get_payload_data();
+		$comment_id = (int) ( $payload['comment_id'] ?? 0 );
+		$comment    = $comment_id > 0 ? get_comment( $comment_id ) : null;
+		if ( ! $comment || '1' !== (string) $comment->comment_approved ) {
+			return null;
+		}
+
+		$user_id   = (int) ( $payload['user_id'] ?? 0 );
+		$user      = $user_id > 0 ? get_userdata( $user_id ) : false;
+		$lesson_id = (int) $comment->comment_post_ID;
+		$course    = CourseModel::find( (int) ( $payload['course_id'] ?? 0 ), true );
+
+		return array(
+			'title'       => esc_html__( 'New Reply', 'learnpress' ),
+			'description' => sprintf(
+				// translators: 1: display name of who replied, 2: lesson title.
+				esc_html__( '%1$s replied to your comment in: %2$s', 'learnpress' ),
+				esc_html( $user ? $user->display_name : $comment->comment_author ),
+				esc_html( (string) get_post_field( 'post_title', $lesson_id ) )
+			),
+			'image'       => $user_id > 0 ? NotificationService::instance()->get_avatar( $user_id ) : '',
+			'url'         => $course ? $course->get_item_link( $lesson_id, LP_LESSON_CPT ) . '#comment-' . $comment_id : '',
 		);
 	}
 

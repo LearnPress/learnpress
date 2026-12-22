@@ -33,6 +33,11 @@ $lp-noti-pad: 16px;
 
 	@include lp-button-styles(); // `.lp-button.loading` spinner for action buttons
 
+	// learnpress.css (which has it) is not loaded on every page with a bell.
+	.lp-hidden {
+		display: none !important;
+	}
+
 	// Open: lift the wrapper too, the dropdown's own z-index cannot escape a lower parent.
 	&:has(> .lp-notifications__bell[aria-expanded="true"]) {
 		z-index: 9999;

@@ -447,6 +447,67 @@ class NotificationUserDB extends DataBase {
 	}
 
 	/**
+	 * Fetch a bounded batch of recipient rows, read or unread, of messages created before a date.
+	 * Uses KEY created_at of the messages table.
+	 *
+	 * @param string $before UTC `Y-m-d H:i:s`.
+	 * @param int    $limit  Batch limit (clamped to 1..500).
+	 *
+	 * @return object[] Rows with `id` and `notification_id`.
+	 * @throws Exception
+	 */
+	public function get_expired_rows_batch( string $before, int $limit = self::MAX_BATCH_LIMIT ): array {
+		$query = $this->wpdb->prepare(
+			"SELECT u.id, u.notification_id
+			FROM {$this->tb_lp_notification_messages} AS m
+			INNER JOIN {$this->tb_lp_notification_users} AS u ON u.notification_id = m.notification_id
+			WHERE m.created_at < %s
+			LIMIT %d",
+			$before,
+			max( 1, min( $limit, self::MAX_BATCH_LIMIT ) )
+		);
+
+		$rows = $this->wpdb->get_results( $query );
+		$this->check_execute_has_error();
+
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
+	 * Fetch a bounded batch of read recipient rows of all users.
+	 * shortcut: no index on read_at alone, add one if the manual cleanup gets slow on large tables.
+	 *
+	 * @param int $limit Batch limit (clamped to 1..500).
+	 *
+	 * @return object[] Rows with `id` and `notification_id`.
+	 * @throws Exception
+	 */
+	public function get_read_rows_batch( int $limit = self::MAX_BATCH_LIMIT ): array {
+		$query = $this->wpdb->prepare(
+			"SELECT id, notification_id
+			FROM {$this->tb_lp_notification_users}
+			WHERE read_at IS NOT NULL
+			LIMIT %d",
+			max( 1, min( $limit, self::MAX_BATCH_LIMIT ) )
+		);
+
+		$rows = $this->wpdb->get_results( $query );
+		$this->check_execute_has_error();
+
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
+	 * Delete every recipient row.
+	 *
+	 * @throws Exception
+	 */
+	public function empty_table(): void {
+		$this->wpdb->query( "TRUNCATE TABLE {$this->tb_lp_notification_users}" );
+		$this->check_execute_has_error();
+	}
+
+	/**
 	 * Delete recipient rows by primary key `id` in bounded chunks.
 	 *
 	 * @param int[] $ids Recipient row IDs.

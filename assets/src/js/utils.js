@@ -443,7 +443,10 @@ export const toggleEnable = ( onToggle = null ) => {
 					return;
 				}
 
-				e.preventDefault();
+				// Keyboard: the click is on the input itself, cancelling it would restore its old checked state.
+				if ( ! target.matches( '.lp-toggle-enable__input' ) ) {
+					e.preventDefault();
+				}
 
 				const isEnabled = ! toggle.classList.contains( 'is-enabled' );
 				updateUI( toggle, isEnabled );

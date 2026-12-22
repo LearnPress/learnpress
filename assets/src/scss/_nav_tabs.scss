@@ -34,7 +34,7 @@ ul.lp-be-nav-tab {
 			border-bottom: 1px solid transparent;
 			background-clip: padding-box;
 			border-radius: 10px 10px 0 0;
-			color: #808080;
+			color: #111111;
 			font-size: 13px;
 			font-weight: 500;
 			line-height: 20px;
@@ -62,7 +62,8 @@ ul.lp-be-nav-tab {
 			&.active {
 				border-bottom-color: #8b35ff;
 				background-color: #faf5ff;
-				color: #6b00d5;
+				color: #712DB3;
+				font-weight: 600;
 			}
 		}
 	}

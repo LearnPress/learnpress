@@ -59,7 +59,7 @@ class FeedExcludeCourseItemsTest extends BrainMonkeyTestCase {
 		$where = $this->controller->exclude_course_items_from_feed( ' AND 1=1', $this->query( true ) );
 
 		$this->assertSame(
-			" AND 1=1 AND wp_posts.post_type NOT IN ('lp_lesson','lp_quiz','lp_question','lp_assignment')",
+			" AND 1=1 AND wp_posts.post_type NOT IN ('lp_lesson','lp_quiz','lp_question')",
 			$where
 		);
 	}
@@ -76,7 +76,7 @@ class FeedExcludeCourseItemsTest extends BrainMonkeyTestCase {
 		);
 
 		$this->assertSame(
-			"WHERE comment_post_ID = '5' AND comment_approved = '1' AND wp_comments.comment_post_ID NOT IN ( SELECT ID FROM wp_posts WHERE post_type IN ('lp_lesson','lp_quiz','lp_question','lp_assignment') )",
+			"WHERE comment_post_ID = '5' AND comment_approved = '1' AND wp_comments.comment_post_ID NOT IN ( SELECT ID FROM wp_posts WHERE post_type IN ('lp_lesson','lp_quiz','lp_question') )",
 			$cwhere
 		);
 	}
@@ -86,14 +86,14 @@ class FeedExcludeCourseItemsTest extends BrainMonkeyTestCase {
 		$this->assertSame( 'WHERE 1', $this->controller->exclude_course_items_from_feed( 'WHERE 1', $this->query( false ) ) );
 	}
 
-	public function test_filter_values_are_sanitized_and_empty_list_disables_exclusion(): void {
-		Filters\expectApplied( 'learn-press/feed/exclude-post-types' )->once()->andReturn( [ "lp_lesson') OR 1=1 -- " ] );
+	public function test_item_types_of_addons_are_excluded_and_sanitized(): void {
+		Filters\expectApplied( 'learn-press/course/item-types-support' )
+			->once()
+			->andReturn( array( 'lp_lesson', 'lp_assignment', "lp_x') OR 1=1 -- " ) );
+
 		$this->assertSame(
-			" AND wp_posts.post_type NOT IN ('lp_lessonor11--')",
+			" AND wp_posts.post_type NOT IN ('lp_lesson','lp_assignment','lp_xor11--','lp_question')",
 			$this->controller->exclude_course_items_from_feed( '', $this->query( true ) )
 		);
-
-		Filters\expectApplied( 'learn-press/feed/exclude-post-types' )->once()->andReturn( [] );
-		$this->assertSame( 'X', $this->controller->exclude_course_items_from_feed( 'X', $this->query( true ) ) );
 	}
 }

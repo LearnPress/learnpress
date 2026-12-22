@@ -8,6 +8,7 @@ use Brain\Monkey\Functions;
 use LearnPress\Models\CourseModel;
 use LearnPress\Models\Notification\NotificationMessageModel;
 use LearnPress\Models\Notification\NotificationUserModel;
+use LearnPress\Models\UserItemResults\UserItemResultModel;
 use LearnPress\Models\UserModel;
 use LearnPress\Services\NotificationService;
 use LearnPress\TemplateHooks\Notification\NotificationTemplate;
@@ -62,6 +63,7 @@ class NotificationTemplateTest extends BrainMonkeyTestCase {
 		Functions\when( 'lp_skeleton_animation_html' )->justReturn( null );
 
 		$this->service = Mockery::mock( NotificationService::class );
+		$this->service->shouldReceive( 'is_setting_on' )->andReturn( true )->byDefault();
 		$this->set_singleton( NotificationService::class, 'instance', $this->service );
 	}
 
@@ -388,6 +390,12 @@ class NotificationTemplateTest extends BrainMonkeyTestCase {
 		$this->assertSame( 'https://example.com/courses/php-mysql/', $display['url'] );
 		$this->assertSame( 'https://example.com/avatar/7.png', $display['image'] );
 
+		// Same message for the student.
+		$course->shouldReceive( 'find' )->andReturn( $course, false );
+		$display = NotificationTemplate::get_item_content( $message, 7 );
+		$this->assertSame( 'Congratulations!', $display['title'] );
+		$this->assertStringStartsWith( 'You have completed course: ', $display['description'] );
+
 		// Deleted course: fallback name, no link.
 		$display         = NotificationTemplate::get_item_content( $message, 42 );
 		$this->assertSame( 'Student #7 has completed course: #30', $display['description'] );
@@ -442,7 +450,70 @@ class NotificationTemplateTest extends BrainMonkeyTestCase {
 		$this->assertSame( '#0050 of Student #7 has been completed', $display['description'] );
 
 		// Unknown type or old-format row: nothing to show.
-		$this->assertNull( NotificationTemplate::html_item_type_course_action( new NotificationMessageModel( array( 'type' => 'course_enrolled', 'payload' => '{"a":1}' ) ) ) );
+		$this->assertNull( NotificationTemplate::html_item_type_course_action( new NotificationMessageModel( array( 'type' => 'course_enrolled', 'payload' => '{"a":1}' ) ), 7 ) );
+	}
+
+	public function test_quiz_and_comment_items(): void {
+		Functions\when( 'get_userdata' )->alias( static fn( $id ) => (object) array( 'display_name' => "User #{$id}" ) );
+		Functions\when( 'get_post_field' )->alias( static fn( $field, $id ) => array( 40 => 'Quiz <i>A</i>', 60 => 'Lesson B' )[ $id ] ?? '' );
+		$this->service->shouldReceive( 'get_avatar' )->andReturn( '' );
+		$course = Mockery::mock( 'overload:' . CourseModel::class );
+		$course->shouldReceive( 'find' )->andReturn( $course );
+		$course->shouldReceive( 'get_item_link' )->andReturnUsing( static fn( $id ) => "https://example.com/item/{$id}/" );
+		$result = Mockery::mock( 'overload:' . UserItemResultModel::class );
+		$result->shouldReceive( 'get_result' )->andReturn( array( 'result' => 66.666, 'pass' => 1 ) );
+		$result->shouldReceive( 'find_by_user_item_id' )->andReturn( $result, false );
+
+		$quiz = static fn( int $quiz_id ) => new NotificationMessageModel(
+			array(
+				'type'    => 'quiz_finished',
+				'payload' => '{"user_id":7,"course_id":30,"quiz_id":' . $quiz_id . ',"user_item_id":91}',
+			)
+		);
+
+		$display = NotificationTemplate::get_item_content( $quiz( 40 ), 7 );
+		$this->assertSame( 'You completed Quiz &lt;i&gt;A&lt;/i&gt;: 66.67%, Passed', $display['description'] );
+		$this->assertSame( 'https://example.com/item/40/', $display['url'] );
+
+		// No result, deleted quiz.
+		$display = NotificationTemplate::get_item_content( $quiz( 41 ), 7 );
+		$this->assertSame( 'You completed #41', $display['description'] );
+		$this->assertSame( '', $display['url'] );
+
+		$display = NotificationTemplate::get_item_content( $quiz( 40 ), 42 );
+		$this->assertSame( 'Student Submitted Quiz', $display['title'] );
+		$this->assertSame( 'User #7 has submitted quiz: Quiz &lt;i&gt;A&lt;/i&gt;', $display['description'] );
+
+		$comment = (object) array(
+			'comment_post_ID'  => '60',
+			'comment_approved' => '1',
+			'comment_author'   => 'Guest <b>',
+		);
+		Functions\when( 'get_comment' )->justReturn( $comment );
+		$reply = static fn( int $user_id ) => new NotificationMessageModel(
+			array(
+				'type'    => 'comment_reply',
+				'payload' => '{"user_id":' . $user_id . ',"course_id":30,"comment_id":5}',
+			)
+		);
+		$display = NotificationTemplate::get_item_content( $reply( 8 ), 7 );
+		$this->assertSame( 'User #8 replied to your comment in: Lesson B', $display['description'] );
+		$this->assertSame( 'https://example.com/item/60/#comment-5', $display['url'] );
+		$this->assertStringStartsWith( 'Guest &lt;b&gt; replied', NotificationTemplate::get_item_content( $reply( 0 ), 7 )['description'] );
+
+		// Trashed later: no text, no link.
+		$comment->comment_approved = 'trash';
+		Functions\when( 'apply_filters' )->returnArg( 2 );
+		$display = NotificationTemplate::get_item_content( $reply( 8 ), 7 );
+		$this->assertSame( 'Comment Reply', $display['title'] );
+		$this->assertSame( '', $display['url'] );
+	}
+
+	public function test_course_player_bell_follows_the_setting(): void {
+		$this->assertStringContainsString( 'lp-notifications__bell', $this->template()->html_course_learning_bell() );
+
+		$this->service->shouldReceive( 'is_setting_on' )->with( 'noti_bell_course_player', 'no' )->andReturn( false );
+		$this->assertSame( '', $this->template()->html_course_learning_bell() );
 	}
 
 	public function test_row_nothing_renders_still_shows_so_it_can_be_marked(): void {

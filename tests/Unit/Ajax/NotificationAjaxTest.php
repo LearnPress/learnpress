@@ -107,7 +107,7 @@ class NotificationAjaxTest extends BrainMonkeyTestCase {
 		);
 	}
 
-	public function test_allow_list_contains_exactly_the_four_actions(): void {
+	public function test_allow_list_contains_exactly_the_public_actions(): void {
 		$this->assertTrue( NotificationAjax::is_action_allowed( 'notification_count' ) );
 		$this->assertTrue( NotificationAjax::is_action_allowed( 'notification_mark_read' ) );
 		$this->assertTrue( NotificationAjax::is_action_allowed( 'notification_mark_unread' ) );
@@ -115,6 +115,7 @@ class NotificationAjaxTest extends BrainMonkeyTestCase {
 		$this->assertTrue( NotificationAjax::is_action_allowed( 'notification_mark_all_read' ) );
 		$this->assertFalse( NotificationAjax::is_action_allowed( 'notification_archive' ) );
 		$this->assertTrue( NotificationAjax::is_action_allowed( 'notification_delete' ) );
+		$this->assertTrue( NotificationAjax::is_action_allowed( 'notification_cleanup' ) );
 
 		$this->assertFalse( NotificationAjax::is_action_allowed( 'get_params' ) );
 		$this->assertFalse( NotificationAjax::is_action_allowed( 'check_logged_in' ) );
@@ -247,6 +248,48 @@ class NotificationAjaxTest extends BrainMonkeyTestCase {
 		( new NotificationAjax() )->notification_delete();
 
 		$this->assertSame( 'error', $this->sent->status );
+	}
+
+	public function test_cleanup_is_for_administrators_only(): void {
+		$this->service->shouldNotReceive( 'delete_read' );
+		$this->service->shouldNotReceive( 'delete_all' );
+		$this->set_data( array( 'mode' => 'all' ) );
+
+		// Student or instructor.
+		$caps = array();
+		Functions\when( 'current_user_can' )->alias(
+			static function ( $cap ) use ( &$caps ) {
+				$caps[] = $cap;
+
+				return 'administrator' !== $cap;
+			}
+		);
+		( new NotificationAjax() )->notification_cleanup();
+		$this->assertSame( 'error', $this->sent->status );
+		$this->assertSame( array( 'administrator' ), $caps );
+
+		Functions\when( 'is_user_logged_in' )->justReturn( false );
+		( new NotificationAjax() )->notification_cleanup();
+		$this->assertSame( 'error', $this->sent->status );
+	}
+
+	public function test_cleanup_modes(): void {
+		Functions\when( 'current_user_can' )->justReturn( true );
+		$this->service->shouldReceive( 'delete_read' )->twice()->andReturn( true, false );
+		$this->service->shouldReceive( 'delete_all' )->once();
+
+		foreach ( array( array( 'read', true ), array( 'read', false ), array( 'all', false ) ) as list( $mode, $has_more ) ) {
+			$this->set_data( array( 'mode' => $mode ) );
+			( new NotificationAjax() )->notification_cleanup();
+			$this->assertSame( 'success', $this->sent->status );
+			$this->assertSame( array( 'has_more' => $has_more ), $this->sent->data );
+		}
+
+		foreach ( array( array(), array( 'mode' => 'everything' ) ) as $data ) {
+			$this->set_data( $data );
+			( new NotificationAjax() )->notification_cleanup();
+			$this->assertSame( 'error', $this->sent->status );
+		}
 	}
 
 	public function test_service_exceptions_return_error_not_throw(): void {

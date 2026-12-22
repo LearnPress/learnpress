@@ -106,6 +106,7 @@ use LearnPress\TemplateHooks\Profile\ProfileOrderTemplate;
 use LearnPress\TemplateHooks\Profile\ProfileQuizzesTemplate;
 use LearnPress\TemplateHooks\Profile\ProfileStudentEnrolledTemplate;
 use LearnPress\TemplateHooks\Profile\ProfileNotesTemplate;
+use LearnPress\TemplateHooks\Notification\NotificationBlockTemplate;
 use LearnPress\TemplateHooks\Notification\NotificationTemplate;
 use LearnPress\TemplateHooks\Profile\ProfileNotificationsTemplate;
 use LearnPress\TemplateHooks\Notification\UserNotificationsTemplate;
@@ -433,6 +434,7 @@ if ( ! class_exists( 'LearnPress' ) ) {
 			ProfileNotesTemplate::instance();
 			ProfileNotificationsTemplate::instance();
 			NotificationTemplate::instance();
+			NotificationBlockTemplate::instance();
 			UserNotificationsTemplate::instance();
 
 			// Admin template hooks.

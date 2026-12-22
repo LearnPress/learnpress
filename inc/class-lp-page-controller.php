@@ -1268,20 +1268,22 @@ class LP_Page_Controller {
 	}
 
 	/**
-	 * Override lesson comment permalink.
+	 * Override lesson comment permalink: go back to the lesson after a comment is submitted.
 	 *
 	 * @param string $link The comment permalink with '#comment-$id' appended.
 	 * @param WP_Comment $comment The current comment object.
 	 *
 	 * @return string $link The comment permalink with '#comment-$id' appended.
 	 * @since 4.2.3
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	public function edit_lesson_comment_links( $link, $comment ): string {
 		try {
+			// On other pages the referer is just the previous page, not the lesson.
+			$referer = did_action( 'comment_post' ) ? wp_get_referer() : false;
 			$comment = get_comment( $comment );
-			if ( get_post_type( $comment->comment_post_ID ) == LP_LESSON_CPT ) {
-				$link = wp_get_referer() . '#comment-' . $comment->comment_ID;
+			if ( $referer && get_post_type( $comment->comment_post_ID ) == LP_LESSON_CPT ) {
+				$link = $referer . '#comment-' . $comment->comment_ID;
 			}
 
 			return $link;

@@ -68,6 +68,11 @@
 	left: 0;
 	background: $bg-color-lesson;
 
+	.wp-block-learnpress-item-close:has(.popup-header__notifications) {
+		display: flex;
+		align-items: center;
+	}
+
 	.wp-block-learnpress-item-close .back-course {
 		padding: 24px;
 	}
@@ -94,6 +99,23 @@
 			// background: transparent;
 			// opacity: 1;
 			// }
+		}
+	}
+
+	.popup-header__notifications {
+		flex-shrink: 0;
+		margin-left: 12px;
+
+		// `.lp-archive-courses ul` (body class of the player) adds bullets and padding.
+		.lp-notifications__items {
+			padding: 0;
+			list-style: none;
+		}
+
+		// `.learnpress-page .lp-button:hover` fills disabled actions with the primary colour.
+		.lp-button[aria-disabled="true"]:hover {
+			background: none;
+			color: $text-color-meta;
 		}
 	}
 
@@ -293,7 +315,8 @@
 		font-size: $font-size-label;
 	}
 
-	.lp-button {
+	// Not the notification buttons: they keep the style of notifications.scss. :where() adds no specificity.
+	.lp-button:where(:not(.lp-notifications *)) {
 		display: flex;
 		position: relative;
 		height: auto;

@@ -4,6 +4,7 @@ namespace LearnPress\Ajax;
 
 use Exception;
 use LearnPress\Helpers\Response;
+use LearnPress\Models\UserModel;
 use LearnPress\Services\NotificationService;
 use LP_Helper;
 use LP_Request;
@@ -20,6 +21,7 @@ defined( 'ABSPATH' ) || exit;
  * page where a bell is printed, so an expiring per-page nonce would break them.
  *
  * The user ID always comes from the session (get_current_user_id()), never request args.
+ * Only notification_cleanup touches other users' rows: administrators only.
  * Responses are personal and must never be cached.
  *
  * Response: { status: success|error, message: string, data: {} }
@@ -39,6 +41,7 @@ class NotificationAjax extends AbstractAjax {
 		'notification_mark_unread',
 		'notification_mark_all_read',
 		'notification_delete',
+		'notification_cleanup',
 	);
 
 	/**
@@ -172,6 +175,43 @@ class NotificationAjax extends AbstractAjax {
 				'count' => $counts['unread'],
 				'total' => $counts['total'],
 			);
+		} catch ( Throwable $e ) {
+			$response->message = $e->getMessage();
+		}
+
+		$this->send_json( $response );
+	}
+
+	/**
+	 * Settings > Notifications: delete the read or all notifications of all users.
+	 *
+	 * data: { mode: read|all }
+	 * Response data: { has_more } True: send the request again.
+	 */
+	public function notification_cleanup() {
+		$response = new Response();
+
+		try {
+			$params = $this->get_params();
+			if ( ! current_user_can( UserModel::ROLE_ADMINISTRATOR ) ) {
+				throw new Exception( __( 'You do not have permission to do this.', 'learnpress' ) );
+			}
+
+			$has_more = false;
+			switch ( $params['mode'] ?? '' ) {
+				case 'read':
+					$has_more = NotificationService::instance()->delete_read();
+					break;
+				case 'all':
+					NotificationService::instance()->delete_all();
+					break;
+				default:
+					throw new Exception( __( 'Invalid request data.', 'learnpress' ) );
+			}
+
+			$response->status  = 'success';
+			$response->message = __( 'Notifications deleted.', 'learnpress' );
+			$response->data    = array( 'has_more' => $has_more );
 		} catch ( Throwable $e ) {
 			$response->message = $e->getMessage();
 		}

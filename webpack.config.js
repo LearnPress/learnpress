@@ -43,6 +43,7 @@ module.exports = {
 		'./assets/js/dist/admin/course-material': './assets/src/js/admin/course-material.js',
 		'./assets/js/dist/admin/mcp-api-keys': './assets/src/js/admin/mcp-api-keys.js',
 		'./assets/js/dist/admin/webhooks': './assets/src/js/admin/webhooks.js',
+		'./assets/js/dist/admin/settings-notifications': './assets/src/js/admin/settings-notifications.js',
 		'./assets/js/dist/loadAJAX': './assets/src/js/loadAJAX.js',
 		'./assets/js/dist/utils': './assets/src/js/utils/index.js',
 

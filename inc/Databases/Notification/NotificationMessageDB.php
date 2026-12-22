@@ -158,6 +158,17 @@ class NotificationMessageDB extends DataBase {
 	}
 
 	/**
+	 * Delete every message. Not TRUNCATE: it restarts the IDs, so a recipient row being inserted
+	 * at that moment would later point to someone else's message.
+	 *
+	 * @throws Exception
+	 */
+	public function empty_table(): void {
+		$this->wpdb->query( "DELETE FROM {$this->tb_lp_notification_messages}" );
+		$this->check_execute_has_error();
+	}
+
+	/**
 	 * Delete message rows by IDs in bounded chunks.
 	 *
 	 * @param int[] $notification_ids Notification IDs.

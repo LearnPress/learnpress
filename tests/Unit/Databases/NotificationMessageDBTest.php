@@ -65,6 +65,12 @@ class NotificationMessageDBTest extends BrainMonkeyTestCase {
 		return $this->normalize_sql( (string) end( $this->wpdb->queries ) );
 	}
 
+	public function test_empty_table_deletes_all_messages_without_restarting_the_ids(): void {
+		NotificationMessageDB::getInstance()->empty_table();
+
+		$this->assertSame( 'DELETE FROM wp_learnpress_notification_messages', end( $this->wpdb->queries ) );
+	}
+
 	public function test_get_messages_filters_by_id_and_event_key(): void {
 		$db = NotificationMessageDB::getInstance();
 
