@@ -294,6 +294,7 @@ class LP_REST_Profile_Controller extends LP_Abstract_REST_Controller {
 		$response->data = '';
 
 		try {
+			ob_start();
 			if ( empty( $user_id ) ) {
 				throw new Exception( esc_html__( 'No user ID found!', 'learnpress' ) );
 			}
@@ -341,7 +342,6 @@ class LP_REST_Profile_Controller extends LP_Abstract_REST_Controller {
 				]
 			);
 
-			ob_start();
 			Template::instance()->get_frontend_template(
 				'profile/tabs/statistics/student-statistics.php',
 				compact( 'data' )
@@ -369,6 +369,7 @@ class LP_REST_Profile_Controller extends LP_Abstract_REST_Controller {
 		$response->data = '';
 
 		try {
+			ob_start();
 			if ( empty( $user_id ) ) {
 				throw new Exception( esc_html__( 'No user ID found!', 'learnpress' ) );
 			}
@@ -426,7 +427,6 @@ class LP_REST_Profile_Controller extends LP_Abstract_REST_Controller {
 				]
 			);
 
-			ob_start();
 			Template::instance()->get_frontend_template(
 				'profile/tabs/statistics/instructor-statistics.php',
 				compact( 'data' )

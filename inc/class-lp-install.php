@@ -87,8 +87,11 @@ if ( ! function_exists( 'LP_Install' ) ) {
 			}
 
 			// Since v4.5.0 - Check and add missing columns to user_item_results table.
-			$this->check_and_add_columns_user_item_results();
-			$this->check_and_add_columns_user_items();
+			// On fresh install the tables do not exist yet, create_tables() creates them with all columns.
+			if ( 'yes' === get_option( 'learn_press_check_tables', 'no' ) ) {
+				$this->check_and_add_columns_user_item_results();
+				$this->check_and_add_columns_user_items();
+			}
 
 			// Set roles and capabilities.
 			learn_press_add_user_roles();
