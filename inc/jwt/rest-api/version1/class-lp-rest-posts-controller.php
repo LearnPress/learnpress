@@ -1,4 +1,10 @@
 <?php
+
+use LearnPress\Models\CourseModel;
+use LearnPress\Models\CoursePostModel;
+use LearnPress\Models\CourseSectionItemModel;
+use LearnPress\Models\LessonPostModel;
+
 abstract class LP_REST_Jwt_Posts_Controller extends LP_REST_Jwt_Controller {
 	protected $namespace = 'learnpress/v1';
 
@@ -11,6 +17,11 @@ abstract class LP_REST_Jwt_Posts_Controller extends LP_REST_Jwt_Controller {
 	protected $hierarchical = false;
 
 	protected $password_verified = array();
+
+	/**
+	 * @var array Parent courses (CoursePostModel[]) by key item_type/item_id.
+	 */
+	protected $parent_courses = array();
 
 	protected function get_object( $id ) {
 		return new WP_Error( 'invalid-method', sprintf( __( "The method '%s' not implemented. It must be overridden in the subclass.", 'learnpress' ), __METHOD__ ), array( 'status' => 405 ) );
@@ -72,6 +83,97 @@ abstract class LP_REST_Jwt_Posts_Controller extends LP_REST_Jwt_Controller {
 		}
 
 		return true;
+	}
+
+	/**
+	 * Get parent course of item.
+	 * If item assigned to many courses, prefer the course current user can read.
+	 *
+	 * @param int    $item_id
+	 * @param string $item_type
+	 *
+	 * @return CoursePostModel|false
+	 * @since 4.5.2
+	 * @version 1.0.0
+	 */
+	protected function get_parent_course( int $item_id, string $item_type ) {
+		$key = "$item_type/$item_id";
+
+		if ( ! isset( $this->parent_courses[ $key ] ) ) {
+			$rows       = CourseSectionItemModel::get_courses_from_item_id( $item_id, $item_type );
+			$course_ids = array_unique( array_map( 'absint', array_column( $rows, 'section_course_id' ) ) );
+			rsort( $course_ids );
+
+			// Filter to remove courses deleted.
+			$this->parent_courses[ $key ] = array_values( array_filter( array_map( array( CoursePostModel::class, 'find' ), $course_ids ) ) );
+		}
+
+		foreach ( $this->parent_courses[ $key ] as $coursePostModel ) {
+			if ( $coursePostModel->check_capabilities_read() ) {
+				return $coursePostModel;
+			}
+		}
+
+		return $this->parent_courses[ $key ][0] ?? false;
+	}
+
+	/**
+	 * Get parent course id of item (type of item is post type of controller).
+	 *
+	 * @param int $item_id
+	 *
+	 * @return int 0 if item not assigned to any course.
+	 * @since 4.5.2
+	 * @version 1.0.0
+	 */
+	protected function get_parent_course_id( int $item_id ): int {
+		$coursePostModel = $this->get_parent_course( $item_id, $this->post_type );
+
+		return $coursePostModel ? $coursePostModel->get_id() : 0;
+	}
+
+	/**
+	 * Check item is in curriculum of course and is preview.
+	 *
+	 * @param int $course_id
+	 * @param int $item_id
+	 *
+	 * @return bool
+	 * @since 4.5.2
+	 * @version 1.0.0
+	 */
+	protected function is_preview_item( int $course_id, int $item_id ): bool {
+		$courseModel = CourseModel::find( $course_id, true );
+		$itemModel   = $courseModel ? $courseModel->get_item_model( $item_id, $this->post_type ) : false;
+		if ( ! $itemModel ) {
+			return false;
+		}
+
+		$is_preview = $itemModel instanceof LessonPostModel && $itemModel->has_preview();
+
+		// Hook same with LP_Course_Item::is_preview().
+		return (bool) apply_filters( 'learnpress/course/item-preview', $is_preview, $item_id );
+	}
+
+	/**
+	 * Get data of the course assigned, blank title, slug, content if current user can not read the course.
+	 *
+	 * @param CoursePostModel $coursePostModel
+	 *
+	 * @return array
+	 * @since 4.5.2
+	 * @version 1.0.0
+	 */
+	protected function prepare_assigned_course( CoursePostModel $coursePostModel ): array {
+		$can_read = $coursePostModel->check_capabilities_read();
+
+		return array(
+			'id'      => $coursePostModel->ID,
+			'title'   => $can_read ? $coursePostModel->post_title : '',
+			'slug'    => $can_read ? $coursePostModel->post_name : '',
+			'content' => $can_read ? $coursePostModel->post_content : '',
+			'author'  => $coursePostModel->post_author,
+		);
 	}
 
 	public function get_item( $request ) {

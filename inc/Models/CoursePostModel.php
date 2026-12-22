@@ -281,4 +281,18 @@ class CoursePostModel extends PostModel {
 	public function check_capabilities_update(): bool {
 		return current_user_can( 'edit_' . $this->post_type, $this->ID );
 	}
+
+	/**
+	 * Check current user (or guest) can read the course: status is public or user has cap read_post.
+	 * Not check password, enrollment.
+	 *
+	 * @return bool
+	 * @since 4.5.2
+	 * @version 1.0.0
+	 */
+	public function check_capabilities_read(): bool {
+		$status_obj = get_post_status_object( $this->post_status );
+
+		return ( $status_obj && $status_obj->public ) || current_user_can( 'read_post', $this->get_id() );
+	}
 }

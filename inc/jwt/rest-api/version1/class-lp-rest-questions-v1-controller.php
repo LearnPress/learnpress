@@ -168,7 +168,7 @@ class LP_Jwt_Questions_V1_Controller extends LP_REST_Jwt_Posts_Controller {
 		$output = array();
 
 		if ( $quiz ) {
-			$courses = learn_press_get_item_courses( $quiz->ID );
+			$coursePostModel = $this->get_parent_course( (int) $quiz->ID, LP_QUIZ_CPT );
 
 			$output['quiz'] = array(
 				'id'      => $quiz->ID,
@@ -178,16 +178,8 @@ class LP_Jwt_Questions_V1_Controller extends LP_REST_Jwt_Posts_Controller {
 				'author'  => $quiz->post_author,
 			);
 
-			if ( $courses ) {
-				foreach ( $courses as $course ) {
-					$output['course'] = array(
-						'id'      => $course->ID,
-						'title'   => $course->post_title,
-						'slug'    => $course->post_name,
-						'content' => $course->post_content,
-						'author'  => $course->post_author,
-					);
-				}
+			if ( $coursePostModel ) {
+				$output['course'] = $this->prepare_assigned_course( $coursePostModel );
 			}
 		}
 

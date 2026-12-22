@@ -176,7 +176,7 @@ class LP_Jwt_Quiz_V1_Controller extends LP_REST_Jwt_Posts_Controller {
 			return false;
 		}
 
-		$course_id = $this->get_course_by_item_id( $post_id );
+		$course_id = $this->get_parent_course_id( $post_id );
 		if ( $course_id
 			&& post_password_required( $course_id )
 			&& empty( $this->password_verified[ $course_id ] )
@@ -193,16 +193,15 @@ class LP_Jwt_Quiz_V1_Controller extends LP_REST_Jwt_Posts_Controller {
 			return false;
 		}
 
+		// Items (include preview) of a course not public only for who can read the course.
+		$course_id = $this->get_parent_course_id( $post_id );
+		if ( $course_id && ! $this->get_parent_course( $post_id, $this->post_type )->check_capabilities_read() ) {
+			return false;
+		}
+
 		// Allow guests and unenrolled users to read items marked as preview.
-		$course_id = $this->get_course_by_item_id( $post_id );
-		if ( $course_id ) {
-			$course = learn_press_get_course( $course_id );
-			if ( $course ) {
-				$item = $course->get_item( $post_id );
-				if ( $item && $item->is_preview() ) {
-					return true;
-				}
-			}
+		if ( $course_id && $this->is_preview_item( $course_id, $post_id ) ) {
+			return true;
 		}
 
 		$user_id = get_current_user_id();
@@ -237,35 +236,6 @@ class LP_Jwt_Quiz_V1_Controller extends LP_REST_Jwt_Posts_Controller {
 		return true;
 	}
 
-	protected function get_course_by_item_id( $item_id ) {
-		static $output = array();
-
-		global $wpdb;
-
-		if ( empty( $item_id ) ) {
-			return false;
-		}
-
-		if ( ! array_key_exists( $item_id, $output ) ) {
-			$output[ $item_id ] = $wpdb->get_var(
-				$wpdb->prepare(
-					"SELECT c.ID FROM {$wpdb->posts} c
-					INNER JOIN {$wpdb->learnpress_sections} s ON c.ID = s.section_course_id
-					INNER JOIN {$wpdb->learnpress_section_items} si ON si.section_id = s.section_id
-					WHERE si.item_id = %d ORDER BY si.section_id DESC LIMIT 1
-					",
-					$item_id
-				)
-			);
-		}
-
-		if ( $output[ $item_id ] ) {
-			return absint( $output[ $item_id ] );
-		}
-
-		return false;
-	}
-
 	protected function get_object( $quiz = 0 ) {
 		global $post;
 
@@ -285,7 +255,7 @@ class LP_Jwt_Quiz_V1_Controller extends LP_REST_Jwt_Posts_Controller {
 	public function start_quiz( $request ) {
 		$response  = new LP_REST_Response();
 		$quiz_id   = isset( $request['id'] ) ? absint( $request['id'] ) : '';
-		$course_id = $this->get_course_by_item_id( $quiz_id );
+		$course_id = $this->get_parent_course_id( $quiz_id );
 
 		if ( empty( $quiz_id ) || empty( $course_id ) ) {
 			$response->status  = 'error';
@@ -311,7 +281,7 @@ class LP_Jwt_Quiz_V1_Controller extends LP_REST_Jwt_Posts_Controller {
 		$quiz_id     = isset( $request['id'] ) ? absint( $request['id'] ) : '';
 		$question_id = isset( $request['question_id'] ) ? absint( $request['question_id'] ) : '';
 		$answered    = isset( $request['answered'] ) ? wp_unslash( $request['answered'] ) : '';
-		$course_id   = $this->get_course_by_item_id( $quiz_id );
+		$course_id   = $this->get_parent_course_id( $quiz_id );
 
 		if ( empty( $quiz_id ) || empty( $course_id ) ) {
 			$response->status  = 'error';
@@ -339,7 +309,7 @@ class LP_Jwt_Quiz_V1_Controller extends LP_REST_Jwt_Posts_Controller {
 		$quiz_id  = isset( $request['id'] ) ? absint( $request['id'] ) : '';
 		$answered = isset( $request['answered'] ) ? wp_unslash( $request['answered'] ) : '';
 
-		$course_id = $this->get_course_by_item_id( $quiz_id );
+		$course_id = $this->get_parent_course_id( $quiz_id );
 
 		if ( empty( $quiz_id ) || empty( $course_id ) ) {
 			$response->status  = 'error';
@@ -456,7 +426,7 @@ class LP_Jwt_Quiz_V1_Controller extends LP_REST_Jwt_Posts_Controller {
 			return false;
 		}
 
-		$course_id = $this->get_course_by_item_id( $id );
+		$course_id = $this->get_parent_course_id( $id );
 
 		if ( empty( $course_id ) ) {
 			return false;
@@ -490,7 +460,7 @@ class LP_Jwt_Quiz_V1_Controller extends LP_REST_Jwt_Posts_Controller {
 
 		$id = ! empty( $quiz->ID ) ? $quiz->ID : $quiz->get_id();
 
-		$course_id = $this->get_course_by_item_id( $id );
+		$course_id = $this->get_parent_course_id( $id );
 
 		if ( empty( $course_id ) ) {
 			return $output;
@@ -678,20 +648,12 @@ class LP_Jwt_Quiz_V1_Controller extends LP_REST_Jwt_Posts_Controller {
 	}
 
 	public function get_assigned( int $id ) : array {
-		$courses = learn_press_get_item_courses( $id );
+		$coursePostModel = $this->get_parent_course( $id, $this->post_type );
 
 		$output = array();
 
-		if ( $courses ) {
-			foreach ( $courses as $course ) {
-				$output['course'] = array(
-					'id'      => $course->ID,
-					'title'   => $course->post_title,
-					'slug'    => $course->post_name,
-					'content' => $course->post_content,
-					'author'  => $course->post_author,
-				);
-			}
+		if ( $coursePostModel ) {
+			$output['course'] = $this->prepare_assigned_course( $coursePostModel );
 		}
 
 		return $output;
@@ -909,7 +871,7 @@ class LP_Jwt_Quiz_V1_Controller extends LP_REST_Jwt_Posts_Controller {
 	public function get_item_permissions_check( $request ) {
 		$post_id   = absint( $request['id'] ?? 0 );
 		$post      = get_post( $post_id );
-		$course_id = $this->get_course_by_item_id( $post_id );
+		$course_id = $this->get_parent_course_id( $post_id );
 		unset( $this->password_verified[ $course_id ] );
 
 		$password = $request['course_password'] ?? '';
