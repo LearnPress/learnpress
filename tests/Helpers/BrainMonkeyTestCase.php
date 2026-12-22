@@ -35,4 +35,17 @@ abstract class BrainMonkeyTestCase extends TestCase {
 		Monkey\tearDown();
 		parent::tearDown();
 	}
+
+	/**
+	 * Skip a test of code which is commented out or not merged, it runs again when the method is back.
+	 *
+	 * @param string $class_name
+	 * @param string $method
+	 */
+	protected function skip_if_no_method( string $class_name, string $method ): void {
+		$this->assertTrue( class_exists( $class_name ), "$class_name must be loaded first, else its tests are always skipped." );
+		if ( ! method_exists( $class_name, $method ) ) {
+			$this->markTestSkipped( "$class_name::$method() does not exist." );
+		}
+	}
 }

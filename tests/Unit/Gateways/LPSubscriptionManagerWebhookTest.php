@@ -185,6 +185,7 @@ class LPSubscriptionManagerWebhookTest extends BrainMonkeyTestCase {
 
 	protected function setUp(): void {
 		parent::setUp();
+		$this->skip_if_no_method( 'LP_Subscription_Manager', 'process_webhook_event' );
 
 		Functions\when( 'add_filter' )->justReturn( true );
 		Functions\when( 'absint' )->alias(

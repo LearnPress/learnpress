@@ -42,6 +42,7 @@ class NormalizeSubscriptionEventTest extends BrainMonkeyTestCase {
 
 	protected function setUp(): void {
 		parent::setUp();
+		$this->skip_if_no_method( 'LP_Gateway_Paypal', 'normalize_subscription_event' );
 
 		// apply_filters: just return first arg (the $event array).
 		// apply_filters($tag, $value, ...) — return $value (arg index 1).

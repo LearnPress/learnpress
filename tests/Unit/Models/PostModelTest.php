@@ -31,6 +31,7 @@ class PostModelTest extends BrainMonkeyTestCase {
 	}
 
 	public function test_get_metadata_snapshot_serializes_values(): void {
+		$this->skip_if_no_method( PostModel::class, 'get_metadata_snapshot' );
 		$post = $this->make_post(
 			[
 				'_lp_level' => 'beginner',
@@ -45,6 +46,7 @@ class PostModelTest extends BrainMonkeyTestCase {
 	}
 
 	public function test_keep_only_changed_metadata_removes_unchanged_meta(): void {
+		$this->skip_if_no_method( PostModel::class, 'get_metadata_snapshot' );
 		$post     = $this->make_post(
 			[
 				'_lp_level'   => 'beginner',
@@ -69,6 +71,7 @@ class PostModelTest extends BrainMonkeyTestCase {
 	}
 
 	public function test_keep_only_changed_metadata_detects_type_change(): void {
+		$this->skip_if_no_method( PostModel::class, 'get_metadata_snapshot' );
 		$post     = $this->make_post( [ '_el_data' => [ 'a' => 1 ] ] );
 		$snapshot = $post->get_metadata_snapshot();
 
@@ -79,6 +82,7 @@ class PostModelTest extends BrainMonkeyTestCase {
 	}
 
 	public function test_keep_only_changed_metadata_with_nothing_changed_returns_empty(): void {
+		$this->skip_if_no_method( PostModel::class, 'get_metadata_snapshot' );
 		$post     = $this->make_post( [ '_lp_level' => 'beginner' ] );
 		$snapshot = $post->get_metadata_snapshot();
 

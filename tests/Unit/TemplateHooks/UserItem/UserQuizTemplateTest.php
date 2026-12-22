@@ -892,6 +892,7 @@ class UserQuizTemplateTest extends BrainMonkeyTestCase {
 
 	public function test_html_questions_pagination_one_list_for_all_pages(): void {
 		$html = UserQuizTemplate::instance()->html_questions_pagination( [ 'num_pages' => 2 ] );
+		$html = preg_replace( '/>\s+</', '><', $html ); // Indent of HTML is not tested.
 
 		$this->assertSame( 1, substr_count( $html, '<nav class="learn-press-pagination navigation pagination"><ul class="page-numbers">' ) );
 		$this->assertSame( 4, substr_count( $html, '<li' ) );

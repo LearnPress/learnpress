@@ -33,6 +33,19 @@ class CourseModelTest extends BrainMonkeyTestCase {
 	// -------------------------------------------------------------------------
 
 	/**
+	 * Functions used by LPDateTime, site time zone is UTC.
+	 */
+	private function stub_utc_site(): void {
+		Functions\when( 'get_option' )->justReturn( '' );
+		Functions\when( 'wp_timezone' )->justReturn( new \DateTimeZone( 'UTC' ) );
+		Functions\when( 'wp_date' )->alias(
+			static function ( $format, $timestamp ) {
+				return gmdate( $format, $timestamp );
+			}
+		);
+	}
+
+	/**
 	 * Build a CourseModel with meta_data pre-populated.
 	 * Bypasses CoursePostModel / DB entirely for any method that reads meta.
 	 *
@@ -265,16 +278,14 @@ class CourseModelTest extends BrainMonkeyTestCase {
 	}
 
 	public function test_has_sale_price_true_within_date_range(): void {
-		// Stub WP functions used by LP_Datetime
-		Functions\when( 'current_time' )->justReturn( '2026-03-26 12:00:00' );
-		Functions\when( 'get_option' )->justReturn( 0 );
+		$this->stub_utc_site();
 
 		$course = $this->make_course(
 			[
 				CoursePostModel::META_KEY_REGULAR_PRICE => '100',
 				CoursePostModel::META_KEY_SALE_PRICE    => '70',
-				CoursePostModel::META_KEY_SALE_START    => '2026-03-01 00:00:00',
-				CoursePostModel::META_KEY_SALE_END      => '2026-03-31 23:59:59',
+				CoursePostModel::META_KEY_SALE_START    => gmdate( 'Y-m-d H:i:s', time() - 3600 ),
+				CoursePostModel::META_KEY_SALE_END      => gmdate( 'Y-m-d H:i:s', time() + 3600 ),
 			]
 		);
 
@@ -282,15 +293,14 @@ class CourseModelTest extends BrainMonkeyTestCase {
 	}
 
 	public function test_has_sale_price_false_when_expired(): void {
-		Functions\when( 'current_time' )->justReturn( '2026-04-01 00:00:00' ); // after end date
-		Functions\when( 'get_option' )->justReturn( 0 );
+		$this->stub_utc_site();
 
 		$course = $this->make_course(
 			[
 				CoursePostModel::META_KEY_REGULAR_PRICE => '100',
 				CoursePostModel::META_KEY_SALE_PRICE    => '70',
-				CoursePostModel::META_KEY_SALE_START    => '2026-03-01 00:00:00',
-				CoursePostModel::META_KEY_SALE_END      => '2026-03-31 23:59:59',
+				CoursePostModel::META_KEY_SALE_START    => gmdate( 'Y-m-d H:i:s', time() - 7200 ),
+				CoursePostModel::META_KEY_SALE_END      => gmdate( 'Y-m-d H:i:s', time() - 3600 ),
 			]
 		);
 
@@ -298,15 +308,14 @@ class CourseModelTest extends BrainMonkeyTestCase {
 	}
 
 	public function test_has_sale_price_false_before_start_date(): void {
-		Functions\when( 'current_time' )->justReturn( '2026-02-28 23:59:59' ); // before start date
-		Functions\when( 'get_option' )->justReturn( 0 );
+		$this->stub_utc_site();
 
 		$course = $this->make_course(
 			[
 				CoursePostModel::META_KEY_REGULAR_PRICE => '100',
 				CoursePostModel::META_KEY_SALE_PRICE    => '70',
-				CoursePostModel::META_KEY_SALE_START    => '2026-03-01 00:00:00',
-				CoursePostModel::META_KEY_SALE_END      => '2026-03-31 23:59:59',
+				CoursePostModel::META_KEY_SALE_START    => gmdate( 'Y-m-d H:i:s', time() + 3600 ),
+				CoursePostModel::META_KEY_SALE_END      => gmdate( 'Y-m-d H:i:s', time() + 7200 ),
 			]
 		);
 

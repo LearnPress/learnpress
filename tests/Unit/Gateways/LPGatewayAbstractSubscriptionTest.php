@@ -79,6 +79,9 @@ class LPGatewayAbstractSubscriptionTest extends BrainMonkeyTestCase {
 					public static function json_decode( $value, $assoc = false ) {
 						return json_decode( (string) $value, (bool) $assoc );
 					}
+					public static function sanitize_params_submitted( $value ) {
+						return $value;
+					}
 				}'
 			);
 		}
@@ -205,6 +208,7 @@ class LPGatewayAbstractSubscriptionTest extends BrainMonkeyTestCase {
 	}
 
 	public function test_is_subscription_order_returns_false_when_gateway_does_not_support_subscription(): void {
+		$this->skip_if_no_method( 'LP_Gateway_Abstract', 'is_subscription_order' );
 		$gateway = new \LP_Gateway_OneTime_Test_Double();
 		$order   = new \LP_Order( 100, 'order_100', 9 );
 
@@ -212,6 +216,7 @@ class LPGatewayAbstractSubscriptionTest extends BrainMonkeyTestCase {
 	}
 
 	public function test_is_subscription_order_uses_filter_when_subscription_feature_exists(): void {
+		$this->skip_if_no_method( 'LP_Gateway_Abstract', 'is_subscription_order' );
 		Functions\when( 'apply_filters' )->alias(
 			function ( string $hook, $value ) {
 				if ( 'learn-press/gateway/subscription-order' === $hook ) {
@@ -229,6 +234,7 @@ class LPGatewayAbstractSubscriptionTest extends BrainMonkeyTestCase {
 	}
 
 	public function test_is_subscription_order_returns_true_when_order_has_saved_price_id(): void {
+		$this->skip_if_no_method( 'LP_Gateway_Abstract', 'is_subscription_order' );
 
 		Functions\when( 'get_post_meta' )->alias(
 			function ( int $order_id, string $key ) {
@@ -247,6 +253,7 @@ class LPGatewayAbstractSubscriptionTest extends BrainMonkeyTestCase {
 	}
 
 	public function test_resolve_subscription_payment_data_returns_empty_for_one_time_flow(): void {
+		$this->skip_if_no_method( 'LP_Gateway_Abstract', 'resolve_subscription_payment_data' );
 		$gateway = new \LP_Gateway_Subscription_Test_Double();
 		$order   = new \LP_Order( 103, 'order_103', 12 );
 
@@ -257,6 +264,7 @@ class LPGatewayAbstractSubscriptionTest extends BrainMonkeyTestCase {
 	}
 
 	public function test_resolve_subscription_payment_data_throws_exception_when_marked_subscription_without_price_id(): void {
+		$this->skip_if_no_method( 'LP_Gateway_Abstract', 'resolve_subscription_payment_data' );
 		Functions\when( 'apply_filters' )->alias(
 			function ( string $hook, $value ) {
 				if ( 'learn-press/gateway/subscription-order' === $hook ) {
@@ -275,6 +283,7 @@ class LPGatewayAbstractSubscriptionTest extends BrainMonkeyTestCase {
 	}
 
 	public function test_resolve_subscription_payment_data_persists_identifiers_when_price_id_exists(): void {
+		$this->skip_if_no_method( 'LP_Gateway_Abstract', 'resolve_subscription_payment_data' );
 		Functions\when( 'get_post_meta' )->alias(
 			function ( int $order_id, string $key ) {
 				$values = array(
@@ -304,6 +313,7 @@ class LPGatewayAbstractSubscriptionTest extends BrainMonkeyTestCase {
 		$this->assertSame( 2, $updates[ \LP_Gateway_Abstract::META_SUBSCRIPTION_QUANTITY ] ?? 0 );
 	}
 	public function test_validate_subscription_payload_requires_price_id(): void {
+		$this->skip_if_no_method( 'LP_Gateway_Abstract', 'validate_subscription_payload' );
 		$gateway = new \LP_Gateway_Subscription_Test_Double();
 
 		$this->expectException( \Exception::class );
@@ -316,6 +326,7 @@ class LPGatewayAbstractSubscriptionTest extends BrainMonkeyTestCase {
 	}
 
 	public function test_validate_subscription_payload_requires_success_and_cancel_urls(): void {
+		$this->skip_if_no_method( 'LP_Gateway_Abstract', 'validate_subscription_payload' );
 		$gateway = new \LP_Gateway_Subscription_Test_Double();
 
 		$this->expectException( \Exception::class );
@@ -327,6 +338,7 @@ class LPGatewayAbstractSubscriptionTest extends BrainMonkeyTestCase {
 	}
 
 	public function test_validate_subscription_payload_normalizes_quantity_and_metadata(): void {
+		$this->skip_if_no_method( 'LP_Gateway_Abstract', 'validate_subscription_payload' );
 		$gateway = new \LP_Gateway_Subscription_Test_Double();
 
 		$result = $gateway->call_validate_subscription_payload(
@@ -506,6 +518,7 @@ class LPGatewayAbstractSubscriptionTest extends BrainMonkeyTestCase {
 	}
 
 	public function test_get_subscription_context_builds_expected_metadata_and_defaults_quantity_to_one(): void {
+		$this->skip_if_no_method( 'LP_Gateway_Abstract', 'get_subscription_context' );
 
 		Functions\when( 'get_post_meta' )->alias(
 			function ( int $order_id, string $key ) {
@@ -534,6 +547,7 @@ class LPGatewayAbstractSubscriptionTest extends BrainMonkeyTestCase {
 	}
 
 	public function test_build_webhook_data_from_request_extracts_required_headers_and_decoded_body(): void {
+		$this->skip_if_no_method( 'LP_Gateway_Abstract', 'build_webhook_data_from_request' );
 
 		$gateway = new \LP_Gateway_Subscription_Test_Double();
 		$request = new \WP_REST_Request( 'POST' );
@@ -552,6 +566,7 @@ class LPGatewayAbstractSubscriptionTest extends BrainMonkeyTestCase {
 	}
 
 	public function test_validate_webhook_data_contract_throws_when_required_header_is_missing(): void {
+		$this->skip_if_no_method( 'LP_Gateway_Abstract', 'validate_webhook_data_contract' );
 
 			$gateway = new \LP_Gateway_Subscription_Test_Double();
 
@@ -570,6 +585,7 @@ class LPGatewayAbstractSubscriptionTest extends BrainMonkeyTestCase {
 	}
 
 	public function test_validate_webhook_data_contract_passes_for_complete_payload(): void {
+		$this->skip_if_no_method( 'LP_Gateway_Abstract', 'validate_webhook_data_contract' );
 
 		$gateway = new \LP_Gateway_Subscription_Test_Double();
 

@@ -31,6 +31,9 @@ class SendEmailUnauthTriggerTest extends BrainMonkeyTestCase {
 		Functions\when( 'sanitize_text_field' )->returnArg();
 		Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
 		Functions\when( 'is_user_logged_in' )->justReturn( false );
+		// Used by LPBackgroundAjax::handle().
+		Functions\when( 'get_current_user_id' )->justReturn( 5 );
+		Functions\when( 'wp_validate_auth_cookie' )->justReturn( 5 );
 	}
 
 	protected function tearDown(): void {

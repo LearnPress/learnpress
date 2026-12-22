@@ -34,6 +34,8 @@ class LPBackgroundAjaxTest extends BrainMonkeyTestCase {
 				return $nonce_action . '-ok';
 			}
 		);
+		Functions\when( 'get_current_user_id' )->justReturn( 5 );
+		Functions\when( 'wp_validate_auth_cookie' )->justReturn( 5 );
 		Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
 		Functions\when( 'is_wp_error' )->justReturn( false );
 		// Once defined by a stub, it exists for the rest of the run, so every test must stub it.
@@ -220,6 +222,35 @@ class LPBackgroundAjaxTest extends BrainMonkeyTestCase {
 
 		$this->assertCount( 2, $captured );
 		$this->assertStringContainsString( 'LPBackgroundAjax: wp_remote_post to https://lp.test/lp-ajax-handle failed: boom', $logged );
+	}
+
+	/**
+	 * User of a token (app) has no login cookie, so the background request is a guest.
+	 */
+	public function test_handle_creates_nonces_for_user_of_login_cookie() {
+		$user_id = 5;
+		Functions\when( 'get_current_user_id' )->alias(
+			static function () use ( &$user_id ) {
+				return $user_id;
+			}
+		);
+		Functions\when( 'wp_set_current_user' )->alias(
+			static function ( $id ) use ( &$user_id ) {
+				$user_id = $id;
+			}
+		);
+		Functions\when( 'wp_validate_auth_cookie' )->justReturn( false );
+		Functions\when( 'wp_create_nonce' )->alias(
+			static function ( $nonce_action ) use ( &$user_id ) {
+				return $nonce_action . '-user-' . $user_id;
+			}
+		);
+
+		[ $url, $args ] = $this->dispatch( [ 'lp-load-ajax' => 'send_mail_user_enrolled_course' ], SendEmailAjax::class );
+
+		$this->assertSame( 'wp_rest-user-0', $args['body']['nonce'] );
+		$this->assertSame( 'lp_send_email_nonce-user-0', json_decode( $args['body']['data'], true )['lp_action_nonce'] );
+		$this->assertSame( 5, $user_id, 'Current user is restored.' );
 	}
 
 	public function test_handle_posts_to_lp_ajax_url_with_wp_rest_nonce() {

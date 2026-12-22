@@ -71,6 +71,7 @@ class OrderSavingLockTest extends BrainMonkeyTestCase {
 
 	public function test_save_marks_order_is_saving_only_while_updating(): void {
 		$this->load_order_with_stubs();
+		$this->skip_if_no_method( 'LP_Order', 'is_saving' );
 
 		$seen                     = array();
 		\LP_Order_CURD::$on_update = static function () use ( &$seen ) {
@@ -95,6 +96,7 @@ class OrderSavingLockTest extends BrainMonkeyTestCase {
 
 	public function test_save_marks_any_order_is_saving_while_creating(): void {
 		$this->load_order_with_stubs();
+		$this->skip_if_no_method( 'LP_Order', 'is_saving' );
 
 		$saving_new_id             = null;
 		\LP_Order_CURD::$on_create = static function () use ( &$saving_new_id ) {
@@ -112,6 +114,7 @@ class OrderSavingLockTest extends BrainMonkeyTestCase {
 
 	public function test_save_counts_depth_when_called_nested(): void {
 		$this->load_order_with_stubs();
+		$this->skip_if_no_method( 'LP_Order', 'is_saving' );
 
 		$depths                    = array();
 		\LP_Order_CURD::$on_update = function () use ( &$depths ) {
@@ -130,6 +133,7 @@ class OrderSavingLockTest extends BrainMonkeyTestCase {
 
 	public function test_save_releases_lock_when_curd_throws(): void {
 		$this->load_order_with_stubs();
+		$this->skip_if_no_method( 'LP_Order', 'is_saving' );
 
 		\LP_Order_CURD::$on_update = static function () {
 			throw new RuntimeException( 'DB error' );

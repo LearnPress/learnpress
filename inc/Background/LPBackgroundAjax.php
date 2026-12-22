@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
  * POST to lp-ajax-handle with 'lp-load-ajax' => method name.
  *
  * Flow:
- * - handle(): build the request now (nonces, cookies of current user) and queue it.
+ * - handle(): build the request now (cookies, nonces of the user of the login cookie) and queue it.
  * - flush() on 'shutdown' (last priority): finish the response to the browser, then send the queue.
  *
  * Cases:
@@ -43,7 +43,7 @@ class LPBackgroundAjax {
 
 	/**
 	 * Build a background request and queue it, or send it now if flush() already ran.
-	 * Nonces and cookies are taken now (current user/session), only sending is deferred.
+	 * Nonces and cookies are taken now (user of the login cookie), only sending is deferred.
 	 *
 	 * @param array $data_send POST data, must have 'lp-load-ajax' (method of $ajax_class).
 	 * @param array $args args of wp_remote_post, override the defaults.
@@ -54,6 +54,14 @@ class LPBackgroundAjax {
 	 */
 	public static function handle( array $data_send = [], array $args = [], string $ajax_class = '' ) {
 		$url = LP_Settings::url_handle_lp_ajax();
+
+		// The background request only has cookies, so its user is the one of the login cookie: a guest when
+		// the current user comes from a token (app) or logged in during this request. Create nonces for that user.
+		$user_id        = get_current_user_id();
+		$cookie_user_id = (int) wp_validate_auth_cookie( '', 'logged_in' );
+		if ( $cookie_user_id !== $user_id ) {
+			wp_set_current_user( $cookie_user_id );
+		}
 
 		if ( '' !== $ajax_class && is_callable( [ $ajax_class, 'create_action_nonce' ] ) ) {
 			$action_nonce = call_user_func( [ $ajax_class, 'create_action_nonce' ] );
@@ -71,7 +79,12 @@ class LPBackgroundAjax {
 			$data_send,
 			[ 'nonce' => wp_create_nonce( 'wp_rest' ) ]
 		);
-		$args      = array_merge(
+
+		if ( $cookie_user_id !== $user_id ) {
+			wp_set_current_user( $user_id );
+		}
+
+		$args = array_merge(
 			[
 				'timeout'   => 0.01,
 				'blocking'  => false,
