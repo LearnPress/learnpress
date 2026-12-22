@@ -228,16 +228,36 @@ class CourseBuilder {
 	/**
 	 * Get item id
 	 *
-	 * @return int|string
+	 * The query var is public (?lp_cb_item_id=...), so only return values the router can produce.
+	 *
+	 * @return int|string Item id, POST_NEW, slug of a sub-menu of the current menu, or empty string.
 	 *
 	 * @since 4.3.6
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	public static function get_item_id() {
 		/** @var WP_Query $wp_query */
 		global $wp_query;
 
-		return $wp_query->get( self::QUERY_VAR_ITEM_ID );
+		$item_id = $wp_query->get( self::QUERY_VAR_ITEM_ID );
+		if ( ! is_scalar( $item_id ) ) {
+			return '';
+		}
+
+		if ( self::POST_NEW === $item_id ) {
+			return $item_id;
+		}
+
+		$sub_menu = self::get_data( self::get_menu_current() )['sub_menu'] ?? [];
+		foreach ( (array) $sub_menu as $key => $args ) {
+			if ( (string) $item_id === (string) ( $args['slug'] ?? $key ) ) {
+				return $item_id;
+			}
+		}
+
+		$item_id = absint( $item_id );
+
+		return $item_id ? $item_id : '';
 	}
 
 	/**

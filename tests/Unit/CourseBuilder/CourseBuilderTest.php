@@ -7,7 +7,9 @@ namespace LearnPress\Tests\Unit\CourseBuilder;
 use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
 use LearnPress\CourseBuilder\CourseBuilder;
+use LearnPress\Helpers\Config;
 use LearnPress\Tests\Helpers\BrainMonkeyTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -62,5 +64,59 @@ class CourseBuilderTest extends BrainMonkeyTestCase {
 
 	public function test_html_hidden_inputs_query_url_no_query(): void {
 		$this->assertSame( '', CourseBuilder::html_hidden_inputs_query_url( 'http://site.test/course-builder/courses/' ) );
+	}
+
+	/**
+	 * @dataProvider data_item_id
+	 *
+	 * @param mixed      $query_var Raw value of query var.
+	 * @param int|string $expected  Value returned.
+	 */
+	#[DataProvider( 'data_item_id' )]
+	public function test_get_item_id_only_return_router_values( $query_var, $expected ): void {
+		Functions\when( 'absint' )->alias( static fn( $number ) => abs( (int) $number ) );
+
+		$config = \Mockery::mock( Config::class );
+		$config->shouldReceive( 'get' )->andReturn(
+			[
+				'exams'   => [
+					'sub_menu' => [
+						'exams-listing' => [ 'slug' => 'listing' ],
+						'analytics'     => [ 'title' => 'Analytics' ],
+					],
+				],
+				'reports' => [ 'sub_menu' => [ 'other' => [ 'slug' => 'other-menu' ] ] ],
+			]
+		);
+
+		$instance = new \ReflectionProperty( Config::class, 'instance' );
+		$instance->setAccessible( true );
+		$instance->setValue( null, $config );
+
+		$GLOBALS['wp_query'] = \Mockery::mock();
+		$GLOBALS['wp_query']->shouldReceive( 'get' )->with( 'lp_cb_menu_slug', 'dashboard' )->andReturn( 'exams' );
+		$GLOBALS['wp_query']->shouldReceive( 'get' )->with( 'lp_cb_item_id' )->andReturn( $query_var );
+
+		try {
+			$this->assertSame( $expected, CourseBuilder::get_item_id() );
+		} finally {
+			$instance->setValue( null, null );
+			unset( $GLOBALS['wp_query'] );
+		}
+	}
+
+	public static function data_item_id(): array {
+		return [
+			'numeric id'              => [ '400', 400 ],
+			'xss after id'            => [ '400"><script>alert(1)</script>', 400 ],
+			'xss only'                => [ '"><script>alert(1)</script>', '' ],
+			'xss after new'           => [ 'new"><script>', '' ],
+			'new'                     => [ 'new', 'new' ],
+			'sub-menu slug'           => [ 'listing', 'listing' ],
+			'sub-menu key as slug'    => [ 'analytics', 'analytics' ],
+			'slug of another menu'    => [ 'other-menu', '' ],
+			'empty'                   => [ '', '' ],
+			'array'                   => [ [ '400' ], '' ],
+		];
 	}
 }

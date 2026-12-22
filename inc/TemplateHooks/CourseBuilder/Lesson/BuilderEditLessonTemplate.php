@@ -211,7 +211,7 @@ class BuilderEditLessonTemplate {
 		$html_permalink  = $this->edit_permalink( $lesson_model );
 		$html_edit_desc  = $this->edit_desc( $lesson_model );
 		$section         = [
-			'wrapper'                    => sprintf( '<div class="cb-section__lesson-edit" data-lesson-id="%s">', $lesson_id ),
+			'wrapper'                    => sprintf( '<div class="cb-section__lesson-edit" data-lesson-id="%s">', esc_attr( $lesson_id ) ),
 			'edit_title'                 => $html_edit_title,
 			'wrapper_title_assigned'     => '<div class="cb-section__lesson-title-assigned">',
 			'assigned_course'            => $html_assigned,
@@ -249,7 +249,7 @@ class BuilderEditLessonTemplate {
 		$settings = ob_get_clean();
 
 		$output = [
-			'wrapper'          => sprintf( '<div class="cb-section__lesson-edit" data-lesson-id="%s">', $lesson_id ),
+			'wrapper'          => sprintf( '<div class="cb-section__lesson-edit" data-lesson-id="%s">', esc_attr( $lesson_id ) ),
 			'form_setting'     => '<form name="lp-form-setting-lesson" class="lp-form-setting-lesson" method="post" enctype="multipart/form-data">',
 			'settings'         => $settings,
 			'form_setting_end' => '</form>',

@@ -270,7 +270,7 @@ class BuilderEditQuestionTemplate {
 		$html_publish    = $this->edit_publish( $question_model );
 		$html_edit_desc  = $this->edit_desc( $question_model );
 		$section         = [
-			'wrapper'             => sprintf( '<div class="cb-section__question-edit" data-question-id="%s">', $question_id ),
+			'wrapper'             => sprintf( '<div class="cb-section__question-edit" data-question-id="%s">', esc_attr( $question_id ) ),
 			'content_wrapper'     => '<div class="cb-item-edit-content">',
 			'left_column'         => '<div class="cb-item-edit-column cb-item-edit-column--left">',
 			'edit_title'          => $html_edit_title,
@@ -308,7 +308,7 @@ class BuilderEditQuestionTemplate {
 		$settings = AdminEditQuestionTemplate::instance()->html_edit_question( $question_model );
 
 		$output = [
-			'wrapper'          => sprintf( '<div class="cb-section__question-edit" data-question-id="%s">', $question_id ),
+			'wrapper'          => sprintf( '<div class="cb-section__question-edit" data-question-id="%s">', esc_attr( $question_id ) ),
 			'form_setting'     => '<form name="lp-form-setting-question" class="lp-form-setting-question" method="post" enctype="multipart/form-data">',
 			'settings'         => $settings,
 			'form_setting_end' => '</form>',

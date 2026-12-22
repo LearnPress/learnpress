@@ -59,7 +59,7 @@ class LP_Query {
 			'%instructor_name%'                            => '(.*)',
 			// For Course builder
 			'%' . CourseBuilder::QUERY_VAR_MENU_SLUG . '%' => '([^/]*)',
-			'%' . CourseBuilder::QUERY_VAR_ITEM_ID . '%'   => '(.*)',
+			'%' . CourseBuilder::QUERY_VAR_ITEM_ID . '%'   => '([\w-]*)',
 			'%' . CourseBuilder::QUERY_VAR_IS_COURSE_BUILDER . '%' => '(.*)',
 		];
 

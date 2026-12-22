@@ -276,7 +276,7 @@ class BuilderEditQuizTemplate {
 		$html_publish    = $this->edit_publish( $quiz_model );
 		$html_edit_desc  = $this->edit_desc( $quiz_model );
 		$section         = [
-			'wrapper'             => sprintf( '<div class="cb-section__quiz-edit" data-quiz-id="%s">', $quiz_id ),
+			'wrapper'             => sprintf( '<div class="cb-section__quiz-edit" data-quiz-id="%s">', esc_attr( $quiz_id ) ),
 			'content_wrapper'     => '<div class="cb-item-edit-content">',
 			'left_column'         => '<div class="cb-item-edit-column cb-item-edit-column--left">',
 			'edit_title'          => $html_edit_title,
@@ -353,7 +353,7 @@ class BuilderEditQuizTemplate {
 		$settings = ob_get_clean();
 
 		$output = [
-			'wrapper'          => sprintf( '<div class="cb-section__quiz-edit" data-quiz-id="%s">', $quiz_id ),
+			'wrapper'          => sprintf( '<div class="cb-section__quiz-edit" data-quiz-id="%s">', esc_attr( $quiz_id ) ),
 			'form_setting'     => '<form name="lp-form-setting-quiz" class="lp-form-setting-quiz" method="post" enctype="multipart/form-data">',
 			'settings'         => $settings,
 			'form_setting_end' => '</form>',

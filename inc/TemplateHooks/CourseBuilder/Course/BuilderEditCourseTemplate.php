@@ -318,7 +318,7 @@ class BuilderEditCourseTemplate {
 		$html_edit_tags      = $this->edit_tags( $courseModel );
 
 		$section = [
-			'wrapper'                => sprintf( '<div class="cb-section__course-edit" data-course-id="%s">', $course_id ),
+			'wrapper'                => sprintf( '<div class="cb-section__course-edit" data-course-id="%s">', esc_attr( $course_id ) ),
 			'content_wrapper'        => '<div class="cb-course-edit-content">',
 			// Left column
 			'left_column'            => '<div class="cb-course-edit-column cb-course-edit-column--left">',
@@ -417,7 +417,7 @@ class BuilderEditCourseTemplate {
 		);
 
 		$output = [
-			'wrapper'          => sprintf( '<div class="cb-section__course-edit" data-course-id="%s">', $course_id ),
+			'wrapper'          => sprintf( '<div class="cb-section__course-edit" data-course-id="%s">', esc_attr( $course_id ) ),
 			'form_setting'     => '<form name="lp-form-setting-course" class="lp-form-setting-course" method="post" enctype="multipart/form-data">',
 			'settings'         => $settings,
 			'form_setting_end' => '</form>',
