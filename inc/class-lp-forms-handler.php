@@ -43,9 +43,10 @@ class LP_Forms_Handler {
 			);
 		}
 
-		if ( ( ! email_exists( $args['bat_email'] ) ) && $result['result'] !== 'error' ) {
+		// Security: only allow request for the current user, not for another account.
+		if ( $result['result'] !== 'error' && 0 !== strcasecmp( $args['bat_email'], (string) wp_get_current_user()->user_email ) ) {
 			$result = array(
-				'message' => learn_press_get_message( __( 'Your email does not exist!', 'learnpress' ), 'error' ),
+				'message' => learn_press_get_message( __( 'Please use the email address of your account.', 'learnpress' ), 'error' ),
 				'result'  => 'error',
 			);
 		}
