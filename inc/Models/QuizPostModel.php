@@ -284,9 +284,12 @@ class QuizPostModel extends PostModel {
 	 * @return QuizQuestionModel
 	 * @throws Exception
 	 * @since 4.2.9
-	 * @version 1.0.1
+	 * @version 1.0.2
 	 */
 	public function create_question_and_add( array $data ): QuizQuestionModel {
+		// Check permission on quiz before creating question to avoid orphaned posts.
+		$this->check_capabilities_update_item_course();
+
 		$question_title   = $data['question_title'] ?? '';
 		$question_type    = $data['question_type'] ?? '';
 		$question_content = $data['question_content'] ?? '';
@@ -369,7 +372,7 @@ class QuizPostModel extends PostModel {
 	 *
 	 * @throws Exception
 	 * @since 4.3.2
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	public function add_questions_to_quiz( array $data ): array {
 		$this->check_capabilities_update_item_course();
@@ -379,13 +382,18 @@ class QuizPostModel extends PostModel {
 			throw new Exception( __( 'Question IDs are required', 'learnpress' ) );
 		}
 
-		$quiz_questions_added = [];
+		// Check all questions before adding, response returns their answers, so user must be able to edit them.
 		foreach ( $question_ids as $question_id ) {
 			$questionPostModel = QuestionPostModel::find( $question_id, true );
 			if ( ! $questionPostModel ) {
 				throw new Exception( __( 'Question not found', 'learnpress' ) );
 			}
 
+			$questionPostModel->check_capabilities_update_item_course();
+		}
+
+		$quiz_questions_added = [];
+		foreach ( $question_ids as $question_id ) {
 			// Check if question already exists in quiz
 			$quizQuestionModel = QuizQuestionModel::find( $this->get_id(), $question_id, true );
 			if ( $quizQuestionModel ) {
