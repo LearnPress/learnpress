@@ -9,6 +9,11 @@ use LearnPress\Services\SessionGuestKeyService;
  */
 class LP_Session_Handler {
 	/**
+	 * Session lifetime of user logged in.
+	 */
+	const EXPIRE_TIME_USER = 6 * DAY_IN_SECONDS;
+
+	/**
 	 * @var string $_customer_id
 	 */
 	public $_customer_id = '';
@@ -68,7 +73,6 @@ class LP_Session_Handler {
 	 */
 	protected function init(): LP_Session_Handler {
 		$expire_time_for_guest = DAY_IN_SECONDS;
-		$expire_time_for_user  = 6 * DAY_IN_SECONDS;
 
 		// Set data for user Guest.
 		if ( ! is_user_logged_in() ) { // Generate data and set cookie for guest
@@ -91,7 +95,7 @@ class LP_Session_Handler {
 				}
 			}
 		} else { // Set data for user logged.
-			$this->set_session_expiration( $expire_time_for_user );
+			$this->set_session_expiration( self::EXPIRE_TIME_USER );
 			$this->_customer_id = get_current_user_id();
 		}
 
@@ -102,12 +106,13 @@ class LP_Session_Handler {
 	}
 
 	/**
-	 * Handle when user logged in.
+	 * Handle when user logged in: switch session from guest to user.
 	 *
 	 * @param $user_name
 	 * @param $user
 	 *
 	 * @return void
+	 * @version 1.0.1
 	 */
 	public function handle_when_user_login_success( $user_name, $user ) {
 		// Remove COOKIE for user guest.
@@ -133,6 +138,9 @@ class LP_Session_Handler {
 			}
 
 			$this->_customer_id = $user_id;
+			// Data and expiration are still of the guest, load of the user, else save_data() overwrites session of the user.
+			$this->set_session_expiration( self::EXPIRE_TIME_USER );
+			$this->_data = $this->get_session_data();
 		}
 	}
 
