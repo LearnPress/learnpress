@@ -41,11 +41,6 @@ class ApiKeyAuthenticator {
 	 * @var bool
 	 */
 	protected $api_key_present = false;
-
-	/**
-	 * @var bool
-	 */
-	protected $is_target_rest_request = false;
 	/**
 	 * Bootstrap singleton.
 	 *
@@ -92,7 +87,7 @@ class ApiKeyAuthenticator {
 	 * @return WP_Error|null|bool
 	 */
 	public function rest_authentication_errors( $error ) {
-		if ( ! $this->is_target_rest_request && ! $this->is_target_rest_request() ) {
+		if ( ! $this->is_target_rest_request() ) {
 			return $error;
 		}
 
@@ -127,10 +122,9 @@ class ApiKeyAuthenticator {
 	 */
 	protected function authenticate_request( $user_id ) {
 
-		$this->auth_error             = null;
-		$this->api_key_present        = false;
-		$this->is_target_rest_request = $this->is_target_rest_request();
-		if ( ! $this->is_target_rest_request ) {
+		$this->auth_error      = null;
+		$this->api_key_present = false;
+		if ( ! $this->is_target_rest_request() ) {
 			return $user_id;
 		}
 
@@ -307,38 +301,24 @@ class ApiKeyAuthenticator {
 	}
 
 	/**
-	 * Whether current request targets the MCP default route.
+	 * Whether WordPress is dispatching the current HTTP request to an MCP route.
+	 *
+	 * Must rely on the route resolved by WP::parse_request(), never on the URL or $_GET: WordPress prefers
+	 * rest_route from POST/GET over the path, and non-REST entry points (admin-ajax.php) accept any URL.
 	 *
 	 * @return bool
 	 */
 	protected function is_target_rest_request(): bool {
-		$rest_route = isset( $_GET['rest_route'] ) ? LP_Helper::sanitize_params_submitted( $_GET['rest_route'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		if ( '' !== $rest_route && $this->route_matches_mcp_target( $rest_route ) ) {
-			return (bool) apply_filters( 'learn-press/mcp/api-keys/is-target-rest-request', true, $rest_route, self::MCP_ROUTE );
-		}
-		$request_uri = '';
-		if ( ! empty( $_SERVER['REQUEST_URI'] ) ) {
-			$request_uri = esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) );
-		}
-
-		if ( '' === $request_uri ) {
+		if ( ! defined( 'REST_REQUEST' ) || ! REST_REQUEST ) {
 			return false;
 		}
 
-		$request_path = wp_parse_url( $request_uri, PHP_URL_PATH );
-		if ( ! is_string( $request_path ) ) {
+		$route = $GLOBALS['wp']->query_vars['rest_route'] ?? '';
+		if ( ! is_string( $route ) || '' === $route ) {
 			return false;
 		}
 
-		$rest_prefix     = '/' . trailingslashit( rest_get_url_prefix() );
-		$prefix_position = strpos( $request_path, $rest_prefix );
-		$is_mcp_target   = false;
-		if ( false !== $prefix_position ) {
-			$route         = '/' . ltrim( substr( $request_path, $prefix_position + strlen( $rest_prefix ) ), '/' );
-			$is_mcp_target = $this->route_matches_mcp_target( $route );
-		}
-
-		return (bool) apply_filters( 'learn-press/mcp/api-keys/is-target-rest-request', $is_mcp_target, $request_uri, self::MCP_ROUTE );
+		return (bool) apply_filters( 'learn-press/mcp/api-keys/is-target-rest-request', $this->route_matches_mcp_target( $route ), $route, self::MCP_ROUTE );
 	}
 	/**
 	 * Whether a WP_REST_Request route is the MCP endpoint.
@@ -368,7 +348,7 @@ class ApiKeyAuthenticator {
 	}
 
 	/**
-	 * Whether a route path matches one of MCP target routes.
+	 * Whether a route path is exactly one of MCP target routes.
 	 *
 	 * @param string $route Route path from request.
 	 *
@@ -376,13 +356,7 @@ class ApiKeyAuthenticator {
 	 */
 	protected function route_matches_mcp_target( string $route ): bool {
 
-		foreach ( $this->get_target_routes() as $target_route ) {
-			if ( 0 === strpos( $route, $target_route ) ) {
-				return true;
-			}
-		}
-
-		return false;
+		return in_array( untrailingslashit( $route ), $this->get_target_routes(), true );
 	}
 	/**
 	 * Validate expected consumer key format.
