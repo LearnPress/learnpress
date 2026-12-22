@@ -130,6 +130,8 @@ class LP_Jwt_Section_Items_V1_Controller extends LP_REST_Jwt_Controller {
 
 		$user_item = $user_course ? $user_course->get_item( $item_id ) : false;
 
+		$graduation = '';
+		$status     = '';
 		if ( $user_item ) {
 			$graduation = $user_item->get_graduation();
 			$status     = $user_item->get_status();
