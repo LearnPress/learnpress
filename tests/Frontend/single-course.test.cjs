@@ -710,21 +710,6 @@ test( 'drag nav tabs scrolls horizontal while mouse is down', ( t ) => {
 	assert.equal( elMenu.scrollLeft, 130, 'stop scroll after mouseup' );
 } );
 
-test( 'click nav tab scrolls it to center', ( t ) => {
-	const { doc, click } = setup( t, dragTabsHtml );
-	const elMenu = doc.querySelector( '.TabsDragScroll ul' );
-	const elLi = elMenu.querySelectorAll( 'li' )[ 1 ];
-	const scrolls = [];
-	elMenu.scrollTo = ( opts ) => scrolls.push( opts );
-	Object.defineProperty( elMenu, 'clientWidth', { value: 300 } );
-	Object.defineProperty( elLi, 'offsetLeft', { value: 400 } );
-	Object.defineProperty( elLi, 'offsetWidth', { value: 100 } );
-
-	click( elLi.querySelector( 'label' ) );
-
-	assert.deepEqual( JSON.parse( JSON.stringify( scrolls ) ), [ { left: 300, behavior: 'smooth' } ] );
-} );
-
 // Social share, copy link (SingleCourseModernLayout::html_share).
 const shareHtml = `
 	<div class="social-swapper social-share-toggle">

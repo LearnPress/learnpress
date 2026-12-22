@@ -162,7 +162,7 @@ return apply_filters(
 			'desc'  => esc_html__( 'Manage notification storage and automated cleanup', 'learnpress' ),
 		),
 		array(
-			'title'   => esc_html__( 'Auto-delete Expired Notifications', 'learnpress' ),
+			'title'   => esc_html__( 'Auto-delete Expired Notifications (requires WP-Cron)', 'learnpress' ),
 			'id'      => 'noti_retention_days',
 			'default' => '90',
 			'type'    => 'select',

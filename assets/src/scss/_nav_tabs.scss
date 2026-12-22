@@ -14,6 +14,12 @@ ul.lp-be-nav-tab {
 	white-space: normal;
 	cursor: default;
 	overflow: auto;
+	overscroll-behavior-x: contain;
+	scrollbar-width: none;
+
+	&::-webkit-scrollbar { // Safari before 18.2.
+		display: none;
+	}
 
 	&:hover,
 	&:focus,

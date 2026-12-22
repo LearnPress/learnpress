@@ -1,5 +1,5 @@
 /**
- * @deprecated 4.5.1 not imported, moved to SingleCourse::initTabsDragScroll, scrollTabToCenter (assets/src/js/frontend/single-course.js).
+ * @deprecated 4.5.1 not imported, moved to SingleCourse::initTabsDragScroll (assets/src/js/frontend/single-course.js), initNavTabsToCenter (assets/src/js/utils.js).
  */
 export default function TabsDragScroll() {
 	// Selectors and DOM elements

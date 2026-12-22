@@ -73,7 +73,7 @@ class LP_Settings_Notifications extends LP_Abstract_Settings_Page {
 		$html .= $this->html_group( $group, $rows . $this->html_cleanup() );
 
 		// Every part is escaped where it is built.
-		echo '<div class="lp-settings-notifications">' . $html . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo sprintf( '<div class="lp-settings-notifications lp-max-width-768">%s</div>', $html ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	}
 
 	/**

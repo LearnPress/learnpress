@@ -16,7 +16,7 @@
  * accordion, replace accordionExtraTab (assets/src/apps/js/frontend/single-course.js).
  * Tabs of course (templates/single-course/tabs/tabs.php, SingleCourseClassicTemplate): set active nav tab,
  * replace initCourseTabs (assets/src/apps/js/frontend/single-course.js), not save cookie 'course-tab' (not read).
- * Nav tabs drag to scroll, click tab scrolls it to center: replace TabsDragScroll (apps/js/frontend/tabs-scroll.js).
+ * Nav tabs drag to scroll: replace TabsDragScroll (apps/js/frontend/tabs-scroll.js), active tab in the center: initNavTabsToCenter (utils.js).
  * Social share toggle, copy link of course (SingleCourseModernLayout): replace LPCopyToClipboard (js/frontend/copy-to-clipboard.js).
  * Materials of course (CourseMaterialTemplate): load more, replace lpMaterialsLoad on single course page
  * (assets/src/apps/js/frontend/material.js is still used on page item of course - single-curriculum.js).
@@ -48,7 +48,6 @@ export class SingleCourse {
 		elCourseTabs: '#learn-press-course-tabs',
 		elCourseTabRadio: '#learn-press-course-tabs input[name="learn-press-course-tab-radio"]',
 		elTabsDragScroll: '.TabsDragScroll',
-		elTabDragScrollItem: '.TabsDragScroll ul > li',
 		elShareToggle: '.social-share-toggle',
 		elShareToggleIcon: '.share-toggle-icon',
 		elShareToggleClose: '.social-share-toggle__close',
@@ -84,7 +83,6 @@ export class SingleCourse {
 			handler( SingleCourse.selectors.elBtnRetake, this.retakeCourse.bind( this ) ),
 			handler( SingleCourse.selectors.elExtraBoxTitle, this.toggleExtraBox.bind( this ) ),
 			handler( SingleCourse.selectors.elBtnLoadMoreMaterial, this.loadMoreMaterial.bind( this ) ),
-			handler( SingleCourse.selectors.elTabDragScrollItem, this.scrollTabToCenter.bind( this ) ),
 			handler( SingleCourse.selectors.elShareToggleIcon, this.toggleShare.bind( this ) ),
 			handler( SingleCourse.selectors.elShareToggleClose, this.closeShareByButton.bind( this ) ),
 			handler( SingleCourse.selectors.elBtnClipboard, this.copyToClipboard.bind( this ) ),
@@ -423,24 +421,6 @@ export class SingleCourse {
 	}
 
 	/**
-	 * Click nav tab: scroll it to center of nav tabs.
-	 *
-	 * @param {Object} args
-	 */
-	scrollTabToCenter( args ) {
-		const elLi = args.target.closest( SingleCourse.selectors.elTabDragScrollItem );
-		const elMenu = elLi?.parentElement;
-		if ( ! elMenu || typeof elMenu.scrollTo !== 'function' ) {
-			return;
-		}
-
-		elMenu.scrollTo( {
-			left: elLi.offsetLeft - ( ( elMenu.clientWidth / 2 ) - ( elLi.offsetWidth / 2 ) ),
-			behavior: 'smooth',
-		} );
-	}
-
-	/**
 	 * Click icon share: open / close social share.
 	 *
 	 * @param {Object} args
@@ -764,3 +744,4 @@ export class SingleCourse {
 
 const singleCourse = new SingleCourse();
 singleCourse.init();
+lpUtils.initNavTabsToCenter( `${ SingleCourse.selectors.elTabsDragScroll } ul` );

@@ -7,14 +7,15 @@
 	}
 }
 #learn-press-item-comments {
+	--lp-comment-avatar: 40px;
+	--lp-comment-gap: 12px;
+
 	@media (min-width: 769px) {
 		padding-bottom: 50px;
 	}
 
 	// Markup of the default WordPress comment walker (`.comment-body`). Themes with their own
 	// markup, e.g. Eduma, keep their own list style.
-	--lp-comment-avatar: 40px;
-	--lp-comment-gap: 12px;
 
 	.comments-title,
 	h3#comments,

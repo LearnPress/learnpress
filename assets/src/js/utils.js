@@ -559,3 +559,36 @@ export const fullScreenView = () => {
 		},
 	] );
 };
+
+/**
+ * Nav tabs wider than the screen: keep the active tab in the center of its menu,
+ * at once on page load, sliding on click.
+ *
+ * @param {string} selector CSS selector of the menus, the direct parents of the tabs.
+ */
+export const initNavTabsToCenter = ( selector ) => {
+	const scrollToCenter = ( el, behavior ) => {
+		const elNav = el?.closest( selector );
+		const elTab = elNav && [ ...elNav.children ].find( ( child ) => child.contains( el ) );
+		if ( ! elTab ) {
+			return;
+		}
+
+		const nav = elNav.getBoundingClientRect();
+		const tab = elTab.getBoundingClientRect();
+		elNav.scrollBy( { left: tab.left - nav.left - ( ( nav.width - tab.width ) / 2 ), behavior } );
+	};
+
+	const scrollActiveTabs = () => document.querySelectorAll( selector )
+		.forEach( ( elNav ) => scrollToCenter( elNav.querySelector( '.active' ), 'instant' ) );
+
+	// The menu has its full width only when the DOM is parsed.
+	if ( document.readyState === 'loading' ) {
+		document.addEventListener( 'DOMContentLoaded', scrollActiveTabs );
+	} else {
+		scrollActiveTabs();
+	}
+
+	// Capture: the page may stop the event.
+	document.addEventListener( 'click', ( e ) => scrollToCenter( e.target, 'smooth' ), true );
+};

@@ -9,7 +9,7 @@
 //import lpModalOverlay from '../utils/lp-modal-overlay'; // @deprecated 4.5.1 only used by enroll, purchase course.
 //import courseCurriculumSkeleton from './single-curriculum/skeleton'; // @deprecated 4.5.1 REST lazy-load course-curriculum is disabled.
 //import lpMaterialsLoad from './material'; // @deprecated 4.5.1 moved to SingleCourse::loadMoreMaterial (assets/src/js/frontend/single-course.js).
-//import TabsDragScroll from './tabs-scroll'; // @deprecated 4.5.1 moved to SingleCourse::initTabsDragScroll, scrollTabToCenter (assets/src/js/frontend/single-course.js).
+//import TabsDragScroll from './tabs-scroll'; // @deprecated 4.5.1 moved to SingleCourse::initTabsDragScroll (assets/src/js/frontend/single-course.js), initNavTabsToCenter (assets/src/js/utils.js).
 //import { lpSetLoadingEl } from '../../../js/utils.js'; // @deprecated 4.5.1 only used by enroll, purchase course.
 //import Toastify from 'toastify-js'; // @deprecated 4.5.1 only used by enroll, purchase course.
 import 'toastify-js/src/toastify.css';

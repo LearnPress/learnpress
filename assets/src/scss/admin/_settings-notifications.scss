@@ -1,15 +1,24 @@
 // LearnPress > Settings > Notifications.
-.lp-settings-notifications {
-	max-width: 900px;
+// Each section is a white card, the tab itself has no background.
+.wrap.learn-press-settings .lp-admin-tab-content:has(.lp-settings-notifications) {
+	padding: 0;
+	background: none;
 
+	h2 {
+		padding: 0;
+		border-bottom: 0;
+	}
+}
+
+.lp-settings-notifications {
 	.lp-settings-noti-group {
-		margin-bottom: 32px;
-		//padding: 0 20px;
+		margin-bottom: 16px;
+		padding: 20px;
+		border-radius: 12px;
+		background: #fff;
 
 		&--pro {
-			padding: 16px 20px 4px;
 			border: 1px solid #7449fe;
-			border-radius: 10px;
 		}
 
 		&__header {

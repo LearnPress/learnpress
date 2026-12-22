@@ -1,6 +1,7 @@
 import { initElsTomSelect, searchUserOnListPost } from './init-tom-select.js';
 import { AdminUtilsFunctions, Api, Utils } from './utils-admin.js';
 import { DropdownPages } from './share/dropdown-pages.js';
+import { initNavTabsToCenter } from '../utils.js';
 
 ( function( $ ) {
 	/**
@@ -263,5 +264,7 @@ Utils.lpOnElementReady( 'select.lp-tom-select', ( e ) => {
 Utils.lpOnElementReady( '#posts-filter', ( e ) => {
 	searchUserOnListPost();
 } );
+
+initNavTabsToCenter( 'ul.lp-be-nav-tab' );
 
 window.lpFindTomSelect = initElsTomSelect;

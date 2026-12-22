@@ -17,6 +17,7 @@ import { lpStatsTabCourses, LpStatsTabCourses } from './statistics/tab-courses.j
 import { lpStatsTabUsers, LpStatsTabUsers } from './statistics/tab-users.js';
 import { lpStatsTabInstructors, LpStatsTabInstructors } from './statistics/tab-instructors.js';
 
+lpUtils.initNavTabsToCenter( 'ul.lp-be-nav-tab' ); // admin.js is not loaded on this page.
 lpUtils.lpOnElementReady( LpStatsFilterBar.selectors.elContainer, () => {
 	lpStatsFilterBar.init();
 } );
