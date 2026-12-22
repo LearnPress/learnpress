@@ -61,6 +61,11 @@ class UserCourseModel extends UserItemModel {
 	const EXTRA_KEY_TYPE      = 'type';
 	const TYPE_ADD_VIA_MANUAL = 'add_via_manual';
 
+	/**
+	 * Cache value of find() when there is no user course, false means "not cached".
+	 */
+	const CACHE_NOT_FOUND = 'not_found';
+
 	public function __construct( $data = null ) {
 		parent::__construct( $data );
 
@@ -87,40 +92,56 @@ class UserCourseModel extends UserItemModel {
 	 *
 	 * @return false|static
 	 * @since 4.2.7
-	 * @version 1.0.2
+	 * @version 1.0.3
 	 */
 	public static function find( int $user_id, int $course_id, bool $check_cache = false ) {
-		//static $staticData = [];
-
 		$filter            = new UserItemsFilter();
 		$filter->user_id   = $user_id;
 		$filter->item_id   = $course_id;
 		$filter->item_type = LP_COURSE_CPT;
 		$key_cache         = "userCourseModel/find/{$user_id}/{$course_id}/{$filter->item_type}";
-		$lpUserCourseCache = new LP_Cache();
+		$cache             = new LPCache();
 
 		// Check cache
 		if ( $check_cache ) {
-			$userCourseModel = $lpUserCourseCache->get_cache( $key_cache );
+			$userCourseModel = $cache->get_cache( $key_cache );
 			if ( $userCourseModel instanceof UserCourseModel ) {
 				return $userCourseModel;
 			}
 
-			/*if ( isset( $staticData[ $key_cache ] ) ) {
-				return $staticData[ $key_cache ];
-			}*/
+			if ( self::CACHE_NOT_FOUND === $cache->get_not_persistent_cache( $key_cache ) ) {
+				return false;
+			}
 		}
 
 		$userCourseModel = static::get_user_item_model_from_db( $filter );
 
 		// Set cache
 		if ( $userCourseModel instanceof UserCourseModel ) {
-			$lpUserCourseCache->set_cache( $key_cache, $userCourseModel );
+			$cache->set_cache( $key_cache, $userCourseModel );
+		} else {
+			// Only for this request: another request can enroll the user.
+			$cache->set_not_persistent_cache( $key_cache, self::CACHE_NOT_FOUND );
 		}
 
-		//$staticData[ $key_cache ] = $userCourseModel;
-
 		return $userCourseModel;
+	}
+
+	/**
+	 * Clear cache of find(), call it when a user course is written to DB without save().
+	 *
+	 * @param int $user_id
+	 * @param int $course_id
+	 *
+	 * @return void
+	 * @since 4.5.2
+	 * @version 1.0.0
+	 */
+	public static function clear_cache_find( int $user_id, int $course_id ) {
+		$key_cache = "userCourseModel/find/{$user_id}/{$course_id}/" . LP_COURSE_CPT;
+		$cache     = new LPCache();
+		$cache->clear( $key_cache );
+		$cache->set_not_persistent_cache( $key_cache, false );
 	}
 
 	/**
@@ -738,16 +759,12 @@ class UserCourseModel extends UserItemModel {
 	 * @return object
 	 * @modify 4.1.4.1
 	 * @since 4.0.0
-	 * @version 4.0.4
+	 * @version 4.0.5
 	 */
 	public function count_items_completed() {
 		$count_items_completed = new stdClass();
 
 		try {
-			$key_cache_first = "userCourseModel/count_items_completed/{$this->user_id}/{$this->item_id}";
-			$cached          = new LPCache();
-			$cached->get_not_persistent_cache( $key_cache_first );
-
 			$filter_count             = new UserItemsFilter();
 			$filter_count->parent_id  = $this->get_user_item_id();
 			$filter_count->ref_id     = (int) $this->item_id;
@@ -755,9 +772,6 @@ class UserCourseModel extends UserItemModel {
 			$filter_count->status     = LP_ITEM_COMPLETED;
 			$filter_count->graduation = LP_COURSE_GRADUATION_PASSED;
 			$count_items_completed    = UserItemsDB::getInstance()->count_items_of_course_with_status( $filter_count );
-
-			// Set cache first
-			$cached->set_not_persistent_cache( $key_cache_first, $count_items_completed );
 		} catch ( Throwable $e ) {
 			LP_Debug::error_log( $e );
 		}
@@ -1295,9 +1309,7 @@ class UserCourseModel extends UserItemModel {
 	 * @version 1.0.2
 	 */
 	public function clean_caches() {
-		$key_cache         = "userCourseModel/find/{$this->user_id}/{$this->item_id}/{$this->item_type}";
-		$lpUserCourseCache = new LP_Cache();
-		$lpUserCourseCache->clear( $key_cache );
+		self::clear_cache_find( (int) $this->user_id, (int) $this->item_id );
 
 		parent::clean_caches();
 		// Clear cache total students enrolled of a course.

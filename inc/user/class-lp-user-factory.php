@@ -258,8 +258,8 @@ class LP_User_Factory {
 				$user_id = 0;
 			}
 
-			/** Get the newest user_item_id of course for allow_repurchase */
-			$userCourse = UserCourseModel::find( $user_id, $course_id, true );
+			/** Get the newest user_item_id of course for allow_repurchase, not use cache: it decides to create or update */
+			$userCourse = UserCourseModel::find( $user_id, $course_id );
 
 			$latest_user_item_id     = 0;
 			$allow_repurchase_option = $courseModel->get_type_repurchase();

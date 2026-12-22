@@ -6,6 +6,7 @@ namespace LearnPress\Tests\Unit\Models\UserItems;
 
 use Brain\Monkey\Functions;
 use LearnPress\Databases\UserItemResultsDB;
+use LearnPress\Databases\UserItemsDB;
 use LearnPress\Models\CourseModel;
 use LearnPress\Models\QuizPostModel;
 use LearnPress\Models\UserItemResults\UserItemResultModel;
@@ -31,6 +32,13 @@ class UserCourseModelTest extends BrainMonkeyTestCase {
 	 */
 	private static $user_id = 1000;
 
+	/**
+	 * Row returned by DB for find().
+	 *
+	 * @var stdClass|null
+	 */
+	private $db_row = null;
+
 	protected function setUp(): void {
 		parent::setUp();
 
@@ -48,6 +56,7 @@ class UserCourseModelTest extends BrainMonkeyTestCase {
 
 	protected function tearDown(): void {
 		( new ReflectionProperty( UserItemResultsDB::class, '_instance' ) )->setValue( null, null );
+		( new ReflectionProperty( UserItemsDB::class, '_instance' ) )->setValue( null, null );
 
 		parent::tearDown();
 	}
@@ -316,6 +325,102 @@ class UserCourseModelTest extends BrainMonkeyTestCase {
 		$this->assertSame( 0, $userCourseModel->get_extra_data_by_key( 'zero', 5 ) );
 		$this->assertSame( 'x', $userCourseModel->get_extra_data_by_key( 'name' ) );
 		$this->assertSame( 'def', $userCourseModel->get_extra_data_by_key( 'missing', 'def' ) );
+	}
+
+	/**
+	 * Object cache in memory, and a DB returning $this->db_row for every lookup.
+	 *
+	 * @return \ArrayObject one element per query
+	 */
+	private function stub_find(): \ArrayObject {
+		$store = [];
+		Functions\when( 'wp_cache_add_non_persistent_groups' )->justReturn( true );
+		Functions\when( 'wp_cache_get' )->alias(
+			static function ( $key, $group = '' ) use ( &$store ) {
+				if ( 0 === strpos( $key, 'courseModel/' ) ) {
+					return Mockery::mock( CourseModel::class );
+				}
+				if ( 0 === strpos( $key, 'userModel/' ) ) {
+					return Mockery::mock( UserModel::class );
+				}
+
+				return $store[ $group ][ $key ] ?? false;
+			}
+		);
+		Functions\when( 'wp_cache_set' )->alias(
+			static function ( $key, $data, $group = '' ) use ( &$store ) {
+				$store[ $group ][ $key ] = $data;
+
+				return true;
+			}
+		);
+		Functions\when( 'wp_cache_delete' )->alias(
+			static function ( $key, $group = '' ) use ( &$store ) {
+				unset( $store[ $group ][ $key ] );
+
+				return true;
+			}
+		);
+
+		$queries = new \ArrayObject();
+		$wpdb    = Mockery::mock();
+		$wpdb->shouldReceive( 'get_row' )->andReturnUsing(
+			function () use ( $queries ) {
+				$queries[] = 1;
+
+				return $this->db_row;
+			}
+		);
+		$db = Mockery::mock( UserItemsDB::class );
+		$db->shouldReceive( 'get_query_single_row' );
+		$db->shouldReceive( 'get_user_items' )->andReturn( 'SQL' );
+		$db->wpdb = $wpdb;
+		( new ReflectionProperty( UserItemsDB::class, '_instance' ) )->setValue( null, $db );
+
+		return $queries;
+	}
+
+	public function test_find_not_enrolled_queries_once_when_check_cache(): void {
+		$queries = $this->stub_find();
+
+		$this->assertFalse( UserCourseModel::find( 5, 50, true ) );
+		$this->assertFalse( UserCourseModel::find( 5, 50, true ) );
+		$this->assertCount( 1, $queries );
+
+		UserCourseModel::find( 5, 50 );
+		$this->assertCount( 2, $queries, 'Without check cache always reads DB.' );
+
+		UserCourseModel::find( 6, 50, true );
+		$this->assertCount( 3, $queries, 'Another user is not affected.' );
+	}
+
+	public function test_find_sees_user_course_created_after_not_found(): void {
+		$this->stub_find();
+		$this->assertFalse( UserCourseModel::find( 5, 50, true ) );
+
+		$this->db_row = (object) [
+			'user_item_id' => 9,
+			'user_id'      => 5,
+			'item_id'      => 50,
+		];
+		UserCourseModel::clear_cache_find( 5, 50 );
+
+		$this->assertInstanceOf( UserCourseModel::class, UserCourseModel::find( 5, 50, true ) );
+	}
+
+	public function test_clear_cache_find_removes_user_course_cached(): void {
+		$this->stub_find();
+		$this->db_row = (object) [
+			'user_item_id' => 9,
+			'user_id'      => 5,
+			'item_id'      => 50,
+		];
+		$this->assertInstanceOf( UserCourseModel::class, UserCourseModel::find( 5, 50, true ) );
+
+		$this->db_row = null;
+		UserCourseModel::clear_cache_find( 5, 50 );
+
+		$this->assertFalse( UserCourseModel::find( 5, 50, true ) );
 	}
 
 	public static function evaluate_by_question_types(): array {

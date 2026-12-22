@@ -2,6 +2,7 @@
 
 use LearnPress\Cache\LPCourseCache;
 use LearnPress\Models\Question\QuestionPostModel;
+use LearnPress\Models\UserItems\UserCourseModel;
 use LearnPress\Models\UserItems\UserItemModel;
 use LearnPress\Models\UserModel;
 use LearnPress\Services\UserService;
@@ -327,6 +328,7 @@ function learn_press_update_user_item_field( array $fields = array(), $where = f
 			// Clear cache count students many courses.
 			$lp_courses_cache = new LP_Courses_Cache( true );
 			$lp_courses_cache->clear_cache_on_group( LP_Courses_Cache::KEYS_COUNT_STUDENT_COURSES );
+			UserCourseModel::clear_cache_find( (int) $updated_item->user_id, (int) $updated_item->item_id );
 		}
 		// Clear cache user item.
 		$lp_user_items_cache = new LP_User_Items_Cache();
