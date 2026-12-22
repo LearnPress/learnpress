@@ -534,17 +534,34 @@ class NotificationTemplate {
 				: (string) $order->get_view_order_url( $recipient_id );
 		}
 
+		$buyer_name = '';
 		if ( $is_admin ) {
-			// translators: %s: order number.
-			$title = __( 'Order %s has been completed.', 'learnpress' );
+			$buyer = $user_id > 0 ? get_userdata( $user_id ) : false;
+			if ( $buyer ) {
+				$buyer_name = '' !== $buyer->display_name ? $buyer->display_name : $buyer->user_email;
+			} elseif ( $order ) {
+				$buyer_name = $order->get_checkout_email();
+			}
+		}
+
+		if ( $is_admin && '' !== $buyer_name ) {
+			$description = sprintf(
+				// translators: 1: order number, 2: buyer display name or email.
+				esc_html__( '%1$s of %2$s has been completed', 'learnpress' ),
+				esc_html( $number ),
+				esc_html( $buyer_name )
+			);
 		} else {
-			// translators: %s: order number.
-			$title = __( 'Your order %s has been completed.', 'learnpress' );
+			$description = sprintf(
+				// translators: %s: order number.
+				esc_html__( '%s has been completed', 'learnpress' ),
+				esc_html( $number )
+			);
 		}
 
 		return array(
-			'title'       => sprintf( esc_html( $title ), esc_html( $number ) ),
-			'description' => '',
+			'title'       => esc_html__( 'Order Complete', 'learnpress' ),
+			'description' => $description,
 			'image'       => $user_id > 0 ? NotificationService::instance()->get_avatar( $user_id ) : '',
 			'url'         => $url,
 		);

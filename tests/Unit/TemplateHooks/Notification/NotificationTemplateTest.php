@@ -408,6 +408,7 @@ class NotificationTemplateTest extends BrainMonkeyTestCase {
 		$order_mock = Mockery::mock();
 		$order_mock->shouldReceive( 'get_users' )->andReturn( array( '8' ) );
 		$order_mock->shouldReceive( 'get_order_number' )->andReturn( '#0050' );
+		$order_mock->shouldReceive( 'get_checkout_email' )->andReturn( 'guest@example.com' );
 		$order_mock->shouldReceive( 'get_view_order_url' )->andReturnUsing( static fn( $id ) => "https://example.com/profile/u{$id}/order-details/50/" );
 		Functions\when( 'learn_press_get_order' )->justReturn( $order_mock );
 		$order = new NotificationMessageModel(
@@ -417,15 +418,28 @@ class NotificationTemplateTest extends BrainMonkeyTestCase {
 			)
 		);
 		$display = NotificationTemplate::get_item_content( $order, 8 );
-		$this->assertSame( 'Your order #0050 has been completed.', $display['title'] );
+		$this->assertSame( 'Order Complete', $display['title'] );
+		$this->assertSame( '#0050 has been completed', $display['description'] );
 		$this->assertSame( 'https://example.com/profile/u8/order-details/50/', $display['url'] );
 		$this->assertSame( '', $display['image'] );
 
-		// Same message for an administrator (not a user of the order): the order edit screen.
+		// Same message for an administrator (not a user of the order): guest checkout email + order edit screen.
 		Functions\when( 'admin_url' )->alias( static fn( $path ) => 'https://example.com/wp-admin/' . $path );
 		$display = NotificationTemplate::get_item_content( $order, 1 );
-		$this->assertSame( 'Order #0050 has been completed.', $display['title'] );
+		$this->assertSame( 'Order Complete', $display['title'] );
+		$this->assertSame( '#0050 of guest@example.com has been completed', $display['description'] );
 		$this->assertSame( 'https://example.com/wp-admin/post.php?post=50&action=edit', $display['url'] );
+
+		// Registered buyer: administrator sees the buyer's display name.
+		$order_user = new NotificationMessageModel(
+			array(
+				'type'    => 'order_completed',
+				'payload' => '{"user_id":7,"order_id":50}',
+			)
+		);
+		$display = NotificationTemplate::get_item_content( $order_user, 1 );
+		$this->assertSame( 'Order Complete', $display['title'] );
+		$this->assertSame( '#0050 of Student #7 has been completed', $display['description'] );
 
 		// Unknown type or old-format row: nothing to show.
 		$this->assertNull( NotificationTemplate::html_item_type_course_action( new NotificationMessageModel( array( 'type' => 'course_enrolled', 'payload' => '{"a":1}' ) ) ) );

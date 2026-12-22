@@ -391,14 +391,10 @@ $lp-noti-pad: 16px;
 	}
 
 	// Row 1 title / row 2 description: one line, cut with an ellipsis. Row 3: time.
-	&__title,
-	&__desc {
+	&__title {
 		overflow: hidden;
 		white-space: nowrap;
 		text-overflow: ellipsis;
-	}
-
-	&__title {
 		font-size: 15px;
 		font-weight: 600;
 		color: #111111;
@@ -406,7 +402,13 @@ $lp-noti-pad: 16px;
 
 	&__desc {
 		margin-top: 2px;
+		font-size: $font-size-label;
 		color: #4F4F4F;
+		overflow: hidden;
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		-webkit-box-orient: vertical;
 		//font-size: $font-size-label;
 	}
 
