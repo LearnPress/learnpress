@@ -294,7 +294,7 @@ class CourseSectionModel {
 	 * @return array
 	 * @throws Exception
 	 * @since 4.2.8.6
-	 * @version 1.0.2
+	 * @version 1.0.3
 	 */
 	public function add_items( array $data ): array {
 		$courseSectionItems = [];
@@ -306,11 +306,19 @@ class CourseSectionModel {
 		}
 
 		$items = $data['items'] ?? [];
+		// Check all items before adding, user must be able to edit items to add them to course.
 		foreach ( $items as $item ) {
 			if ( ! key_exists( 'id', $item ) || ! key_exists( 'type', $item ) ) {
 				throw new Exception( __( 'Keys data invalid!', 'learnpress' ) );
 			}
 
+			$item_id = intval( $item['id'] ?? 0 );
+			if ( $item_id && ! current_user_can( 'edit_post', $item_id ) ) {
+				throw new Exception( __( 'You do not have permission to edit this item.', 'learnpress' ) );
+			}
+		}
+
+		foreach ( $items as $item ) {
 			$item_id   = intval( $item['id'] ?? 0 );
 			$item_type = $item['type'] ?? '';
 			if ( ! $item_id ) {
