@@ -12,7 +12,24 @@ import Sortable from 'sortablejs';
 
 const idUrlHandle = 'edit-question';
 let fibSelection;
-let timeoutAutoUpdateAnswer, timeoutAutoUpdateFib, timeoutAutoUpdateQuestion;
+
+const saveTimers = new WeakMap();
+/**
+ * Run the last save of a kind after 700ms, each question has its own timers
+ * so editing another question does not cancel a waiting save.
+ *
+ * @param {HTMLElement} elQuestionEditMain
+ * @param {string}      kind
+ * @param {Function}    save
+ */
+const delaySave = ( elQuestionEditMain, kind, save ) => {
+	const timers = saveTimers.get( elQuestionEditMain ) || {};
+	saveTimers.set( elQuestionEditMain, timers );
+	clearTimeout( timers[ kind ] );
+	timers[ kind ] = setTimeout( save, 700 );
+};
+// Fields of each question waiting to be saved.
+const pendingFields = new WeakMap();
 
 // EditQuestion class
 export class EditQuestion {
@@ -75,7 +92,7 @@ export class EditQuestion {
 
 	init() {
 		this.events();
-		this.initTinyMCE().then();
+		this.initTinyMCE();
 	}
 
 	events() {
@@ -210,9 +227,9 @@ export class EditQuestion {
 		this.eventEditorTinymce();
 	}
 
-	// Run async to re-init all TinyMCE editors, because it slow if have many editors
-	async initTinyMCE() {
-		const elTextareas = document.querySelectorAll( '.lp-editor-tinymce' );
+	// Creating many editors at once blocks the page, pass a container to limit them.
+	initTinyMCE( container = document ) {
+		const elTextareas = container.querySelectorAll( '.lp-editor-tinymce' );
 
 		elTextareas.forEach( ( elTextarea ) => {
 			const idTextarea = elTextarea.id;
@@ -222,7 +239,13 @@ export class EditQuestion {
 	}
 
 	reInitTinymce( id ) {
+		const elTextarea = document.getElementById( id );
+		const codeTabValue = window.tinymce.get( id )?.isHidden() ? elTextarea?.value : undefined;
 		window.tinymce.execCommand( 'mceRemoveEditor', true, id );
+		// Removing copies the Visual tab to the textarea, which is outdated while the Code tab is used.
+		if ( codeTabValue !== undefined ) {
+			elTextarea.value = codeTabValue;
+		}
 		window.tinymce.execCommand( 'mceAddEditor', true, id );
 	}
 
@@ -430,7 +453,7 @@ export class EditQuestion {
 	}
 
 	autoUpdateQuestion( args ) {
-		let { e, target, key, value } = args;
+		const { target } = args;
 		const elAutoSave = target.closest(
 			`${ EditQuestion.selectors.elAutoSaveQuestion }`
 		);
@@ -443,8 +466,10 @@ export class EditQuestion {
 		);
 		const questionId = elQuestionEditMain.dataset.questionId;
 
-		clearTimeout( timeoutAutoUpdateQuestion );
-		timeoutAutoUpdateQuestion = setTimeout( () => {
+		const fields = pendingFields.get( elQuestionEditMain ) || new Set();
+		pendingFields.set( elQuestionEditMain, fields.add( elAutoSave ) );
+
+		delaySave( elQuestionEditMain, 'question', () => {
 			// Call ajax to update question description
 			const callBack = {
 				success: ( response ) => {
@@ -470,32 +495,24 @@ export class EditQuestion {
 				},
 			};
 
-			if ( undefined === key ) {
-				key = elAutoSave.dataset.keyAutoSave;
-				if ( ! key ) {
-					if (
-						! elAutoSave.classList.contains( 'lp-editor-tinymce' )
-					) {
-						return;
-					}
-
-					const textAreaId = elAutoSave.id;
-					key = textAreaId
+			// One request for all changed fields, parallel requests could overwrite each other.
+			pendingFields.delete( elQuestionEditMain );
+			fields.forEach( ( elField ) => {
+				let key = elField.dataset.keyAutoSave;
+				if ( ! key && elField.classList.contains( 'lp-editor-tinymce' ) ) {
+					key = elField.id
 						.replace( /lp-/g, '' )
 						.replace( `-${ questionId }`, '' )
 						.replace( /-/g, '_' );
-					if ( ! key ) {
-						return;
-					}
 				}
 
-				value = elAutoSave.value;
-			}
-
-			dataSend[ key ] = value;
+				if ( key ) {
+					dataSend[ key ] = elField.value;
+				}
+			} );
 
 			window.lpAJAXG.fetchAJAX( dataSend, callBack );
-		}, 700 );
+		} );
 	}
 	// Create question type
 	createQuestionType( args ) {
@@ -540,7 +557,7 @@ export class EditQuestion {
 						`${ EditQuestion.selectors.elAnswersConfig }`
 					);
 					elAnswersConfig.outerHTML = html_option_answers;
-					this.initTinyMCE();
+					this.initTinyMCE( elQuestionEditMain );
 					this.sortAbleQuestionAnswer( elQuestionEditMain );
 
 					lpToastify.show( message, status );
@@ -713,12 +730,11 @@ export class EditQuestion {
 			`${ EditQuestion.selectors.elQuestionAnswerItem }`
 		);
 
-		clearTimeout( timeoutAutoUpdateAnswer );
-		timeoutAutoUpdateAnswer = setTimeout( () => {
-			const elQuestionEditMain = elAutoSaveAnswer.closest(
-				`${ EditQuestion.selectors.elQuestionEditMain }`
-			);
+		const elQuestionEditMain = elAutoSaveAnswer.closest(
+			`${ EditQuestion.selectors.elQuestionEditMain }`
+		);
 
+		delaySave( elQuestionEditMain, 'answer', () => {
 			const questionId = elQuestionEditMain.dataset.questionId;
 			const dataAnswers = this.getDataAnswersConfig( elQuestionEditMain );
 			const elAnswersConfig = elQuestionEditMain.querySelector(
@@ -820,7 +836,7 @@ export class EditQuestion {
 				},
 			};
 			window.lpAJAXG.fetchAJAX( dataSend, callBack );
-		}, 700 );
+		} );
 	}
 
 	// Sortable answers's question
@@ -1383,8 +1399,7 @@ export class EditQuestion {
 			elBlank[ 0 ].textContent = value;
 		}
 
-		clearTimeout( timeoutAutoUpdateFib );
-		timeoutAutoUpdateFib = setTimeout( () => {
+		delaySave( elQuestionEditMain, 'fib', () => {
 			// Call ajax to update question description
 			const elBtnFibSaveContent = elQuestionEditMain.querySelector(
 				`${ EditQuestion.selectors.elBtnFibSaveContent }`
@@ -1393,7 +1408,7 @@ export class EditQuestion {
 				e: null,
 				target: elBtnFibSaveContent,
 			} );
-		}, 700 );
+		} );
 	}
 
 	// Save content FIB question

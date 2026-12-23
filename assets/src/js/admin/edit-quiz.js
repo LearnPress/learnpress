@@ -23,6 +23,9 @@ class EditQuiz {
 		this.elEditQuizWrap = null;
 		this.elEditListQuestions = null;
 		this.quizID = null;
+		// Questions whose TinyMCE editors are created.
+		this.questionsHasEditors = new WeakSet();
+		this.toggleAllTimer = 0;
 	}
 
 	static selectors = {
@@ -57,11 +60,8 @@ class EditQuiz {
 
 			this.sortAbleQuestion();
 			editQuestion = new EditQuestion();
-			editQuestion.init();
-			const elQuestionEditMains = elEditQuizWrapFound.querySelectorAll( `${ EditQuiz.selectors.elQuestionEditMain }` );
-			elQuestionEditMains.forEach( ( elQuestionEditMain ) => {
-				editQuestion.sortAbleQuestionAnswer( elQuestionEditMain );
-			} );
+			// Only events, TinyMCE editors are created when a question is opened.
+			editQuestion.events();
 
 			this.events();
 		} );
@@ -150,8 +150,28 @@ class EditQuiz {
 		document.addEventListener( 'click', ( e ) => {
 			const target = e.target;
 
-			lpUtils.toggleCollapse( e, target, EditQuiz.selectors.elQuestionToggle, [], () => this.checkAllQuestionsCollapsed() );
+			lpUtils.toggleCollapse( e, target, EditQuiz.selectors.elQuestionToggle, [], ( elQuestionItem ) => {
+				this.initQuestionEditors( elQuestionItem );
+				this.checkAllQuestionsCollapsed();
+			} );
 		} );
+	}
+
+	/**
+	 * Create TinyMCE editors of an open question, only the first time.
+	 *
+	 * @param {HTMLElement} elQuestionItem
+	 */
+	initQuestionEditors( elQuestionItem ) {
+		if (
+			this.questionsHasEditors.has( elQuestionItem ) ||
+			elQuestionItem.classList.contains( EditQuiz.selectors.elCollapse )
+		) {
+			return;
+		}
+
+		this.questionsHasEditors.add( elQuestionItem );
+		editQuestion.initTinyMCE( elQuestionItem );
 	}
 
 	// Toggle all questions
@@ -166,10 +186,26 @@ class EditQuiz {
 
 		elQuestionToggleAll.classList.toggle( `${ EditQuiz.selectors.elCollapse }` );
 
-		elQuestionItems.forEach( ( el ) => {
-			const shouldCollapse = elQuestionToggleAll.classList.contains( `${ EditQuiz.selectors.elCollapse }` );
-			el.classList.toggle( `${ EditQuiz.selectors.elCollapse }`, shouldCollapse );
-		} );
+		clearTimeout( this.toggleAllTimer );
+		if ( elQuestionToggleAll.classList.contains( EditQuiz.selectors.elCollapse ) ) {
+			elQuestionItems.forEach( ( el ) => el.classList.add( EditQuiz.selectors.elCollapse ) );
+			return;
+		}
+
+		// Open one by one, creating the editors of all questions at once freezes the page.
+		const questionsToOpen = [ ...elQuestionItems ];
+		const openNext = () => {
+			const elQuestionItem = questionsToOpen.shift();
+			if ( ! elQuestionItem ) {
+				this.checkAllQuestionsCollapsed();
+				return;
+			}
+
+			elQuestionItem.classList.remove( EditQuiz.selectors.elCollapse );
+			this.initQuestionEditors( elQuestionItem );
+			this.toggleAllTimer = setTimeout( openNext );
+		};
+		openNext();
 	}
 
 	checkAllQuestionsCollapsed() {
@@ -249,7 +285,7 @@ class EditQuiz {
 					const elQuestionItemCreated = this.elEditListQuestions.querySelector( `${ EditQuiz.selectors.elQuestionItem }[data-question-id="${ question.ID }"]` );
 					elQuestionItemCreated.classList.remove( EditQuiz.selectors.elCollapse );
 					this.updateCountItems();
-					editQuestion.initTinyMCE();
+					this.initQuestionEditors( elQuestionItemCreated );
 					const elQuestionEditMain = elQuestionItemCreated.querySelector( `${ EditQuiz.selectors.elQuestionEditMain }` );
 					editQuestion.sortAbleQuestionAnswer( elQuestionEditMain );
 
@@ -319,14 +355,12 @@ class EditQuiz {
 					const { html_edit_question } = data;
 					if ( html_edit_question ) {
 						Object.entries( html_edit_question ).forEach( ( [ question_id, item_html ] ) => {
-							const elQuestionItemNew = this.elEditQuizWrap.querySelector(
-								`${ EditQuiz.selectors.elQuestionItem }[data-question-id="${ question_id }"]`
-							);
-							elQuestionItemNew.outerHTML = item_html;
+							const selectorItem = `${ EditQuiz.selectors.elQuestionItem }[data-question-id="${ question_id }"]`;
+							this.elEditQuizWrap.querySelector( selectorItem ).outerHTML = item_html;
+							editQuestion.sortAbleQuestionAnswer( this.elEditQuizWrap.querySelector( selectorItem ) );
 						} );
 					}
 					this.updateCountItems();
-					editQuestion.initTinyMCE();
 				} else {
 					throw `Error: ${ message }`;
 				}
@@ -543,6 +577,11 @@ class EditQuiz {
 			animation: 150,
 			onEnd: ( evt ) => {
 				const elQuestionItem = evt.item;
+				// Moving an iframe in the DOM empties it, so create the editors of this question again.
+				if ( this.questionsHasEditors.has( elQuestionItem ) ) {
+					editQuestion.initTinyMCE( elQuestionItem );
+				}
+
 				if ( ! isUpdateSectionPosition ) {
 					return;
 				}
@@ -566,7 +605,6 @@ class EditQuiz {
 
 							if ( status === 'success' ) {
 								lpToastify.show( message, status );
-								editQuestion.initTinyMCE();
 							} else {
 								throw `Error: ${ message }`;
 							}
