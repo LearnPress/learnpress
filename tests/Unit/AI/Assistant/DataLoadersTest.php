@@ -125,8 +125,9 @@ class DataLoadersTest extends BrainMonkeyTestCase {
 			401 => new \LearnPress\Models\UserItems\UserQuizModel(
 				LP_ITEM_COMPLETED,
 				array(
-					'mark'   => 80,
-					'result' => 0.8,
+					'mark'      => 80,
+					'result'    => 0.8,
+					'questions' => array( 5 => array( 'answered' => 'a' ) ),
 				)
 			),
 		);
@@ -138,6 +139,19 @@ class DataLoadersTest extends BrainMonkeyTestCase {
 		$this->assertSame( 401, $result['quiz']['quiz_id'] );
 		$this->assertSame( 'Quiz Gamma', $result['quiz']['quiz_title'] );
 		$this->assertSame( 80, $result['quiz']['result']['mark'] );
+
+		// Completed quiz lost its result data: get_result() returns only default values.
+		\LearnPress\Models\UserItems\UserQuizModel::$map = array(
+			401 => new \LearnPress\Models\UserItems\UserQuizModel(
+				LP_ITEM_COMPLETED,
+				array(
+					'result'    => 0,
+					'questions' => array(),
+				)
+			),
+		);
+
+		$this->assertArrayHasKey( 'error', $loader->get_quiz_review_result( 3, 9, 401 ) );
 	}
 
 }

@@ -11,8 +11,10 @@ use LearnPress\Filters\UserItemResultsFilter;
 use LearnPress\Models\Question\QuestionPostModel;
 use LearnPress\Models\QuizPostModel;
 use LearnPress\Models\UserItemMeta\UserQuizMetaModel;
+use LearnPress\Models\UserItemResults\UserItemResultModel;
 use LearnPress\Models\UserItems\UserCourseModel;
 use LearnPress\Models\UserItems\UserQuizModel;
+use LearnPress\Models\UserModel;
 use LearnPress\Tests\Helpers\BrainMonkeyTestCase;
 use Mockery;
 use ReflectionProperty;
@@ -476,5 +478,55 @@ class UserQuizModelTest extends BrainMonkeyTestCase {
 			],
 			$userQuizModel->get_extra_data()
 		);
+	}
+
+	// -------------------------------------------------------------------------
+	// get_result
+	// -------------------------------------------------------------------------
+
+	/**
+	 * Get result of a user quiz whose row in user_item_results has $result_json.
+	 *
+	 * @param string|null $result_json
+	 */
+	private function get_result_of_saved( $result_json ): array {
+		// get_result() decodes via LP_Helper::json_decode().
+		if ( ! class_exists( 'LP_Helper' ) ) {
+			require_once LP_ABSPATH . 'inc/class-lp-helper.php';
+		}
+
+		$userItemResultModel = ( new UserItemResultModel() )->map_to_object( [ 'result' => $result_json ] );
+		// Constructor of UserItemModel also finds the user.
+		Functions\when( 'wp_cache_get' )->alias(
+			static function ( $key ) use ( $userItemResultModel ) {
+				return 0 === strpos( $key, 'userItemResultModel/' ) ? $userItemResultModel : new UserModel();
+			}
+		);
+
+		$userQuizModel = Mockery::mock( UserQuizModel::class )->makePartial();
+		$userQuizModel->shouldReceive( 'get_user_item_id' )->andReturn( 9 );
+
+		return $userQuizModel->get_result();
+	}
+
+	public function test_get_result_has_all_keys_when_quiz_just_started(): void {
+		$result = $this->get_result_of_saved( null );
+
+		$this->assertSame( 0, $result['result'] );
+		$this->assertSame( [], $result['questions'] );
+	}
+
+	public function test_get_result_keeps_instant_check_questions_and_fills_missing_keys(): void {
+		$result = $this->get_result_of_saved( '{"questions":{"5":{"answered":"a"}}}' );
+
+		$this->assertSame( [ 5 => [ 'answered' => 'a' ] ], $result['questions'] );
+		$this->assertSame( 0, $result['result'] );
+	}
+
+	public function test_get_result_returns_saved_values_when_completed(): void {
+		$result = $this->get_result_of_saved( '{"result":80,"pass":1}' );
+
+		$this->assertSame( 80, $result['result'] );
+		$this->assertSame( 1, $result['pass'] );
 	}
 }

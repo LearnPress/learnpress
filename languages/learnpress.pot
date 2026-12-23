@@ -8,8 +8,8 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-23T06:49:26+00:00\n"
-"Project-Id-Version: LearnPress 4.5.3-beta-1\n"
+"POT-Creation-Date: 2026-12-23T07:59:05+00:00\n"
+"Project-Id-Version: LearnPress 4.5.2\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/learnpress\n"
 "X-Domain: learnpress\n"
 "X-Generator: WP-CLI 3.0.1\n"
@@ -4343,7 +4343,7 @@ msgstr ""
 #: inc/admin/views/settings/webhooks-form.php:38
 #: inc/admin/views/setup/steps/emails.php:111
 #: inc/Ajax/Order/ExportOrderCSVAjax.php:81
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1834
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1855
 #: inc/Models/WPTables/OrdersTable.php:38
 #: inc/TemplateHooks/Admin/AdminListStudentsEnrolled.php:565
 #: inc/TemplateHooks/Admin/AdminStatisticsReportTable.php:578
@@ -5331,7 +5331,7 @@ msgstr ""
 #: inc/course/abstract-course.php:718
 #: inc/ExternalPlugin/Elementor/Widgets/Course/FilterCourseElementor.php:233
 #: inc/jwt/rest-api/version1/class-lp-rest-checkout-v1-controller.php:238
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1032
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1041
 #: inc/TemplateHooks/Admin/AdminAddonsPage.php:338
 #: inc/TemplateHooks/Admin/AdminAddonsPage.php:854
 #: inc/TemplateHooks/Course/FilterCourseTemplate.php:254
@@ -5579,13 +5579,13 @@ msgid "Review Course"
 msgstr ""
 
 #: inc/admin/settings/email-groups/class-lp-settings-enrolled-course-emails.php:28
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:319
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:316
 #: inc/WPGDPR/ExportPersonalData.php:165
 msgid "Enrolled Course"
 msgstr ""
 
 #: inc/admin/settings/email-groups/class-lp-settings-finished-course-emails.php:28
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:329
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:326
 #: inc/WPGDPR/ExportPersonalData.php:177
 msgid "Finished Course"
 msgstr ""
@@ -5935,7 +5935,7 @@ msgstr ""
 #: inc/admin/views/meta-boxes/lesson/settings.php:17
 #: inc/admin/views/meta-boxes/quiz/settings.php:23
 #: inc/Gutenberg/Blocks/SingleCourseElements/CourseDurationBlockType.php:79
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1565
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1581
 #: inc/jwt/rest-api/version1/class-lp-rest-lessons-v1-controller.php:580
 #: inc/jwt/rest-api/version1/class-lp-rest-quiz-v1-controller.php:755
 #: inc/Models/WPTables/LessonsTable.php:42
@@ -9234,7 +9234,7 @@ msgid "User not enrolled course!"
 msgstr ""
 
 #: inc/Ajax/UserItem/UserCourseAjax.php:171
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:802
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:811
 msgid "Now you can begin this course"
 msgstr ""
 
@@ -10202,7 +10202,7 @@ msgstr ""
 
 #: inc/custom-post-types/order.php:771
 #: inc/rest-api/v1/frontend/class-lp-rest-material-controller.php:425
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:146
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:147
 msgid "File not found"
 msgstr ""
 
@@ -10746,7 +10746,7 @@ msgid "List Courses by Page"
 msgstr ""
 
 #: inc/ExternalPlugin/Elementor/Widgets/Course/Sections/CoursePriceElementor.php:20
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1606
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1622
 msgid "Course Price"
 msgstr ""
 
@@ -11214,65 +11214,69 @@ msgctxt "breadcrumb"
 msgid "Home"
 msgstr ""
 
-#: inc/jwt/includes/class-jwt-public.php:45
+#: inc/jwt/includes/class-jwt-public.php:46
 #: inc/RestApi/Controllers/AuthController.php:54
 msgid "The username of the user."
 msgstr ""
 
-#: inc/jwt/includes/class-jwt-public.php:51
+#: inc/jwt/includes/class-jwt-public.php:52
 msgid "The password of the user."
 msgstr ""
 
-#: inc/jwt/includes/class-jwt-public.php:86
+#: inc/jwt/includes/class-jwt-public.php:87
 msgid "JSON Web Token"
 msgstr ""
 
-#: inc/jwt/includes/class-jwt-public.php:90
+#: inc/jwt/includes/class-jwt-public.php:91
 msgid "JSON Web Token."
 msgstr ""
 
-#: inc/jwt/includes/class-jwt-public.php:95
+#: inc/jwt/includes/class-jwt-public.php:96
 msgid "The ID of the user."
 msgstr ""
 
-#: inc/jwt/includes/class-jwt-public.php:100
+#: inc/jwt/includes/class-jwt-public.php:101
 msgid "The username of the user"
 msgstr ""
 
-#: inc/jwt/includes/class-jwt-public.php:105
+#: inc/jwt/includes/class-jwt-public.php:106
 msgid "The email address of the user."
 msgstr ""
 
-#: inc/jwt/includes/class-jwt-public.php:156
-#: inc/jwt/includes/class-jwt-public.php:311
+#: inc/jwt/includes/class-jwt-public.php:157
+#: inc/jwt/includes/class-jwt-public.php:318
 msgid "LearnPress JWT is not configurated properly, please contact the admin"
 msgstr ""
 
-#: inc/jwt/includes/class-jwt-public.php:282
+#: inc/jwt/includes/class-jwt-public.php:289
 msgid "Authorization header not found."
 msgstr ""
 
-#: inc/jwt/includes/class-jwt-public.php:298
+#: inc/jwt/includes/class-jwt-public.php:305
 msgid "Authentication token is missing."
 msgstr ""
 
-#: inc/jwt/includes/class-jwt-public.php:326
+#: inc/jwt/includes/class-jwt-public.php:333
 msgid "The iss do not match with this server"
 msgstr ""
 
-#: inc/jwt/includes/class-jwt-public.php:337
+#: inc/jwt/includes/class-jwt-public.php:344
 msgid "User ID not found in the token"
 msgstr ""
 
-#: inc/jwt/includes/class-jwt-public.php:347
+#: inc/jwt/includes/class-jwt-public.php:354
 msgid "The token must have an expiration date."
 msgstr ""
 
-#: inc/jwt/includes/class-jwt-public.php:357
+#: inc/jwt/includes/class-jwt-public.php:364
 msgid "The token has expired."
 msgstr ""
 
-#: inc/jwt/includes/class-jwt-public.php:372
+#: inc/jwt/includes/class-jwt-public.php:374
+msgid "The access token was revoked."
+msgstr ""
+
+#: inc/jwt/includes/class-jwt-public.php:387
 msgid "Valid access token."
 msgstr ""
 
@@ -11333,7 +11337,7 @@ msgstr ""
 #: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:77
 #: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:102
 #: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:127
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1479
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1495
 #: inc/jwt/rest-api/version1/class-lp-rest-lessons-v1-controller.php:39
 #: inc/jwt/rest-api/version1/class-lp-rest-lessons-v1-controller.php:75
 #: inc/jwt/rest-api/version1/class-lp-rest-lessons-v1-controller.php:510
@@ -11393,8 +11397,8 @@ msgid "Verify Receipt Data successfully."
 msgstr ""
 
 #: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:639
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:681
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:968
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:690
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:977
 #: inc/jwt/rest-api/version1/class-lp-rest-lessons-v1-controller.php:383
 #: inc/jwt/rest-api/version1/class-lp-rest-quiz-v1-controller.php:403
 #: inc/Models/WPTables/LessonsTable.php:181
@@ -11406,283 +11410,283 @@ msgstr ""
 msgid "Lifetime"
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:708
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:717
 msgid "Invalid course!"
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:733
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:742
 msgid "Error: No Course ID available."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:740
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:749
 msgid "Cannot finish this course."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:746
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:755
 msgid "Error: Cannot finish this course."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:750
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:759
 msgid "Congrats! You have completed the Course."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:774
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:783
 msgid "Invalid params"
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:779
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:788
 #: inc/user/abstract-lp-user.php:779
 msgid "Invalid course"
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:784
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:793
 msgid "Invalid user"
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:789
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:798
 msgid "Invalid user course"
 msgstr ""
 
 #. translators: %s: post type
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:821
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:830
 #: inc/jwt/rest-api/version1/class-lp-rest-posts-controller.php:266
 #, php-format
 msgid "Cannot create existing %s."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1308
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1317
 #: inc/jwt/rest-api/version1/class-lp-rest-section-items-v1-controller.php:177
 #, php-format
 msgid "%s days"
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1309
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1318
 #: inc/jwt/rest-api/version1/class-lp-rest-section-items-v1-controller.php:178
 #, php-format
 msgid "%s hours"
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1310
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1319
 #: inc/jwt/rest-api/version1/class-lp-rest-section-items-v1-controller.php:179
 #, php-format
 msgid "%s mins"
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1311
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1320
 #: inc/jwt/rest-api/version1/class-lp-rest-section-items-v1-controller.php:180
 #, php-format
 msgid "%s secs"
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1485
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1501
 #: inc/jwt/rest-api/version1/class-lp-rest-lessons-v1-controller.php:516
 #: inc/jwt/rest-api/version1/class-lp-rest-questions-v1-controller.php:202
 #: inc/jwt/rest-api/version1/class-lp-rest-quiz-v1-controller.php:691
 msgid "Course name."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1490
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1506
 #: inc/jwt/rest-api/version1/class-lp-rest-lessons-v1-controller.php:521
 #: inc/jwt/rest-api/version1/class-lp-rest-questions-v1-controller.php:207
 #: inc/jwt/rest-api/version1/class-lp-rest-quiz-v1-controller.php:696
 msgid "Course slug."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1495
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1511
 #: inc/jwt/rest-api/version1/class-lp-rest-lessons-v1-controller.php:526
 #: inc/jwt/rest-api/version1/class-lp-rest-questions-v1-controller.php:212
 #: inc/jwt/rest-api/version1/class-lp-rest-quiz-v1-controller.php:701
 msgid "Course URL."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1502
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1518
 msgid "Course Image URL."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1508
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1524
 #: inc/jwt/rest-api/version1/class-lp-rest-lessons-v1-controller.php:533
 #: inc/jwt/rest-api/version1/class-lp-rest-questions-v1-controller.php:219
 #: inc/jwt/rest-api/version1/class-lp-rest-quiz-v1-controller.php:708
 msgid "The date the Course was created, in the site's timezone."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1515
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1531
 #: inc/jwt/rest-api/version1/class-lp-rest-lessons-v1-controller.php:539
 #: inc/jwt/rest-api/version1/class-lp-rest-questions-v1-controller.php:225
 #: inc/jwt/rest-api/version1/class-lp-rest-quiz-v1-controller.php:714
 msgid "The date the Course was created, as GMT."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1522
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1538
 #: inc/jwt/rest-api/version1/class-lp-rest-lessons-v1-controller.php:545
 #: inc/jwt/rest-api/version1/class-lp-rest-questions-v1-controller.php:231
 #: inc/jwt/rest-api/version1/class-lp-rest-quiz-v1-controller.php:720
 msgid "The date the Course was last modified, in the site's timezone."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1529
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1545
 #: inc/jwt/rest-api/version1/class-lp-rest-lessons-v1-controller.php:551
 #: inc/jwt/rest-api/version1/class-lp-rest-questions-v1-controller.php:237
 #: inc/jwt/rest-api/version1/class-lp-rest-quiz-v1-controller.php:726
 msgid "The date the Course was last modified, as GMT."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1536
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1552
 msgid "Display courses if they are on sale."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1542
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1558
 #: inc/jwt/rest-api/version1/class-lp-rest-lessons-v1-controller.php:557
 #: inc/jwt/rest-api/version1/class-lp-rest-questions-v1-controller.php:243
 #: inc/jwt/rest-api/version1/class-lp-rest-quiz-v1-controller.php:732
 msgid "Course status (post status)."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1549
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1565
 #: inc/jwt/rest-api/version1/class-lp-rest-lessons-v1-controller.php:564
 #: inc/jwt/rest-api/version1/class-lp-rest-questions-v1-controller.php:250
 #: inc/jwt/rest-api/version1/class-lp-rest-quiz-v1-controller.php:739
 msgid "Course content."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1554
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1570
 #: inc/jwt/rest-api/version1/class-lp-rest-lessons-v1-controller.php:569
 #: inc/jwt/rest-api/version1/class-lp-rest-questions-v1-controller.php:255
 #: inc/jwt/rest-api/version1/class-lp-rest-quiz-v1-controller.php:744
 msgid "Retrieves the course excerpt.."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1559
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1575
 msgid "Whether the course requires a password."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1570
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1586
 msgid "Count the number of enrolled students."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1576
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1592
 #: inc/jwt/rest-api/version1/class-lp-rest-lessons-v1-controller.php:574
 #: inc/jwt/rest-api/version1/class-lp-rest-quiz-v1-controller.php:749
 msgid "Can finish the course"
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1582
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1598
 msgid "Can retake the course"
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1588
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1604
 msgid "Total retakes"
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1594
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1610
 msgid "Retaken"
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1600
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1616
 msgid "Course Review add-on"
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1612
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1628
 msgid "Course Price Rendered"
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1618
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1634
 msgid "Course Origin Price"
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1624
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1640
 msgid "Course Origin Price Rendered"
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1630
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1646
 msgid "Course Sale Price"
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1636
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1652
 msgid "Course Sale Price Rendered"
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1642
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1658
 msgid "List of categories."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1649
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1665
 msgid "Category ID."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1654
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1670
 msgid "Category name."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1660
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1676
 msgid "Category slug."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1669
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1685
 msgid "List of tags."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1676
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1692
 msgid "Tag ID."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1681
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1697
 msgid "Tag name."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1687
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1714
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1703
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1730
 msgid "Tag slug."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1696
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1735
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1712
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1751
 msgid "Retrieves the course sections and items.."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1703
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1719
 msgid "User ID."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1708
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1724
 msgid "Display name."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1720
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1736
 msgid "Social Infor."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1726
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1742
 msgid "Total courses and students of the instructor."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1742
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1758
 #: inc/jwt/rest-api/version1/class-lp-rest-section-items-v1-controller.php:14
 msgid "Section ID."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1747
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1763
 #: inc/jwt/rest-api/version1/class-lp-rest-sections-v1-controller.php:137
 msgid "Section name."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1752
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1768
 #: inc/jwt/rest-api/version1/class-lp-rest-sections-v1-controller.php:14
 #: inc/RestApi/Controllers/CoursesController.php:60
 msgid "Course ID."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1757
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1773
 #: inc/jwt/rest-api/version1/class-lp-rest-sections-v1-controller.php:142
 msgid "Section description."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1762
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1778
 msgid "Section items."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1767
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1787
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1783
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1803
 #: inc/jwt/rest-api/version1/class-lp-rest-lessons-v1-controller.php:590
 #: inc/jwt/rest-api/version1/class-lp-rest-questions-v1-controller.php:265
 #: inc/jwt/rest-api/version1/class-lp-rest-quiz-v1-controller.php:765
@@ -11690,12 +11694,12 @@ msgstr ""
 msgid "Item ID."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1772
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1788
 #: inc/jwt/rest-api/version1/class-lp-rest-quiz-v1-controller.php:806
 msgid "Item Type."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1777
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1793
 #: inc/jwt/rest-api/version1/class-lp-rest-lessons-v1-controller.php:600
 #: inc/jwt/rest-api/version1/class-lp-rest-questions-v1-controller.php:275
 #: inc/jwt/rest-api/version1/class-lp-rest-quiz-v1-controller.php:775
@@ -11703,53 +11707,57 @@ msgstr ""
 msgid "Item slug."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1782
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1798
 #: inc/jwt/rest-api/version1/class-lp-rest-quiz-v1-controller.php:811
 #: inc/jwt/rest-api/version1/class-lp-rest-quiz-v1-controller.php:840
 msgid "Item title."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1792
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1808
 msgid "Percent."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1797
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1813
 msgid "Duration."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1802
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1818
 msgid "Graduation."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1807
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1823
 #: inc/jwt/rest-api/version1/class-lp-rest-lessons-v1-controller.php:622
 msgid "Status."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1812
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1828
+msgid "Number of quiz questions."
+msgstr ""
+
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1833
 msgid "Locked."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1822
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1843
 msgid "List of course user data."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1829
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1850
 msgid "Graduation"
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1840
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1861
 #: inc/WPGDPR/ExportPersonalData.php:261
 msgid "Start time"
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1846
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1867
 #: inc/WPGDPR/ExportPersonalData.php:262
 #: templates/profile/tabs/courses/course-list.php:35
 msgid "End time"
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1852
+#: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1873
 #: templates/profile/tabs/courses/course-list.php:34
 msgid "Expiration time"
 msgstr ""
@@ -12085,11 +12093,15 @@ msgstr ""
 msgid "Invalid password."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-users-v1-controller.php:346
+#: inc/jwt/rest-api/version1/class-lp-rest-users-v1-controller.php:347
+msgid "Could not delete the account."
+msgstr ""
+
+#: inc/jwt/rest-api/version1/class-lp-rest-users-v1-controller.php:355
 msgid "Your account has been deleted."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-users-v1-controller.php:387
+#: inc/jwt/rest-api/version1/class-lp-rest-users-v1-controller.php:395
 msgid "Your password has been updated. Please log in again to continue!"
 msgstr ""
 
@@ -13475,7 +13487,7 @@ msgid "No Course ID available!"
 msgstr ""
 
 #: inc/rest-api/v1/admin/class-lp-admin-rest-course-controller.php:60
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:488
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:485
 msgid "No Course available!"
 msgstr ""
 
@@ -13732,182 +13744,186 @@ msgstr ""
 msgid "There is an error when delete this file."
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:137
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:142
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:138
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:143
 msgid "User not found"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:158
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:256
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:627
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:159
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:253
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:624
 msgid "The upload directory is not writable"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:180
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:167
 msgid "Invalid avatar image data"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:186
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:173
 msgid "Avatar image is too large"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:192
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:179
 msgid "Cannot create temporary file"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:198
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:184
 msgid "Cannot write temporary file"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:207
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:189
 msgid "Invalid avatar image type"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:218
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:194
 msgid "Cannot create image editor"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:229
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:199
+msgid "Cannot save avatar image"
+msgstr ""
+
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:222
 msgid "Avatar updated"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:244
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:241
 #: inc/rest-api/v1/frontend/class-lp-rest-users-controller.php:160
 #: inc/user/lp-user-functions.php:785
 msgid "The user is invalid"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:275
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:272
 msgid "The profile picture has been removed successfully"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:299
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:374
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:455
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:296
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:371
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:452
 msgid "No user ID found!"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:304
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:379
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:301
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:376
 msgid "The user does not exist!"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:310
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:389
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:307
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:386
 msgid "You do not have permission to view this statistic!"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:318
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:315
 #: templates/profile/tabs/courses/general-statistic.php:26
 msgid "Total enrolled courses"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:323
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:320
 msgid "Total course is in progress"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:324
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:321
 #: inc/WPGDPR/ExportPersonalData.php:171
 msgid "Inprogress Course"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:328
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:325
 msgid "Total courses finished"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:333
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:330
 msgid "Total courses passed"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:334
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:331
 #: inc/WPGDPR/ExportPersonalData.php:183
 msgid "Passed Course"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:338
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:335
 msgid "Total courses failed"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:339
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:336
 #: inc/WPGDPR/ExportPersonalData.php:189
 msgid "Failed Course"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:398
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:399
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:395
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:396
 #: inc/WPGDPR/ExportPersonalData.php:112
 msgid "Total Course"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:403
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:404
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:400
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:401
 #: inc/WPGDPR/ExportPersonalData.php:118
 msgid "Published Course"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:408
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:409
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:405
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:406
 #: inc/WPGDPR/ExportPersonalData.php:124
 msgid "Pending Course"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:413
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:414
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:410
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:411
 #: inc/WPGDPR/ExportPersonalData.php:130
 msgid "Total Student"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:418
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:419
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:415
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:416
 #: inc/WPGDPR/ExportPersonalData.php:136
 msgid "Student Completed"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:423
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:424
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:420
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:421
 #: inc/WPGDPR/ExportPersonalData.php:142
 msgid "Student In-progress"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:461
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:465
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:458
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:462
 msgid "You do not have permission to view this tab!"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:468
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:465
 msgid "Request invalid!"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:499
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:496
 msgid "No Course IDs available!"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:505
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:502
 msgid "No User available!"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:588
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:593
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:585
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:590
 msgid "User is invalid!"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:600
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:597
 msgid "Cover image has been removed successfully"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:607
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:604
 msgid "File is invalid!"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:617
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:614
 msgid "File type is not allowed"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:640
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:637
 msgid "Cannot write the file"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:650
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:647
 msgid "Cover image is updated"
 msgstr ""
 
@@ -13949,39 +13965,39 @@ msgstr ""
 msgid "Sort by field."
 msgstr ""
 
-#: inc/RestApi/Auth/JwtAuthenticator.php:89
-msgid "The user of the token no longer exists."
-msgstr ""
-
-#: inc/RestApi/Auth/JwtManager.php:48
+#: inc/RestApi/Auth/JwtManager.php:49
 msgid "JWT secret key is not configured. Please contact the administrator."
 msgstr ""
 
-#: inc/RestApi/Auth/JwtManager.php:128
+#: inc/RestApi/Auth/JwtManager.php:129
 msgid "Token has expired."
 msgstr ""
 
-#: inc/RestApi/Auth/JwtManager.php:134
+#: inc/RestApi/Auth/JwtManager.php:135
 msgid "Token signature is invalid."
 msgstr ""
 
-#: inc/RestApi/Auth/JwtManager.php:140
+#: inc/RestApi/Auth/JwtManager.php:141
 msgid "Token is not yet valid."
 msgstr ""
 
-#: inc/RestApi/Auth/JwtManager.php:146
+#: inc/RestApi/Auth/JwtManager.php:147
 msgid "Token is invalid."
 msgstr ""
 
-#: inc/RestApi/Auth/JwtManager.php:154
+#: inc/RestApi/Auth/JwtManager.php:155
 msgid "The token issuer does not match this server."
 msgstr ""
 
-#: inc/RestApi/Auth/JwtManager.php:162
+#: inc/RestApi/Auth/JwtManager.php:163
 msgid "User ID not found in the token."
 msgstr ""
 
-#: inc/RestApi/Auth/JwtManager.php:170
+#: inc/RestApi/Auth/JwtManager.php:171
+msgid "The user of the token no longer exists."
+msgstr ""
+
+#: inc/RestApi/Auth/JwtManager.php:179
 msgid "Token is no longer valid, please log in again."
 msgstr ""
 

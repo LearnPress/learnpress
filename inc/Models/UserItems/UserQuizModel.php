@@ -811,7 +811,11 @@ class UserQuizModel extends UserItemModel {
 		try {
 			$userQuizResultModel = UserItemResultModel::find_by_user_item_id( $this->get_user_item_id(), true );
 			if ( $userQuizResultModel instanceof UserItemResultModel ) {
-				return $userQuizResultModel->get_result();
+				// Quiz just started has no result yet, or only questions of instant check.
+				$result_saved = $userQuizResultModel->get_result();
+				if ( is_array( $result_saved ) ) {
+					$result = array_merge( $result, $result_saved );
+				}
 			}
 		} catch ( Throwable $e ) {
 			LP_Debug::error_log( $e );

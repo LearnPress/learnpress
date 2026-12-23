@@ -92,7 +92,7 @@ class DataLoaders {
 		}
 
 		$result = $user_quiz->get_result();
-		if ( ! is_array( $result ) || empty( $result ) ) {
+		if ( empty( $result['questions'] ) ) {
 			return array(
 				'error' => __( 'Quiz result is unavailable for Smart Review.', 'learnpress' ),
 			);
