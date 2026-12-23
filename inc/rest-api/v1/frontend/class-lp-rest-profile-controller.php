@@ -161,7 +161,7 @@ class LP_REST_Profile_Controller extends LP_Abstract_REST_Controller {
 
 			$file_name = md5( $user_id . microtime( true ) ) . '.png';
 
-			$file_base64 = str_replace( 'data:image/png;base64,', '', $file_base64 );
+			$file_base64 = preg_replace( '#^data:image/(png|jpe?g);base64,#i', '', $file_base64 );
 			$file_base64 = base64_decode( $file_base64, true );
 			if ( false === $file_base64 ) {
 				throw new Exception( __( 'Invalid avatar image data', 'learnpress' ) );
@@ -199,7 +199,7 @@ class LP_REST_Profile_Controller extends LP_Abstract_REST_Controller {
 				throw new Exception( __( 'Cannot save avatar image', 'learnpress' ) );
 			}
 
-			$path_img = $userModel->get_meta_value_by_key( UserModel::META_KEY_IMAGE );
+			$path_img  = $userModel->get_meta_value_by_key( UserModel::META_KEY_IMAGE );
 			$path_save = trailingslashit( $upload_dir['subdir'] ) . $file_name;
 			$userModel->set_meta_value_by_key( UserModel::META_KEY_IMAGE, $path_save );
 
