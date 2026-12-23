@@ -341,9 +341,10 @@ class LP_REST_Admin_Tools_Controller extends LP_Abstract_REST_Controller {
 					'user_login',
 					'user_nicename',
 					'user_email',
+					'display_name',
 				),
 				'number'         => $number,
-				'fields'         => array( 'ID', 'display_name', 'user_login', 'user_email' ),
+				'fields'         => array( 'ID', 'display_name', 'user_login', 'user_nicename', 'user_email' ),
 			);
 
 			if ( ! empty( $search_string ) ) {
@@ -371,7 +372,7 @@ class LP_REST_Admin_Tools_Controller extends LP_Abstract_REST_Controller {
 				}
 				$args_get_user_current = array(
 					'include' => $current_ids_array,
-					'fields'  => array( 'ID', 'display_name', 'user_login', 'user_email' ),
+					'fields'  => array( 'ID', 'display_name', 'user_login', 'user_nicename', 'user_email' ),
 				);
 				$users_selected_query  = new WP_User_Query( $args_get_user_current );
 				$users_selected        = $users_selected_query->get_results();

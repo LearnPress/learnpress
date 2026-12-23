@@ -48,12 +48,16 @@ const handleResponse = (
 		options = items.map( ( item ) => ( {
 			value: item[ dataStruct.keyGetValue.value ],
 			text: getTextOption( item ),
+			user_login: item.user_login,
+			user_nicename: item.user_nicename,
+			user_email: item.user_email,
 		} ) );
 	}
 
 	// Setting option tom-select
 	const settingOption = {
 		items: defaultIds,
+		searchField: [ 'text', 'user_login', 'user_nicename', 'user_email' ],
 		render: {
 			item( data, escape ) {
 				return (

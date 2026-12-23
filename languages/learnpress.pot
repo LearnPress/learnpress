@@ -8,8 +8,8 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-23T01:26:01+00:00\n"
-"Project-Id-Version: LearnPress 4.5.2\n"
+"POT-Creation-Date: 2026-12-23T06:49:26+00:00\n"
+"Project-Id-Version: LearnPress 4.5.3-beta-1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/learnpress\n"
 "X-Domain: learnpress\n"
 "X-Generator: WP-CLI 3.0.1\n"
@@ -229,7 +229,7 @@ msgstr ""
 #: inc/admin/views/meta-boxes/course/settings.php:42
 #: inc/lp-template-functions.php:57
 #: inc/Models/WPTables/CoursesTable.php:48
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:537
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:533
 #: inc/TemplateHooks/Course/SingleCourseClassicTemplate.php:264
 #: inc/TemplateHooks/Course/SingleCourseTemplate.php:1564
 #: inc/TemplateHooks/CourseBuilder/Course/BuilderEditCourseTemplate.php:256
@@ -271,7 +271,7 @@ msgstr ""
 #: assets/src/apps/js/blocks/course-elements/course-image/edit.js:85
 #: assets/src/apps/js/blocks/course-elements/course-material/edit.js:19
 #: config/elementor/course/materials.php:76
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:804
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:792
 #: inc/TemplateHooks/Course/CourseMaterialTemplate.php:209
 msgid "Size"
 msgstr ""
@@ -431,7 +431,7 @@ msgid "Reset"
 msgstr ""
 
 #: assets/src/apps/js/blocks/course-filter-elements/button-submit-filter/edit.js:8
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:382
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:378
 #: inc/TemplateHooks/Course/FilterCourseTemplate.php:780
 msgid "Apply"
 msgstr ""
@@ -779,10 +779,10 @@ msgstr ""
 
 #: assets/js/dist/frontend/quiz.min.js:25
 #: assets/js/dist/frontend/quiz.min.js:300
-#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:165
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:184
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:480
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:729
+#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:161
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:180
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:472
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:717
 #: inc/TemplateHooks/Profile/ProfileQuizzesTemplate.php:140
 #: inc/TemplateHooks/UserItem/UserQuizTemplate.php:1240
 #: inc/TemplateHooks/UserItem/UserQuizTemplate.php:1342
@@ -828,11 +828,11 @@ msgstr ""
 
 #: assets/js/dist/frontend/quiz.min.js:204
 #: inc/admin/views/setup/content.php:101
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:110
-#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:110
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:140
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:436
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:685
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:106
+#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:106
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:136
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:428
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:673
 msgid "Next"
 msgstr ""
 
@@ -1117,7 +1117,7 @@ msgstr ""
 #: inc/class-lp-helper.php:608
 #: inc/custom-post-types/question.php:283
 #: inc/TemplateHooks/Admin/AdminEditQizTemplate.php:174
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:507
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:503
 #: inc/TemplateHooks/CourseBuilder/CourseBuilderTemplate.php:648
 #: inc/TemplateHooks/CourseBuilder/Quiz/BuilderEditQuizTemplate.php:204
 msgid "Question"
@@ -1967,7 +1967,7 @@ msgid "Privacy"
 msgstr ""
 
 #: config/settings/advanced.php:11
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:778
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:766
 msgid "Style"
 msgstr ""
 
@@ -2038,7 +2038,7 @@ msgstr[1] ""
 #: inc/Models/CourseModel.php:1668
 #: inc/TemplateHooks/Admin/AdminStudentNotesTemplate.php:274
 #: inc/TemplateHooks/Admin/AdminStudentNotesTemplate.php:383
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:475
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:471
 #: inc/TemplateHooks/Course/SingleCourseModernLayout.php:207
 #: inc/TemplateHooks/Course/SingleCourseTemplate.php:561
 #: inc/TemplateHooks/CourseBuilder/CourseBuilderTemplate.php:646
@@ -2057,7 +2057,7 @@ msgstr[1] ""
 #: inc/lp-template-functions.php:1089
 #: inc/Models/CourseModel.php:1671
 #: inc/Models/WPTables/QuestionsTable.php:37
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:522
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:518
 #: inc/TemplateHooks/Course/SingleCourseModernLayout.php:215
 #: inc/TemplateHooks/Course/SingleCourseTemplate.php:564
 #: inc/TemplateHooks/CourseBuilder/CourseBuilderTemplate.php:647
@@ -5061,7 +5061,6 @@ msgstr ""
 #: inc/admin/views/quiz/modal-choose-items.php:58
 #: inc/TemplateHooks/Admin/AdminAddonsPage.php:394
 #: inc/TemplateHooks/Admin/AdminAddonsPage.php:970
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:653
 #: inc/TemplateHooks/Course/FilterCourseTemplate.php:105
 #: inc/TemplateHooks/CourseBuilder/BuilderPopupTemplate.php:65
 #: inc/TemplateHooks/Learning/LearningTemplate.php:31
@@ -6215,10 +6214,10 @@ msgid "The conditions that must be achieved to finish the course."
 msgstr ""
 
 #: inc/admin/views/meta-boxes/course/settings.php:665
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:200
-#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:292
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:255
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:554
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:196
+#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:288
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:251
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:546
 #: inc/TemplateHooks/Course/AdminEditSettingTemplate.php:666
 msgid "Target Audience"
 msgstr ""
@@ -6784,7 +6783,7 @@ msgstr ""
 #: inc/admin/views/settings/mcp-api-keys-form.php:75
 #: inc/admin/views/settings/mcp-api-keys-form.php:80
 #: inc/admin/views/settings/webhooks-form.php:79
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:374
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:370
 #: inc/TemplateHooks/Course/SingleCourseModernLayout.php:373
 msgid "Copy"
 msgstr ""
@@ -12366,7 +12365,7 @@ msgstr ""
 
 #: inc/MCP/Abilities.php:227
 #: inc/TemplateHooks/Admin/AdminAddonsPage.php:344
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:131
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:127
 #: inc/TemplateHooks/CourseBuilder/Dashboard/BuilderDashboardTemplate.php:656
 msgid "Create Course"
 msgstr ""
@@ -13535,16 +13534,16 @@ msgstr ""
 msgid "Years"
 msgstr ""
 
-#: inc/rest-api/v1/admin/class-lp-admin-rest-tools-controller.php:460
-#: inc/rest-api/v1/admin/class-lp-admin-rest-tools-controller.php:542
+#: inc/rest-api/v1/admin/class-lp-admin-rest-tools-controller.php:461
+#: inc/rest-api/v1/admin/class-lp-admin-rest-tools-controller.php:543
 msgid "User or Course is invalid"
 msgstr ""
 
-#: inc/rest-api/v1/admin/class-lp-admin-rest-tools-controller.php:504
+#: inc/rest-api/v1/admin/class-lp-admin-rest-tools-controller.php:505
 msgid "Assign users to courses successfully."
 msgstr ""
 
-#: inc/rest-api/v1/admin/class-lp-admin-rest-tools-controller.php:559
+#: inc/rest-api/v1/admin/class-lp-admin-rest-tools-controller.php:560
 msgid "Unassigned users from courses successfully."
 msgstr ""
 
@@ -14861,504 +14860,504 @@ msgstr ""
 msgid "The process of generating data has been canceled."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:76
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:72
 msgid "AI Course Builder for LearnPress"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:109
-#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:109
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:139
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:435
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:684
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:105
+#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:105
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:135
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:427
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:672
 msgid "Previous"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:117
-#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:118
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:148
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:444
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:693
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:113
+#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:114
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:144
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:436
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:681
 msgid "Generate Prompt"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:124
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:120
 msgid "Generate Data Course"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:146
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:172
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:468
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:142
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:168
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:460
 msgid "Course Goal"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:150
-#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:157
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:176
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:472
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:146
+#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:153
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:172
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:464
 msgid "AI Settings"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:154
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:150
 msgid "Course Structure"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:158
-#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:161
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:180
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:476
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:725
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:154
+#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:157
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:176
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:468
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:713
 msgid "Prompt"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:165
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:161
 msgid "Create course"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:180
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:176
 msgid "Step 1 — Course Goal"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:192
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:188
 msgid "Role / Persona"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:193
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:189
 msgid "Defines who is creating the course so AI can tailor tone, expertise, and perspective."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:210
-#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:302
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:265
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:564
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:206
+#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:298
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:261
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:556
 msgid "Identifies who will take the course so the content matches their background and skill level."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:218
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:214
 msgid "Course objective"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:219
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:215
 msgid "Enter description about course you want AI generate"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:220
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:216
 msgid "Specifies what learners should achieve after completing the course, guiding AI to generate outcome-aligned content."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:242
-#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:325
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:288
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:587
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:238
+#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:321
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:284
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:579
 msgid "Language"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:244
-#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:327
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:290
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:589
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:240
+#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:323
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:286
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:581
 msgid "Sets the output language for all generated course content."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:251
-#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:309
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:272
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:571
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:247
+#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:305
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:268
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:563
 msgid "Tone"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:260
-#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:318
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:281
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:580
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:256
+#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:314
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:277
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:572
 msgid "Controls the writing style (e.g., friendly, formal, story-telling) so the content matches your brand and audience."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:268
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:264
 msgid "Reading level"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:275
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:271
 msgid "Determines the complexity of language (e.g., foundational, intermediate, advanced) so the AI can generate content appropriate for the learners’ comprehension level."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:283
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:279
 msgid "SEO emphasis"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:284
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:280
 msgid "Determines how strongly AI should optimize content for search engines."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:292
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:288
 msgid "Target keywords (comma-separated)"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:293
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:289
 msgid "Lists the keywords AI should integrate to improve SEO performance across titles and descriptions."
+msgstr ""
+
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:298
+#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:276
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:239
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:534
+msgid "Step 2 — AI Settings"
 msgstr ""
 
 #: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:302
 #: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:280
 #: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:243
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:542
-msgid "Step 2 — AI Settings"
-msgstr ""
-
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:306
-#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:284
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:247
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:546
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:538
 msgid "Configure content quality controls for ChatGPT output."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:324
-#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:222
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:320
+#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:218
 msgid "Sections number"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:325
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:321
 msgid "Defines how many main sections/modules the course will include."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:350
-#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:243
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:346
+#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:239
 msgid "Lessons per Section"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:371
-#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:257
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:367
+#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:253
 msgid "Quizzes per Section"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:377
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:373
 msgid "Questions per Quiz"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:386
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:382
 msgid "Step 3 — Course Structure"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:390
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:386
 msgid "Define the LearnPress Curriculum structure. The Prompt will be generated based on these controls."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:409
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:405
 msgid "Step 4 — Prompt Generated"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:416
-#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:352
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:324
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:621
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:860
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:412
+#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:348
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:320
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:613
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:848
 msgid "Shows the auto-generated AI prompt, allowing further adjustments before submission."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:434
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:430
 msgid "Step 5 — Create Course"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:438
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:434
 msgid "Data preview before create course."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:575
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:571
 msgid "Creating your LearnPress course..."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:580
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:576
 msgid "Please wait while we prepare sections, lessons..."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:581
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:577
 msgid "Don't reload page when creating"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:592
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:588
 msgid "Creating sections..."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:593
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:589
 msgid "Creating lessons..."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:594
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:590
 msgid "Creating quizzes..."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:614
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:610
 msgid "OpenAI API is not connected"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:618
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:614
 msgid "Connect the OpenAI API to unlock LearnPress AI features."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:625
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:621
 msgid "Please enter your <strong>OpenAI Secret Key</strong> and enable the option <strong>Enable OpenAI</strong> option"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:627
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:623
 msgid "here."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:629
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:625
 msgid ""
 "LearnPress AI helps you create courses, lessons, quizzes, and\n"
 "\t\t\t\t\tlearning content faster with intelligent AI assistance."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:640
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:636
 msgid "Need help using LearnPress AI?"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:645
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:641
 msgid "View LearnPress AI documentation."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:655
+#: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:649
 msgid "Go to Settings"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:76
+#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:72
 msgid "Generate Course Sections Curriculum"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:126
+#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:122
 msgid "Generate Sections Course"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:133
+#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:129
 msgid "Apply Sections Data To Curriculum"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:153
+#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:149
 msgid "Curriculum Goal"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:180
+#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:176
 msgid "Step 1 — Curriculum Goal"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:184
+#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:180
 msgid "Provide the main goal for the curriculum so the system can generate aligned sections and lessons."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:193
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:508
+#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:189
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:500
 msgid "Title refer"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:194
+#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:190
 msgid "You can edit the course title to better suit the curriculum generation."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:195
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:510
+#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:191
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:502
 msgid "The course title is automatically imported from the previous step. It will guide the AI to build a structured curriculum."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:204
+#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:200
 msgid "Description refer"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:205
+#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:201
 msgid "You can edit the course description to better suit the curriculum generation."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:206
+#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:202
 msgid "The course description is automatically imported from the previous step. It will guide the AI to build a structured curriculum."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:213
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:768
+#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:209
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:756
 msgid "Goal"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:214
+#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:210
 msgid "Defines the main objective of your curriculum. This helps the AI generate course sections and lessons that align with the intended learning outcomes."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:343
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:315
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:612
+#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:339
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:311
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:604
 msgid "Step 3 — Prompt Generated"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:350
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:322
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:619
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:858
+#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:346
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:318
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:611
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:846
 msgid "Generated Prompt"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:367
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:339
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:636
+#: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:363
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:335
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:628
 msgid "Step 4 — Result"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:110
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:106
 msgid "Generate Course Title"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:157
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:153
 msgid "Generate Title Course"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:199
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:195
 msgid "Step 1 — Configure Course Title"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:203
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:199
 msgid "Provide the basic information to generate your course title."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:210
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:206
 msgid "Describe what your course is about"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:211
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:207
 msgid "Provide a short explanation of the subject or skills your course covers. This helps AI understand the overall direction of your title."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:218
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:214
 msgid "Describe the main goals of your course"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:219
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:215
 msgid "Summarize what learners will achieve. AI uses this to make the title more accurate and meaningful."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:227
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:223
 msgid "Title Length (characters)"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:228
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:224
 msgid "Set the maximum number of characters for the generated course title. Ideal for SEO and platform display constraints."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:297
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:595
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:834
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:293
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:587
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:822
 msgid "Outputs"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:299
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:295
 msgid "Select how many title options the system will generate for you."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:365
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:361
 #, php-format
 msgid "Result %d"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:406
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:398
 msgid "Generate Course Description"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:453
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:445
 msgid "Generate Description Course"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:495
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:487
 msgid "Step 1 — Configure Course Description"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:499
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:491
 msgid "Provide the information needed to generate your course description."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:509
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:501
 msgid "The title refer to generate a relevant course description. Please enter title first"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:517
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:509
 msgid "Describe what makes this course stand out?"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:518
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:510
 msgid "Provide the main strengths or unique selling points to help the system build a compelling course description."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:526
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:518
 msgid "Description Length (words)"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:527
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:519
 msgid "Set the maximum number of characters for the generated description."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:656
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:644
 msgid "Generate Course Image"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:702
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:690
 msgid "Generate Image Course"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:721
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:709
 msgid "Course Image config"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:746
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:734
 msgid "Step 1 — Config Image"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:750
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:738
 msgid "Config your image you want, data will refer course title, course description to generate image."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:759
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:747
 msgid "Title Refer"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:760
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:748
 msgid "The title refer to generate a relevant course image. Please enter title first"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:761
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:749
 msgid "The current course title that will be used as reference during image generation."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:769
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:757
 msgid "A brief description of the image you want to generate."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:786
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:774
 msgid "Select the visual style such as modern, minimalist, illustration, 3D, etc."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:811
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:799
 msgid "Set the output."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:819
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:807
 msgid "Quality"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:826
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:814
 msgid "Select the desired image quality such as standard, high, or premium."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:835
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:823
 msgid "Number of images you want the system to generate."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:851
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:839
 msgid "Step 2 — Prompt Generated"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:875
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:863
 msgid "Step 3 — Result"
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:879
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:867
 msgid "Note: when applying an image, the process can be very slow (about 1 minute or more), depends on the image size. Please wait until it finishes."
 msgstr ""
 
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:926
-#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:947
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:914
+#: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:935
 msgid "Generate Course Curriculum"
 msgstr ""
 
