@@ -1023,7 +1023,7 @@ class BuilderEditCourseTemplate {
 		$post_id   = ! empty( $courseModel ) ? $courseModel->get_id() : '';
 		$ai_button = $this->html_overview_ai_button( '#lp-tmpl-edit-image-ai' );
 
-		$thumbnail_id  = ! empty( $post_id ) ? get_post_thumbnail_id( $post_id ) : '';
+		$thumbnail_id  = ! empty( $post_id ) && has_post_thumbnail( $post_id ) ? get_post_thumbnail_id( $post_id ) : '';
 		$thumbnail_url = '';
 		$thumbnail_alt = '';
 
@@ -1131,7 +1131,8 @@ class BuilderEditCourseTemplate {
 		$published_on      = '';
 
 		if ( $post && ! empty( $post->post_date ) && '0000-00-00 00:00:00' !== $post->post_date ) {
-			$published_on = wp_date( 'Y-m-d\TH:i', strtotime( $post->post_date ), wp_timezone() );
+			// post_date is already in the site timezone, so only reformat it.
+			$published_on = mysql2date( 'Y-m-d\TH:i', $post->post_date, false );
 		}
 
 		$has_future_publish_date = false;
@@ -1154,9 +1155,9 @@ class BuilderEditCourseTemplate {
 			'pending'             => __( 'Pending Review', 'learnpress' ),
 		];
 
-		$publish_date_label = $has_future_publish_date
-			? __( 'Scheduled for', 'learnpress' )
-			: __( 'Published on', 'learnpress' );
+		$scheduled_date_label = __( 'Scheduled for', 'learnpress' );
+		$published_date_label = __( 'Published on', 'learnpress' );
+		$publish_date_label   = $has_future_publish_date ? $scheduled_date_label : $published_date_label;
 
 		$status_options_html = '';
 		foreach ( $status_options as $value => $label ) {
@@ -1211,11 +1212,14 @@ class BuilderEditCourseTemplate {
 			),
 			'published_on_row' => sprintf(
 				'<div class="cb-course-edit-publish__row">
-                    <label for="cb-course-publish-date" id="cb-course-publish-date-label" class="cb-course-edit-publish__label">%1$s</label>
-                    <input type="datetime-local" id="cb-course-publish-date" name="cb_course_publish_date" class="cb-course-edit-publish__control" value="%2$s">
+                    <label for="cb-course-publish-date" id="cb-course-publish-date-label" class="cb-course-edit-publish__label" data-scheduled-label="%3$s" data-published-label="%4$s">%1$s</label>
+                    <input type="datetime-local" id="cb-course-publish-date" name="cb_course_publish_date" class="cb-course-edit-publish__control" value="%2$s" data-utc-offset="%5$d">
                 </div>',
 				esc_html( $publish_date_label ),
-				esc_attr( $published_on )
+				esc_attr( $published_on ),
+				esc_attr( $scheduled_date_label ),
+				esc_attr( $published_date_label ),
+				(int) wp_date( 'Z' )
 			),
 			'wrapper_end'      => '</div>',
 		];

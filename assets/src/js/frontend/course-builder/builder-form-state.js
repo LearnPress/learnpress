@@ -1,232 +1,159 @@
 /**
- * Course Builder - Form State Management
- * Track unsaved changes and handle tab navigation
+ * Course Builder - warn before leaving the page with unsaved changes.
+ *
+ * Only the edited field is compared with its saved value, so undoing an edit clears the warning.
  *
  * @since 4.3.0
- * @version 1.0.0
+ * @version 1.1.0
  */
 
-export class BuilderFormState {
+import { debounce } from 'lpAssetsJsPath/utils.js';
+
+const TRACKED =
+	'.cb-section__course-edit, .cb-section__quiz-edit, .lp-cb-tab-content, .lp-form-setting-course, .lp-form-setting-quiz';
+// These areas save on their own via AJAX.
+const IGNORED =
+	'#lp-course-edit-curriculum, .lp-form-setting-question, .lp-form-setting-lesson, .lp-quiz-questions-list, .lp-edit-quiz-wrap';
+const SAVE_BUTTONS = '.cb-btn-update, .lp-cb-save-btn, .cb-btn-main-action';
+
+/**
+ * @param {HTMLElement|Object} field Form field or TinyMCE editor.
+ * @return {string|boolean} Current value.
+ */
+const getValue = ( field ) => {
+	if ( field.getContent ) {
+		return field.getContent();
+	}
+	if ( [ 'checkbox', 'radio' ].includes( field.type ) ) {
+		return field.checked;
+	}
+	if ( field.type === 'select-multiple' ) {
+		return Array.from( field.selectedOptions, ( option ) => option.value ).sort().join();
+	}
+	return field.value;
+};
+
+// Checking a radio also unchecks the others of its group, without an event on them.
+const getGroup = ( field ) =>
+	field.type === 'radio' && field.name
+		? [ ...document.getElementsByName( field.name ) ]
+		: [ field ];
+
+const getEditors = () => window.tinymce?.get().filter( ( editor ) => editor.initialized ) || [];
+
+class BuilderFormState {
 	constructor() {
-		this.hasUnsavedChanges = false;
-		this.formElements = [];
-		this.originalValues = new Map();
-		
-		this.init();
-	}
+		this.changed = new Set();
+		// Editors typed in but not compared yet, reading their content is slow on long texts.
+		this.pendingEditors = new Set();
+		this.saveValues();
 
-	init() {
-		this.bindEvents();
-		this.captureOriginalValues();
-	}
-
-	/**
-	 * Capture original form values for comparison
-	 */
-	captureOriginalValues() {
-		const forms = document.querySelectorAll( '.cb-section__course-edit, .lp-cb-tab-content' );
-		
-		forms.forEach( form => {
-			const inputs = form.querySelectorAll( 'input, textarea, select' );
-			inputs.forEach( input => {
-				const key = input.name || input.id;
-				if ( key ) {
-					this.originalValues.set( key, this.getInputValue( input ) );
-				}
-			});
-		});
-	}
-
-	/**
-	 * Get input value based on type
-	 */
-	getInputValue( input ) {
-		if ( input.type === 'checkbox' ) {
-			return input.checked;
-		}
-		if ( input.type === 'radio' ) {
-			return input.checked ? input.value : null;
-		}
-		return input.value;
-	}
-
-	/**
-	 * Bind all events
-	 */
-	bindEvents() {
-		// Track form changes
-		document.addEventListener( 'input', this.handleFormChange.bind( this ) );
-		document.addEventListener( 'change', this.handleFormChange.bind( this ) );
-		
-		// TinyMCE changes (if available)
-		this.bindTinyMCEChanges();
-		
-		// Tab navigation warning
-		document.addEventListener( 'click', this.handleTabClick.bind( this ) );
-		
-		// Browser navigation warning
-		window.addEventListener( 'beforeunload', this.handleBeforeUnload.bind( this ) );
-		
-		// Reset state after successful save
-		document.addEventListener( 'lp-course-builder-saved', this.resetState.bind( this ) );
-	}
-
-	/**
-	 * Bind TinyMCE editor changes
-	 */
-	bindTinyMCEChanges() {
-		// Wait for TinyMCE to be ready
-		if ( typeof tinymce !== 'undefined' ) {
-			tinymce.on( 'AddEditor', ( e ) => {
-				e.editor.on( 'change', () => {
-					this.markAsChanged();
-				});
-				e.editor.on( 'keyup', () => {
-					this.markAsChanged();
-				});
-			});
-		}
-	}
-
-	/**
-	 * Handle form input changes
-	 */
-	handleFormChange( e ) {
-		const target = e.target;
-
-		// Ignore curriculum changes
-		if ( target.closest( '#lp-course-edit-curriculum' ) ) {
-			return;
-		}
-
-		// Ignore question settings form - it auto-saves via AJAX
-		if ( target.closest( '.lp-form-setting-question' ) ) {
-			return;
-		}
-
-		// Ignore lesson settings form - it auto-saves via AJAX
-		if ( target.closest( '.lp-form-setting-lesson' ) ) {
-			return;
-		}
-
-		// Ignore quiz questions list - question changes are tracked separately
-		if ( target.closest( '.lp-quiz-questions-list' ) || target.closest( '.lp-edit-quiz-wrap' ) ) {
-			return;
-		}
-		
-		// Check if target is within course builder forms
-		if ( target.closest( '.cb-section__course-edit' ) || 
-			 target.closest( '.lp-cb-tab-content' ) ||
-			 target.closest( '.lp-form-setting-course' ) ||
-			 target.closest( '.lp-form-setting-quiz' ) ||
-			 target.closest( '.cb-section__quiz-edit' ) ) {
-			this.markAsChanged();
-		}
-	}
-
-	/**
-	 * Mark form as having unsaved changes
-	 */
-	markAsChanged() {
-		if ( ! this.hasUnsavedChanges ) {
-			this.hasUnsavedChanges = true;
-			this.updateSaveButtonState();
-		}
-	}
-
-	/**
-	 * Update save button visual state
-	 */
-	updateSaveButtonState() {
-		const saveButtons = document.querySelectorAll( '.cb-btn-update, .lp-cb-save-btn, .cb-btn-main-action' );
-		
-		saveButtons.forEach( btn => {
-			if ( this.hasUnsavedChanges ) {
-				btn.classList.add( 'has-changes' );
-			} else {
-				btn.classList.remove( 'has-changes' );
+		const onEdit = ( { target } ) => {
+			if ( target.closest?.( TRACKED ) && ! target.closest( IGNORED ) ) {
+				this.check( target );
 			}
-		});
-	}
+		};
+		document.addEventListener( 'input', onEdit );
+		document.addEventListener( 'change', onEdit );
+		// Fields added after page load get their saved value when first focused.
+		document.addEventListener( 'focusin', ( { target } ) =>
+			getGroup( target ).forEach( ( field ) => this.remember( field ) )
+		);
+		document.addEventListener( 'lp-course-builder-saved', () => this.saveValues() );
 
-	/**
-	 * Handle tab navigation click
-	 */
-	handleTabClick( e ) {
-		const tabLink = e.target.closest( '.lp-cb-tabs__item, .lp-cb-sidebar__item a' );
-		
-		if ( ! tabLink ) {
-			return;
-		}
-
-		if ( tabLink.hasAttribute( 'data-tab-section' ) || 
-			 tabLink.getAttribute( 'href' ) === '#' ) {
-			return;
-		}
-
-		if ( tabLink.classList.contains( 'is-active' ) || 
-			 tabLink.closest( '.is-active' ) ) {
-			return;
-		}
-
-		if ( this.hasUnsavedChanges ) {
-			const confirmLeave = confirm( 
-				wp?.i18n?.__( 'You have unsaved changes. Are you sure you want to leave this page?', 'learnpress' ) ||
-				'You have unsaved changes. Are you sure you want to leave this page?'
-			);
-			
-			if ( ! confirmLeave ) {
+		window.addEventListener( 'beforeunload', ( e ) => {
+			this.checkPendingEditors();
+			if ( this.changed.size ) {
 				e.preventDefault();
-				e.stopPropagation();
-				return false;
+				e.returnValue = '';
 			}
+		} );
+
+		// TinyMCE can be loaded after this script.
+		if ( document.readyState === 'complete' ) {
+			this.watchEditors();
+		} else {
+			window.addEventListener( 'load', () => this.watchEditors() );
+		}
+	}
+
+	watchEditors() {
+		const checkLater = debounce( () => this.checkPendingEditors(), 300 );
+		const watch = ( editor ) => {
+			if ( editor.initialized ) {
+				this.remember( editor );
+			} else {
+				editor.on( 'init', () => this.remember( editor ) );
+			}
+			editor.on( 'change keyup', () => {
+				this.pendingEditors.add( editor );
+				checkLater();
+			} );
+		};
+
+		window.tinymce?.get().forEach( watch );
+		window.tinymce?.on( 'AddEditor', ( { editor } ) => watch( editor ) );
+	}
+
+	checkPendingEditors() {
+		this.pendingEditors.forEach( ( editor ) => this.check( editor ) );
+		this.pendingEditors.clear();
+	}
+
+	remember( field ) {
+		if ( ! this.saved.has( field ) ) {
+			this.saved.set( field, getValue( field ) );
 		}
 	}
 
 	/**
-	 * Handle browser back/forward/close
+	 * Take all current values as the saved ones.
 	 */
-	handleBeforeUnload( e ) {
-		if ( this.hasUnsavedChanges ) {
-			e.preventDefault();
-			e.returnValue = '';
-			return '';
-		}
+	saveValues() {
+		this.saved = new WeakMap();
+		this.changed.clear();
+		this.pendingEditors.clear();
+		document.querySelectorAll( TRACKED ).forEach( ( area ) =>
+			area
+				.querySelectorAll( 'input, textarea, select' )
+				.forEach( ( field ) => this.remember( field ) )
+		);
+		getEditors().forEach( ( editor ) => this.remember( editor ) );
+		this.updateSaveButtons();
 	}
 
 	/**
-	 * Reset state after successful save
+	 * Compare a field with its saved value. Call it after setting a value from JS, which fires no event.
+	 *
+	 * @param {HTMLElement|Object} field Form field or TinyMCE editor.
 	 */
-	resetState() {
-		this.hasUnsavedChanges = false;
-		this.updateSaveButtonState();
-		this.captureOriginalValues();
+	check( field ) {
+		getGroup( field ).forEach( ( item ) => {
+			if ( this.saved.has( item ) && this.saved.get( item ) === getValue( item ) ) {
+				this.changed.delete( item );
+			} else {
+				this.changed.add( item );
+			}
+		} );
+		this.updateSaveButtons();
 	}
 
 	/**
-	 * Check if form has unsaved changes
+	 * Block editing while a save request runs, else those edits would be taken as saved.
+	 *
+	 * @param {boolean} isSaving
 	 */
-	hasChanges() {
-		return this.hasUnsavedChanges;
+	lock( isSaving ) {
+		document.querySelectorAll( '.lp-cb-tab-content' ).forEach( ( el ) => ( el.inert = isSaving ) );
 	}
 
-	/**
-	 * Manually set changed state
-	 */
-	setChanged( changed = true ) {
-		this.hasUnsavedChanges = changed;
-		this.updateSaveButtonState();
+	updateSaveButtons() {
+		document
+			.querySelectorAll( SAVE_BUTTONS )
+			.forEach( ( btn ) => btn.classList.toggle( 'has-changes', this.changed.size > 0 ) );
 	}
 }
 
-// Export singleton instance
-let formStateInstance = null;
+let instance = null;
 
-export const getFormState = () => {
-	if ( ! formStateInstance ) {
-		formStateInstance = new BuilderFormState();
-	}
-	return formStateInstance;
-};
-
-export default BuilderFormState;
+export const getFormState = () => ( instance ??= new BuilderFormState() );

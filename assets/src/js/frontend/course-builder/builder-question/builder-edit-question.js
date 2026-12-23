@@ -167,6 +167,7 @@ export class BuilderEditQuestion {
 		}
 
 		lpUtils.lpSetLoadingEl( btnEl, 1 );
+		getFormState().lock( true );
 
 		const questionData = this.getQuestionDataForUpdate();
 
@@ -230,6 +231,7 @@ export class BuilderEditQuestion {
 			},
 			completed: () => {
 				lpUtils.lpSetLoadingEl( btnEl, 0 );
+				getFormState().lock( false );
 			},
 		};
 
@@ -453,9 +455,9 @@ export class BuilderEditQuestion {
 		] );
 	}
 
-	handlePublishStatusChange() {
+	handlePublishStatusChange( { target } ) {
 		this.syncHeaderActionWithPublishPanel();
-		getFormState().markAsChanged();
+		getFormState().check( target );
 	}
 
 	/**
@@ -821,9 +823,7 @@ export class BuilderEditQuestion {
 		editor.classList.add( 'lp-hidden' );
 		display.classList.remove( 'lp-hidden' );
 
-		if ( newSlug !== input.dataset.originalValue ) {
-			getFormState().markAsChanged();
-		}
+		getFormState().check( input );
 	}
 
 	handlePermalinkCancel( args ) {
@@ -841,6 +841,7 @@ export class BuilderEditQuestion {
 		if ( ! display || ! editor || ! input ) return;
 
 		input.value = input.dataset.originalValue || '';
+		getFormState().check( input );
 		editor.classList.add( 'lp-hidden' );
 		display.classList.remove( 'lp-hidden' );
 	}
@@ -873,6 +874,7 @@ export class BuilderEditQuestion {
 		}
 
 		lpUtils.lpSetLoadingEl( elBtnMainAction, 1 );
+		getFormState().lock( true );
 
 		const questionData = this.getQuestionDataForUpdate();
 
@@ -936,6 +938,7 @@ export class BuilderEditQuestion {
 			},
 			completed: () => {
 				lpUtils.lpSetLoadingEl( elBtnMainAction, 0 );
+				getFormState().lock( false );
 			},
 		};
 
@@ -1016,6 +1019,7 @@ export class BuilderEditQuestion {
 		);
 
 		lpUtils.lpSetLoadingEl( elActionExpanded, 1 );
+		getFormState().lock( true );
 
 		const questionData = this.getQuestionDataForUpdate();
 
@@ -1079,6 +1083,7 @@ export class BuilderEditQuestion {
 			},
 			completed: () => {
 				lpUtils.lpSetLoadingEl( elActionExpanded, 0 );
+				getFormState().lock( false );
 			},
 		};
 

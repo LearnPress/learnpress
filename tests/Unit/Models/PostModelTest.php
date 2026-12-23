@@ -118,4 +118,29 @@ class PostModelTest extends BrainMonkeyTestCase {
 		$this->assertSame( 2, $id_in_filter );
 		$this->assertSame( $course, $GLOBALS['post'] );
 	}
+
+	/**
+	 * Regression: scheduling a draft created in WP admin published it at once, wp_update_post() reset its date.
+	 */
+	public function test_save_passes_edit_date_to_wp_update_post(): void {
+		$updated = [];
+		Functions\when( 'get_post' )->justReturn( (object) [ 'ID' => 2 ] );
+		Functions\when( 'is_wp_error' )->justReturn( false );
+		Functions\when( 'wp_update_post' )->alias(
+			static function ( $data ) use ( &$updated ) {
+				$updated[] = $data['edit_date'];
+
+				return $data['ID'];
+			}
+		);
+
+		$model = $this->getMockBuilder( PostModel::class )->disableOriginalConstructor()->onlyMethods( [ 'get_metadata', 'clean_caches' ] )->getMock();
+		$model->method( 'get_metadata' )->willReturn( new \stdClass() );
+		$model->ID = 2;
+		$model->save( true );
+		$model->edit_date = true;
+		$model->save( true );
+
+		$this->assertSame( [ false, true ], $updated );
+	}
 }

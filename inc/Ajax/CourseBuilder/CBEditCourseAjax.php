@@ -11,16 +11,15 @@ namespace LearnPress\Ajax\CourseBuilder;
 use Exception;
 use LearnPress\Ajax\AbstractAjax;
 use LearnPress\CourseBuilder\CourseBuilder;
+use LearnPress\Helpers\LPDateTime;
 use LearnPress\Models\CourseModel;
 use LearnPress\Models\CoursePostModel;
 use LearnPress\Models\PostModel;
 use LearnPress\Models\UserModel;
 use LearnPress\Services\CourseService;
-use LearnPress\TemplateHooks\CourseBuilder\Course\BuilderEditCourseTemplate;
 use LearnPress\TemplateHooks\CourseBuilder\Course\BuilderListCoursesTemplate;
 use LearnPress\TemplateHooks\CourseBuilder\CourseBuilderTemplate;
 use LP_Course_CURD;
-use LP_Datetime;
 use LP_Helper;
 use LP_REST_Response;
 use stdClass;
@@ -121,14 +120,14 @@ class CBEditCourseAjax extends AbstractAjax {
 				throw new Exception( __( 'Invalid course status.', 'learnpress' ) );
 			}
 
-			$lp_date_modified = new LP_Datetime( current_time( 'mysql' ) );
+			$lp_date_now = new LPDateTime();
 
 			$data_save = [
 				'post_title'        => $course_title,
 				'post_content'      => $course_description,
 				'post_status'       => $course_status,
-				'post_modified'     => $lp_date_modified->format( LP_DateTime::$format ),
-				'post_modified_gmt' => $lp_date_modified->to_gmt_string( $lp_date_modified ),
+				'post_modified'     => $lp_date_now->format( LPDateTime::FORMAT_MYSQL, 'gmt_to_local' ),
+				'post_modified_gmt' => $lp_date_now->get_raw_date(),
 			];
 
 			// Handle status
@@ -139,12 +138,11 @@ class CBEditCourseAjax extends AbstractAjax {
 			}
 
 			// Handle date
-			if ( ! empty( $course_post_date ) ) {
-				// Time by local
-				$lp_date               = new LP_Datetime( $course_post_date );
-				$lp_date_timestamp     = $lp_date->getTimestamp();
-				$lp_date_now           = new LP_Datetime( current_time( 'mysql', 1 ) );
-				$lp_date_now_timestamp = $lp_date_now->getTimestamp();
+			if ( strtotime( $course_post_date ) ) {
+				// Time by local, LPDateTime needs GMT
+				$lp_date               = new LPDateTime( get_gmt_from_date( $course_post_date ) );
+				$lp_date_timestamp     = $lp_date->get_timestamp();
+				$lp_date_now_timestamp = $lp_date_now->get_timestamp();
 
 				// Check with time now and status
 				if ( $lp_date_timestamp > $lp_date_now_timestamp && $course_status === PostModel::STATUS_PUBLISH ) {
@@ -153,8 +151,10 @@ class CBEditCourseAjax extends AbstractAjax {
 					$data_save['post_status'] = PostModel::STATUS_PUBLISH;
 				}
 
-				$data_save['post_date']     = $lp_date->format( LP_DateTime::$format );
-				$data_save['post_date_gmt'] = $lp_date->to_gmt_string( $lp_date );
+				$data_save['post_date']     = $lp_date->format( LPDateTime::FORMAT_MYSQL, 'gmt_to_local' );
+				$data_save['post_date_gmt'] = $lp_date->get_raw_date();
+				// Only a future date is kept on a draft, else it gets the time it is published, like WP.
+				$data_save['edit_date'] = $lp_date_timestamp > $lp_date_now_timestamp;
 			}
 
 			// Check visibility
@@ -215,19 +215,15 @@ class CBEditCourseAjax extends AbstractAjax {
 			// Save to clear cache
 			$coursePostModel->save();
 
-			ob_start();
-			$data_edit_course_html = [
-				'userModel' => $userModel,
-				'item_id'   => $course_id,
-			];
-			BuilderEditCourseTemplate::instance()->layout( $data_edit_course_html );
-			$html_edit_course = ob_get_clean();
-
-			$response->status     = 'success';
-			$response->message    = ! $is_edit ?
+			$response->status  = 'success';
+			$response->message = ! $is_edit ?
 				__( 'Create course successfully!', 'learnpress' ) :
 				__( 'Update course successfully!', 'learnpress' );
-			$response->data->html = $html_edit_course;
+
+			// The saved values can differ from the requested ones (e.g. publish becomes future).
+			$response->data->status       = $coursePostModel->post_status;
+			$response->data->status_label = $coursePostModel->get_status_i18n();
+			$response->data->post_date    = mysql2date( 'Y-m-d\TH:i', $coursePostModel->post_date, false );
 
 			// Return redirect detail if new course
 			if ( ! $is_edit && $course_id ) {

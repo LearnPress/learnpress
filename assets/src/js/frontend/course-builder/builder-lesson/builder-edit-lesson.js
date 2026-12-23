@@ -1,6 +1,7 @@
 import * as lpUtils from 'lpAssetsJsPath/utils.js';
 import * as lpToastify from 'lpAssetsJsPath/lpToastify.js';
 import { getCBActionNonce } from '../builder-nonce.js';
+import { getFormState } from '../builder-form-state.js';
 
 export class BuilderEditLesson {
 	constructor() {
@@ -579,6 +580,7 @@ export class BuilderEditLesson {
 		}
 
 		input.value = input.dataset.originalValue || '';
+		getFormState().check( input );
 		editor.classList.add( 'lp-hidden' );
 		display.classList.remove( 'lp-hidden' );
 	}
@@ -602,6 +604,7 @@ export class BuilderEditLesson {
 		}
 
 		lpUtils.lpSetLoadingEl( elBtnUpdateLesson, 1 );
+		getFormState().lock( true );
 
 		const lessonData = this.getLessonDataForUpdate();
 
@@ -663,6 +666,7 @@ export class BuilderEditLesson {
 			},
 			completed: () => {
 				lpUtils.lpSetLoadingEl( elBtnUpdateLesson, 0 );
+				getFormState().lock( false );
 			},
 		};
 
@@ -698,6 +702,7 @@ export class BuilderEditLesson {
 		}
 
 		lpUtils.lpSetLoadingEl( elBtnDraftLesson, 1 );
+		getFormState().lock( true );
 
 		const lessonData = this.getLessonDataForUpdate();
 
@@ -757,6 +762,7 @@ export class BuilderEditLesson {
 			},
 			completed: () => {
 				lpUtils.lpSetLoadingEl( elBtnDraftLesson, 0 );
+				getFormState().lock( false );
 			},
 		};
 

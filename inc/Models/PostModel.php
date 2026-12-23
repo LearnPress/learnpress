@@ -64,6 +64,10 @@ class PostModel {
 	 * @var string only for set same property with class WP_Post
 	 */
 	public $filter;
+	/**
+	 * @var bool True to make wp_update_post() keep the date set on a draft, which it resets to now by default.
+	 */
+	public $edit_date = false;
 
 	const STATUS_PUBLISH      = 'publish';
 	const STATUS_TRASH        = 'trash';

@@ -221,6 +221,7 @@ export class BuilderStandaloneQuiz {
 		}
 
 		lpUtils.lpSetLoadingEl( btnEl, 1 );
+		getFormState().lock( true );
 
 		const quizData = this.getQuizDataForUpdate();
 
@@ -267,6 +268,7 @@ export class BuilderStandaloneQuiz {
 			},
 			completed: () => {
 				lpUtils.lpSetLoadingEl( btnEl, 0 );
+				getFormState().lock( false );
 			},
 		};
 
@@ -401,9 +403,9 @@ export class BuilderStandaloneQuiz {
 		] );
 	}
 
-	handlePublishStatusChange() {
+	handlePublishStatusChange( { target } ) {
 		this.syncHeaderActionWithPublishPanel();
-		getFormState().markAsChanged();
+		getFormState().check( target );
 	}
 
 	/**
@@ -779,9 +781,7 @@ export class BuilderStandaloneQuiz {
 		editor.classList.add( 'lp-hidden' );
 		display.classList.remove( 'lp-hidden' );
 
-		if ( newSlug !== input.dataset.originalValue ) {
-			getFormState().markAsChanged();
-		}
+		getFormState().check( input );
 	}
 
 	handlePermalinkCancel( args ) {
@@ -798,6 +798,7 @@ export class BuilderStandaloneQuiz {
 		if ( ! display || ! editor || ! input ) return;
 
 		input.value = input.dataset.originalValue || '';
+		getFormState().check( input );
 		editor.classList.add( 'lp-hidden' );
 		display.classList.remove( 'lp-hidden' );
 	}
@@ -920,6 +921,7 @@ export class BuilderStandaloneQuiz {
 		}
 
 		lpUtils.lpSetLoadingEl( elBtnUpdateQuiz, 1 );
+		getFormState().lock( true );
 
 		const quizData = this.getQuizDataForUpdate();
 
@@ -978,6 +980,7 @@ export class BuilderStandaloneQuiz {
 			},
 			completed: () => {
 				lpUtils.lpSetLoadingEl( elBtnUpdateQuiz, 0 );
+				getFormState().lock( false );
 			},
 		};
 
@@ -1059,6 +1062,7 @@ export class BuilderStandaloneQuiz {
 		);
 
 		lpUtils.lpSetLoadingEl( elQuizActionExpanded, 1 );
+		getFormState().lock( true );
 
 		const quizData = this.getQuizDataForUpdate();
 
@@ -1117,6 +1121,7 @@ export class BuilderStandaloneQuiz {
 			},
 			completed: () => {
 				lpUtils.lpSetLoadingEl( elQuizActionExpanded, 0 );
+				getFormState().lock( false );
 			},
 		};
 

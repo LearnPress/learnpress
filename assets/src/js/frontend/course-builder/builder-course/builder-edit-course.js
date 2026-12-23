@@ -1478,6 +1478,7 @@ export class BuilderEditCourse {
 		}
 
 		const setActionLoadingState = ( isLoading ) => {
+			getFormState().lock( isLoading );
 			const elsToToggle = [];
 			const elHeaderSave = document.querySelector( BuilderEditCourse.selectors.elBtnHeaderSave );
 			const elMainAction = document.querySelector( BuilderEditCourse.selectors.elBtnMainAction );
@@ -1565,28 +1566,9 @@ export class BuilderEditCourse {
 				lpToastify.show( message, status );
 				if ( status === 'success' ) {
 					this.updateHeaderTitle( courseData.course_title );
+					this.syncSavedStatus( data );
 					// Dispatch event to reset form state (remove unsaved changes warning)
 					document.dispatchEvent( new CustomEvent( 'lp-course-builder-saved' ) );
-
-					if ( data?.html ) {
-						const elContent = elBtnMainAction.closest( BuilderEditCourse.selectors.elCBContent );
-						const newHtml = new DOMParser().parseFromString( data.html, 'text/html' );
-						if ( elContent ) {
-							// elContent.outerHTML = data.html;
-							// Temporary change each elements
-							const elements = [
-								".lp-cb-header",
-								".cb-course-edit-column--left",
-							];
-
-							for ( const elementNew of elements ) {
-								const el = elContent.querySelector( elementNew );
-								if ( el ) {
-									el.innerHTML = newHtml.querySelector( elementNew ).innerHTML;
-								}
-							}
-						}
-					}
 				}
 
 				// Use redirect_url from backend if available (for new courses)
@@ -1603,6 +1585,30 @@ export class BuilderEditCourse {
 			},
 		};
 		window.lpAJAXG.fetchAJAX( dataSend, callBack );
+	}
+
+	/**
+	 * Show the status and publish date the server saved.
+	 *
+	 * @param {Object} data
+	 */
+	syncSavedStatus( data ) {
+		if ( ! data?.status ) {
+			return;
+		}
+
+		const elStatus = document.querySelector( BuilderEditCourse.selectors.elStatus );
+		if ( elStatus ) {
+			elStatus.className = `course-status ${ data.status }`;
+			elStatus.textContent = data.status_label;
+		}
+
+		const dateInput = document.querySelector( BuilderEditCourse.selectors.elPublishDateInput );
+		if ( dateInput && data.post_date ) {
+			dateInput.value = data.post_date;
+		}
+
+		this.syncPublishPanelStatus( data.status );
 	}
 
 	/**
@@ -1772,13 +1778,14 @@ export class BuilderEditCourse {
 		let isFutureDate = false;
 
 		if ( dateValue ) {
-			const parsedDate = new Date( dateValue );
-			if ( ! Number.isNaN( parsedDate.getTime() ) ) {
-				isFutureDate = parsedDate.getTime() > Date.now();
-			}
+			// The input holds the site's local time, which can differ from the browser timezone.
+			const utcOffset = Number( dateInput.dataset.utcOffset || 0 ) * 1000;
+			isFutureDate = Date.parse( `${ dateValue }Z` ) > Date.now() + utcOffset;
 		}
 
-		dateLabel.textContent = isFutureDate ? 'Scheduled for' : 'Published on';
+		dateLabel.textContent = isFutureDate
+			? dateLabel.dataset.scheduledLabel
+			: dateLabel.dataset.publishedLabel;
 	}
 
 	syncPublishStatusOptions( preferredStatus = '' ) {
@@ -2205,8 +2212,7 @@ export class BuilderEditCourse {
 
 		thumbnailInput.value = attachment.id;
 
-		// Mark form as having unsaved changes
-		getFormState().markAsChanged();
+		getFormState().check( thumbnailInput );
 		const imgUrl =
 			attachment.sizes?.medium?.url || attachment.sizes?.thumbnail?.url || attachment.url;
 
@@ -2259,9 +2265,7 @@ export class BuilderEditCourse {
 		// Clear thumbnail ID
 		if ( thumbnailInput ) {
 			thumbnailInput.value = '';
-
-			// Mark form as having unsaved changes
-			getFormState().markAsChanged();
+			getFormState().check( thumbnailInput );
 		}
 
 		// Hide action buttons
@@ -2345,10 +2349,7 @@ export class BuilderEditCourse {
 		editor.classList.add( 'lp-hidden' );
 		display.classList.remove( 'lp-hidden' );
 
-		// Mark form as changed if slug differs from original
-		if ( newSlug !== input.dataset.originalValue ) {
-			getFormState().markAsChanged();
-		}
+		getFormState().check( input );
 	}
 
 	/**
@@ -2367,6 +2368,7 @@ export class BuilderEditCourse {
 
 		// Restore original value
 		input.value = input.dataset.originalValue || '';
+		getFormState().check( input );
 
 		// Toggle visibility back to display mode
 		editor.classList.add( 'lp-hidden' );
