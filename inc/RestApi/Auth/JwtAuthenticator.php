@@ -46,6 +46,8 @@ class JwtAuthenticator {
 	public function register_hooks() {
 		add_filter( 'determine_current_user', array( $this, 'determine_current_user' ), 25 );
 		add_filter( 'rest_authentication_errors', array( $this, 'rest_authentication_errors' ) );
+		add_action( 'wp_set_password', array( JwtManager::class, 'on_set_password' ), 10, 2 );
+		add_action( 'profile_update', array( JwtManager::class, 'on_profile_update' ), 10, 2 );
 	}
 
 	/**
@@ -81,19 +83,7 @@ class JwtAuthenticator {
 			return $user_id;
 		}
 
-		$id   = absint( $payload->data->user->id );
-		$user = get_user_by( 'id', $id );
-		if ( ! $user ) {
-			$this->jwt_error = new WP_Error(
-				'lp_jwt_user_not_found',
-				esc_html__( 'The user of the token no longer exists.', 'learnpress' ),
-				array( 'status' => 401 )
-			);
-
-			return $user_id;
-		}
-
-		return $id;
+		return absint( $payload->data->user->id );
 	}
 
 	/**

@@ -166,6 +166,7 @@ class JwtManagerTest extends BrainMonkeyTestCase {
 
 	public function test_v1_signed_token_decodes(): void {
 		$this->define_secret();
+		$this->stub_user_meta();
 		// Simulate a token signed by v1 with identical claims and HS256.
 		$v1_token = JWT::encode(
 			[
@@ -275,5 +276,52 @@ class JwtManagerTest extends BrainMonkeyTestCase {
 
 		$this->assertSame( 'lp_jwt_not_configured', $manager->generate_token( 42 )->get_error_code() );
 		$this->assertSame( 'lp_jwt_not_configured', $manager->decode( 'any.token.here' )->get_error_code() );
+	}
+
+	/**
+	 * Keep user meta in memory.
+	 */
+	private function stub_user_meta(): void {
+		$GLOBALS['lp_test_meta'] = array();
+		Functions\when( 'get_user_meta' )->alias(
+			static function ( $user_id, $key ) {
+				return $GLOBALS['lp_test_meta'][ $user_id ][ $key ] ?? '';
+			}
+		);
+		Functions\when( 'update_user_meta' )->alias(
+			static function ( $user_id, $key, $value ) {
+				$GLOBALS['lp_test_meta'][ $user_id ][ $key ] = $value;
+				return true;
+			}
+		);
+	}
+
+	private function payload_without_pwd( int $issued_at ): object {
+		return (object) array(
+			'iat'  => $issued_at,
+			'data' => (object) array( 'user' => (object) array( 'id' => 42 ) ),
+		);
+	}
+
+	public function test_set_password_revokes_token_without_pwd_claim(): void {
+		$this->stub_user_meta();
+		$old_token = $this->payload_without_pwd( time() - 60 );
+		$this->assertFalse( JwtManager::is_revoked( $old_token ) );
+
+		JwtManager::on_set_password( 'new-password', 42 );
+
+		$this->assertTrue( JwtManager::is_revoked( $old_token ) );
+		$this->assertFalse( JwtManager::is_revoked( $this->payload_without_pwd( time() + 60 ) ) );
+	}
+
+	public function test_profile_update_revokes_only_when_password_changed(): void {
+		$this->stub_user_meta();
+		$old_token = $this->payload_without_pwd( time() - 60 );
+
+		JwtManager::on_profile_update( 42, (object) array( 'user_pass' => 'hash' ) );
+		$this->assertFalse( JwtManager::is_revoked( $old_token ) );
+
+		JwtManager::on_profile_update( 42, (object) array( 'user_pass' => 'old-hash' ) );
+		$this->assertTrue( JwtManager::is_revoked( $old_token ) );
 	}
 }

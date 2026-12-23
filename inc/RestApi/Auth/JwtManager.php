@@ -23,7 +23,7 @@ defined( 'ABSPATH' ) || exit();
 
 class JwtManager {
 	const PASSWORD_RESET_AT = '_lp_password_reset_at';
-	const ALG = 'HS256';
+	const ALG               = 'HS256';
 	// HS256 needs a key of at least 256 bits.
 	const MIN_KEY_BYTES = 32;
 
@@ -165,6 +165,14 @@ class JwtManager {
 			);
 		}
 
+		if ( ! get_user_by( 'id', absint( $payload->data->user->id ) ) ) {
+			return new WP_Error(
+				'lp_jwt_user_not_found',
+				esc_html__( 'The user of the token no longer exists.', 'learnpress' ),
+				array( 'status' => 401 )
+			);
+		}
+
 		if ( self::is_revoked( $payload ) ) {
 			return new WP_Error(
 				'lp_jwt_revoked',
@@ -206,5 +214,28 @@ class JwtManager {
 
 		$reset_at = (int) get_user_meta( $user->ID, self::PASSWORD_RESET_AT, true );
 		return $reset_at > 0 && (int) ( $payload->iat ?? 0 ) <= $reset_at;
+	}
+
+	/**
+	 * Save the time of password change, to revoke tokens issued without the pwd claim.
+	 *
+	 * @param string $password
+	 * @param int $user_id
+	 */
+	public static function on_set_password( $password, $user_id ) {
+		update_user_meta( (int) $user_id, self::PASSWORD_RESET_AT, time() );
+	}
+
+	/**
+	 * wp_update_user() changes the password without firing wp_set_password.
+	 *
+	 * @param int $user_id
+	 * @param object $old_user_data
+	 */
+	public static function on_profile_update( $user_id, $old_user_data ) {
+		$user = get_user_by( 'id', $user_id );
+		if ( $user && $user->user_pass !== $old_user_data->user_pass ) {
+			update_user_meta( (int) $user_id, self::PASSWORD_RESET_AT, time() );
+		}
 	}
 }
