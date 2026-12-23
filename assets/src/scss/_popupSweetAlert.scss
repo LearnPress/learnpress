@@ -7,6 +7,10 @@
 
 .swal2-container {
 	z-index: 99999;
+
+	.swal2-html-container {
+		padding: 24px 24px 12px 24px;
+	}
 }
 
 .swal2-popup {
@@ -15,7 +19,7 @@
 	.content-title {
 		margin: 0 0 20px 0;
 		padding: 0;
-		text-align: center;
+		text-align: left;
 		font-size: 1.5em;
 		font-weight: bold;
 	}
@@ -28,7 +32,8 @@
 			flex: 1;
 
 			&.swal2-confirm {
-				background-color: #e02200;
+				background-color: #712DB3;
+				color: #fff;
 			}
 
 			&.swal2-cancel {
@@ -38,30 +43,72 @@
 			}
 		}
 	}
-	.swal2-warning {
-		color: #e02200;
-		border-color: transparent;
-		background-color: #df00001a;
-	}
 
 	.swal2-icon {
-		width: 50px;
-		height: 50px;
+		width: 30px;
+		height: 30px;
+		margin: 24px auto 0;
+		border-color: transparent;
 
-		.swal2-icon-content {
-			font-size: 0;
+		// Same icons and colors as .learn-press-message, replace the default drawing.
+		&.swal2-warning,
+		&.swal2-error,
+		&.swal2-success,
+		&.swal2-info,
+		&.swal2-question {
+			> * {
+				display: none;
+			}
+
+			&::before {
+				font-family: 'lp-icon';
+				font-size: 30px;
+				line-height: 1;
+			}
+		}
+
+		&.swal2-warning {
+			color: $msg-border-warning;
+
+			&::before {
+				content: '\f06a';
+			}
+		}
+
+		&.swal2-error {
+			color: $msg-border-error;
 
 			&::before {
 				content: '\f071';
-				font-family: 'lp-icon';
-				font-size: 24px;
-				display: inline-block;
+			}
+		}
+
+		&.swal2-success {
+			color: $msg-border-success;
+
+			&::before {
+				content: '\f058';
+			}
+		}
+
+		&.swal2-info,
+		&.swal2-question {
+			color: $msg-border-info;
+
+			&::before {
+				content: '\e931';
 			}
 		}
 	}
 
 	.swal2-title {
 		font-size: 1.5em;
+		text-align: left;
+	}
+
+	// Alert, confirm popups (e.g. delete) are the only ones showing an icon.
+	.swal2-icon-show ~ .swal2-title {
+		text-align: center;
 	}
 
 	.swal2-html-container {
@@ -77,9 +124,28 @@
 		background-color: unset !important;
 		outline: none !important;
 		color: rgb(204 204 204) !important;
-		font-size: 30px;
+		// Hide the default "×" text, the icon is printed by ::before.
+		font-size: 0;
 		box-shadow: none !important;
 		position: absolute;
+		top: 4px;
+		right: 1px;
+		width: 32px;
+		height: 32px;
+		margin: 0;
+		padding: 0;
+
+		&::before {
+			content: "\f00d";
+			font-family: lp-icon;
+			font-size: 20px;
+			line-height: 1;
+		}
+
+		&:focus-visible {
+			outline: 2px solid #2271b1 !important;
+			outline-offset: -2px;
+		}
 
 		&:hover {
 			color: #f27474 !important;

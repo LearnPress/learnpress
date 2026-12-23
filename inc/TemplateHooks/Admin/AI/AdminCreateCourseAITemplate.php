@@ -67,10 +67,6 @@ class AdminCreateCourseAITemplate {
 		$components = [
 			'wrap-script-template'     => '<script type="text/template" id="lp-tmpl-create-course-ai">',
 			'wrap'                     => '<div class="lp-generate-data-ai-wrap">',
-			'btn-close'                =>
-				'<button type="button" class="lp-btn-close-ai-popup">
-					<i class="lp-icon-remove"></i>
-				</button>',
 			'h2'                       => sprintf(
 				'<div class="content-title">%s</div>',
 				esc_html__( 'AI Course Builder for LearnPress', 'learnpress' )
@@ -647,10 +643,8 @@ class AdminCreateCourseAITemplate {
 			),
 			'buttons'                  => sprintf(
 				'<div class="button-actions">
-					<button class="button lp-btn-close-ai-popup" type="button">%s</button>
 					<a class="button button-primary" href="%s" target="_blank">%s</a>
 				</div>',
-				esc_html__( 'Close', 'learnpress' ),
 				esc_url( admin_url( 'admin.php?page=learn-press-settings&tab=open-ai' ) ),
 				esc_html__( 'Go to Settings', 'learnpress' ),
 			),

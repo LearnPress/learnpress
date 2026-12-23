@@ -90,26 +90,6 @@ export class CreateCourseViaAI {
 				class: this,
 				callBack: this.createCourse.name,
 			},
-			{
-				selector: '.lp-btn-close-ai-popup',
-				//class: this,
-				callBack: ( args ) => {
-					const { e, target } = args;
-
-					const message = lpData?.i18n?.confirm_close_ai || 'Are you sure you want to close? Generate data will stop.';
-
-					if ( ! lp_is_generating_course_data ) {
-						SweetAlert.close();
-					} else if ( confirm( message ) ) {
-						SweetAlert.close();
-					}
-
-					// Testing custom confirm box
-					/*if ( confirm( message ) ) {
-						SweetAlert.close();
-					}*/
-				},
-			},
 		] );
 	}
 
@@ -125,7 +105,7 @@ export class CreateCourseViaAI {
 		SweetAlert.fire( {
 			html: modalTemplate.innerHTML,
 			width: '420px',
-			showCloseButton: false,
+			showCloseButton: true,
 			showConfirmButton: false,
 		} );
 	}
@@ -143,11 +123,20 @@ export class CreateCourseViaAI {
 		SweetAlert.fire( {
 			html: modalTemplate.innerHTML,
 			width: '60%',
-			showCloseButton: false,
+			showCloseButton: true,
 			showConfirmButton: false,
 			allowOutsideClick: false,
 			allowEscapeKey: false,
 			didOpen: () => {
+				// Ask before closing while AI is generating.
+				const elBtnClose = SweetAlert.getCloseButton();
+				const closePopup = elBtnClose.onclick;
+				elBtnClose.onclick = () => {
+					if ( ! lp_is_generating_course_data || confirm( lpData?.i18n?.confirm_close_ai || 'Are you sure you want to close? Generate data will stop.' ) ) {
+						closePopup();
+					}
+				};
+
 				const popup = SweetAlert.getPopup();
 				popup.click();
 

@@ -43,26 +43,22 @@ export class ViewStudentsModal {
 		lpUtils.eventHandlers( 'click', [
 			{
 				selector: ViewStudentsModal.selectors.courseTrigger,
-				class: this,
-				callBack: this.handleOpenModal.name,
+				callBack: this.handleOpenModal.bind( this ),
 			},
 			{
 				selector: ViewStudentsModal.selectors.searchBtn,
-				class: this,
-				callBack: this.handleModalSearch.name,
+				callBack: this.handleModalSearch.bind( this ),
 			},
 			{
 				selector: ViewStudentsModal.selectors.clearBtn,
-				class: this,
-				callBack: this.handleModalClear.name,
+				callBack: this.handleModalClear.bind( this ),
 			},
 		] );
 
 		lpUtils.eventHandlers( 'keydown', [
 			{
 				selector: ViewStudentsModal.selectors.modalSearchFields,
-				class: this,
-				callBack: this.handleModalSearchOnEnter.name,
+				callBack: this.handleModalSearchOnEnter.bind( this ),
 				checkIsEventEnter: true,
 			},
 		] );
@@ -70,13 +66,11 @@ export class ViewStudentsModal {
 		lpUtils.eventHandlers( 'change', [
 			{
 				selector: ViewStudentsModal.selectors.startDateInput,
-				class: this,
-				callBack: this.checkDatesRange.name,
+				callBack: this.checkDatesRange.bind( this ),
 			},
 			{
 				selector: ViewStudentsModal.selectors.endDateInput,
-				class: this,
-				callBack: this.checkDatesRange.name,
+				callBack: this.checkDatesRange.bind( this ),
 			},
 		] );
 	}

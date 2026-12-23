@@ -217,26 +217,6 @@ export class GenerateWithOpenai {
 				class: this,
 				callBack: this.applyImageData.name,
 			},
-			{
-				selector: '.lp-btn-close-ai-popup',
-				//class: this,
-				callBack: ( args ) => {
-					const { e, target } = args;
-
-					const message = lpData.i18n.confirm_close_ai;
-
-					if ( ! lp_is_generating_course_data ) {
-						SweetAlert.close();
-					} else if ( confirm( message ) ) {
-						SweetAlert.close();
-					}
-
-					// Testing custom confirm box
-					/*if ( confirm( message ) ) {
-						SweetAlert.close();
-					}*/
-				},
-			},
 		] );
 	}
 
@@ -258,11 +238,20 @@ export class GenerateWithOpenai {
 		SweetAlert.fire( {
 			html: modalTemplate.innerHTML,
 			width: '60%',
-			showCloseButton: false,
+			showCloseButton: true,
 			showConfirmButton: false,
 			allowOutsideClick: false,
 			allowEscapeKey: false,
 			didOpen: () => {
+				// Ask before closing while AI is generating.
+				const elBtnClose = SweetAlert.getCloseButton();
+				const closePopup = elBtnClose.onclick;
+				elBtnClose.onclick = () => {
+					if ( ! lp_is_generating_course_data || confirm( lpData.i18n.confirm_close_ai ) ) {
+						closePopup();
+					}
+				};
+
 				popupSweetAlert = SweetAlert.getPopup();
 				// Click to show tomSelect style
 				popupSweetAlert.click();

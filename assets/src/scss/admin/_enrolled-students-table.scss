@@ -299,8 +299,11 @@
 	background: none;
 }
 
-.lp-course-student-counter {
+a:has(.lp-course-student-counter) {
 	margin-top: 10px;
+}
+
+.lp-course-student-counter {
 	display: inline-block;
 	height: 20px;
 	padding: 0 10px;
