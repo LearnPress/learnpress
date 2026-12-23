@@ -2,8 +2,8 @@
 Contributors: thimpress, tungnx89, nhamdv, nguyenlammanh, tunnhn, phonglq.foobla, thongta, kendy73, leehld
 Donate link:
 Tags: elearning, education, course, lms, learning management system
-Tested up to: 7.1
-Stable tag: 4.4.5
+Tested up to: 7.2
+Stable tag: 4.5.2
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -303,6 +303,20 @@ https://translate.wordpress.org/projects/wp-plugins/learnpress/
 13. Add-ons: Unlock endless possibilities with our add-ons from additional payment gateways to more managing course options. Tailor to your needs and easily scale as your site grow
 
 == Changelog ==
+
+= 4.5.2 (2026-12-23) =
+* New feature: notifications for students, instructors and admins (enrollment, course completion, quiz, comment reply, order complete) with bell, desktop alert, Profile tab, block, shortcode, widget and settings.
+* Add: REST API v2 (lp/v2) - authentication and courses.
+* Add: filters to customize AI prompts.
+* Update: Polylang - filter courses, lessons, quizzes, questions by language, support Course Builder.
+* Update: optimize courses query and background requests.
+* Update: UI/UX admin tabs and menu.
+* Fix: security.
+* Fix: wrong question order and course result with random quiz.
+* Fix: progress and curriculum icon not updated after submitting a quiz.
+* Fix: regular pages show course archive when Courses page is not assigned.
+* Fix: emails not sent when user logged in by token (app).
+* Fix: minor bugs.
 
 = 4.5.1 (2026-12-02) =
 * Fix: security.

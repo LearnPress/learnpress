@@ -8,34 +8,34 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-22T08:35:17+00:00\n"
-"Project-Id-Version: LearnPress 4.5.2-beta-2\n"
+"POT-Creation-Date: 2026-12-23T01:26:01+00:00\n"
+"Project-Id-Version: LearnPress 4.5.2\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/learnpress\n"
 "X-Domain: learnpress\n"
 "X-Generator: WP-CLI 3.0.1\n"
 
-#: assets/src/apps/js/admin/pages/tools/reset-data/course.js:118
+#: assets/js/dist/admin/pages/tools.min.js:118
 msgid "Reset Course Progress"
 msgstr ""
 
-#: assets/src/apps/js/admin/pages/tools/reset-data/course.js:120
+#: assets/js/dist/admin/pages/tools.min.js:120
 msgid "This action will reset course progress of all users who have enrolled."
 msgstr ""
 
-#: assets/src/apps/js/admin/pages/tools/reset-data/course.js:121
+#: assets/js/dist/admin/pages/tools.min.js:121
 msgid "Search results only show if courses have user data."
 msgstr ""
 
-#: assets/src/apps/js/admin/pages/tools/reset-data/course.js:124
+#: assets/js/dist/admin/pages/tools.min.js:124
 msgid "Search course by name"
 msgstr ""
 
-#: assets/src/apps/js/admin/pages/tools/reset-data/course.js:154
+#: assets/js/dist/admin/pages/tools.min.js:154
 #: inc/admin/meta-box/fields/payment-order.php:8
 msgid "ID"
 msgstr ""
 
-#: assets/src/apps/js/admin/pages/tools/reset-data/course.js:155
+#: assets/js/dist/admin/pages/tools.min.js:155
 #: assets/src/apps/js/blocks/course-elements/course-material/edit.js:17
 #: config/elementor/course/materials.php:66
 #: config/settings/profile.php:67
@@ -48,7 +48,7 @@ msgstr ""
 msgid "Name"
 msgstr ""
 
-#: assets/src/apps/js/admin/pages/tools/reset-data/course.js:156
+#: assets/js/dist/admin/pages/tools.min.js:156
 #: config/profile-tabs.php:68
 #: config/settings/open-ai-modal.php:46
 #: config/wp-menus.php:35
@@ -61,7 +61,7 @@ msgstr ""
 msgid "Students"
 msgstr ""
 
-#: assets/src/apps/js/admin/pages/tools/reset-data/course.js:185
+#: assets/js/dist/admin/pages/tools.min.js:185
 msgid "Reset now"
 msgstr ""
 
@@ -643,7 +643,7 @@ msgstr ""
 msgid "Display full content of Single Course, can not edit."
 msgstr ""
 
-#: assets/src/apps/js/frontend/modal/index.js:41
+#: assets/js/dist/frontend/quiz.min.js:41
 #: inc/class-lp-assets.php:181
 #: inc/lp-core-functions.php:2071
 #: inc/TemplateHooks/CourseBuilder/Course/BuilderEditCourseTemplate.php:579
@@ -653,7 +653,7 @@ msgstr ""
 msgid "OK"
 msgstr ""
 
-#: assets/src/apps/js/frontend/modal/index.js:44
+#: assets/js/dist/frontend/quiz.min.js:44
 #: assets/src/js/admin/student-notes.js:79
 #: inc/admin/settings/class-lp-settings-notifications.php:174
 #: inc/admin/views/meta-boxes/fields/date.php:56
@@ -685,17 +685,17 @@ msgstr ""
 msgid "Cancel"
 msgstr ""
 
-#: assets/src/apps/js/frontend/question-types/components/question-base/index.js:103
+#: assets/js/dist/frontend/quiz.min.js:103
 msgid "LP Error: can not set answers"
 msgstr ""
 
-#: assets/src/apps/js/frontend/question-types/components/question-base/index.js:157
+#: assets/js/dist/frontend/quiz.min.js:157
 msgid "The render function should be overwritten from the base."
 msgstr ""
 
-#: assets/src/apps/js/frontend/question-types/components/question-base/index.js:241
-#: assets/src/apps/js/frontend/question-types/components/questions/fill-in-blanks/index.js:81
-#: assets/src/apps/js/frontend/quiz/components/result/index.js:204
+#: assets/js/dist/frontend/quiz.min.js:241
+#: assets/js/dist/frontend/quiz.min.js:81
+#: assets/js/dist/frontend/quiz.min.js:204
 #: inc/TemplateHooks/Course/CourseAIAssistantTemplate.php:179
 #: inc/TemplateHooks/Learning/QuestionTemplate.php:806
 #: inc/TemplateHooks/Learning/QuestionTemplate.php:855
@@ -703,21 +703,21 @@ msgstr ""
 msgid "Correct"
 msgstr ""
 
-#: assets/src/apps/js/frontend/question-types/components/question-base/index.js:242
-#: assets/src/apps/js/frontend/question-types/components/questions/fill-in-blanks/index.js:82
+#: assets/js/dist/frontend/quiz.min.js:242
+#: assets/js/dist/frontend/quiz.min.js:82
 #: inc/TemplateHooks/Course/CourseAIAssistantTemplate.php:180
 #: inc/TemplateHooks/Learning/QuestionTemplate.php:806
 #: inc/TemplateHooks/Learning/QuestionTemplate.php:856
 msgid "Incorrect"
 msgstr ""
 
-#: assets/src/apps/js/frontend/question-types/components/question-base/index.js:246
+#: assets/js/dist/frontend/quiz.min.js:246
 #, js-format
 msgid "%d/%d point"
 msgstr ""
 
-#: assets/src/apps/js/frontend/question-types/components/questions/fill-in-blanks/index.js:79
-#: assets/src/apps/js/frontend/quiz/components/result/index.js:196
+#: assets/js/dist/frontend/quiz.min.js:79
+#: assets/js/dist/frontend/quiz.min.js:196
 #: inc/admin/views/meta-boxes/question/settings.php:21
 #: inc/admin/views/quiz/question-meta.php:28
 #: inc/TemplateHooks/Admin/AdminEditQuestionTemplate.php:175
@@ -726,22 +726,22 @@ msgstr ""
 msgid "Points"
 msgstr ""
 
-#: assets/src/apps/js/frontend/question-types/components/questions/fill-in-blanks/index.js:80
+#: assets/js/dist/frontend/quiz.min.js:80
 msgid "point"
 msgstr ""
 
-#: assets/src/apps/js/frontend/question-types/index.js:34
+#: assets/js/dist/frontend/quiz.min.js:34
 #, js-format
 msgid "Question <code>%s</code> invalid!"
 msgstr ""
 
-#: assets/src/apps/js/frontend/quiz/components/attempts/index.js:15
+#: assets/js/dist/frontend/quiz.min.js:15
 #: inc/TemplateHooks/UserItem/UserQuizTemplate.php:1320
 msgid "Last Attempt"
 msgstr ""
 
-#: assets/src/apps/js/frontend/quiz/components/attempts/index.js:21
-#: assets/src/apps/js/frontend/quiz/components/result/index.js:200
+#: assets/js/dist/frontend/quiz.min.js:21
+#: assets/js/dist/frontend/quiz.min.js:200
 #: config/course-builder/menus.php:55
 #: inc/admin/views/quiz/modal-choose-items.php:55
 #: inc/custom-post-types/question.php:284
@@ -757,8 +757,8 @@ msgstr ""
 msgid "Questions"
 msgstr ""
 
-#: assets/src/apps/js/frontend/quiz/components/attempts/index.js:22
-#: assets/src/apps/js/frontend/quiz/components/result/index.js:192
+#: assets/js/dist/frontend/quiz.min.js:22
+#: assets/js/dist/frontend/quiz.min.js:192
 #: inc/TemplateHooks/Profile/ProfileQuizzesTemplate.php:143
 #: inc/TemplateHooks/UserItem/UserQuizTemplate.php:959
 #: inc/TemplateHooks/UserItem/UserQuizTemplate.php:1330
@@ -766,19 +766,19 @@ msgstr ""
 msgid "Time spent"
 msgstr ""
 
-#: assets/src/apps/js/frontend/quiz/components/attempts/index.js:23
+#: assets/js/dist/frontend/quiz.min.js:23
 #: inc/TemplateHooks/UserItem/UserQuizTemplate.php:1334
 msgid "Marks"
 msgstr ""
 
-#: assets/src/apps/js/frontend/quiz/components/attempts/index.js:24
+#: assets/js/dist/frontend/quiz.min.js:24
 #: inc/TemplateHooks/UserItem/UserQuizTemplate.php:1338
 #: templates/single-course/sidebar/user-progress.php:93
 msgid "Passing grade"
 msgstr ""
 
-#: assets/src/apps/js/frontend/quiz/components/attempts/index.js:25
-#: assets/src/apps/js/frontend/quiz/components/buttons/index.js:300
+#: assets/js/dist/frontend/quiz.min.js:25
+#: assets/js/dist/frontend/quiz.min.js:300
 #: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:165
 #: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:184
 #: inc/TemplateHooks/Admin/AI/AdminEditWithAITemplate.php:480
@@ -792,18 +792,18 @@ msgstr ""
 msgid "Result"
 msgstr ""
 
-#: assets/src/apps/js/frontend/quiz/components/buttons/button-check.js:54
+#: assets/js/dist/frontend/quiz.min.js:54
 #: inc/TemplateHooks/UserItem/UserQuizTemplate.php:775
 msgid "Check answers"
 msgstr ""
 
-#: assets/src/apps/js/frontend/quiz/components/buttons/button-check.js:57
+#: assets/js/dist/frontend/quiz.min.js:57
 #: inc/TemplateHooks/UserItem/UserQuizTemplate.php:776
 msgid "You need to answer the question before checking the answer key."
 msgstr ""
 
-#: assets/src/apps/js/frontend/quiz/components/buttons/button-hint.js:22
-#: assets/src/apps/js/frontend/quiz/components/questions/question.js:223
+#: assets/js/dist/frontend/quiz.min.js:22
+#: assets/js/dist/frontend/quiz.min.js:223
 #: inc/admin/views/meta-boxes/question/settings.php:34
 #: inc/admin/views/quiz/question-meta.php:39
 #: inc/TemplateHooks/Admin/AdminEditQuestionTemplate.php:203
@@ -811,22 +811,22 @@ msgstr ""
 msgid "Hint"
 msgstr ""
 
-#: assets/src/apps/js/frontend/quiz/components/buttons/index.js:17
+#: assets/js/dist/frontend/quiz.min.js:17
 #: inc/TemplateHooks/UserItem/UserQuizTemplate.php:1088
 msgid "Are you sure you want to retake the quiz?"
 msgstr ""
 
-#: assets/src/apps/js/frontend/quiz/components/buttons/index.js:106
-#: assets/src/apps/js/frontend/quiz/components/status/index.js:55
+#: assets/js/dist/frontend/quiz.min.js:106
+#: assets/js/dist/frontend/quiz.min.js:55
 #: inc/TemplateHooks/UserItem/UserQuizTemplate.php:815
 msgid "Are you sure to submit the quiz?"
 msgstr ""
 
-#: assets/src/apps/js/frontend/quiz/components/buttons/index.js:160
+#: assets/js/dist/frontend/quiz.min.js:160
 msgid "Prev"
 msgstr ""
 
-#: assets/src/apps/js/frontend/quiz/components/buttons/index.js:204
+#: assets/js/dist/frontend/quiz.min.js:204
 #: inc/admin/views/setup/content.php:101
 #: inc/TemplateHooks/Admin/AI/AdminCreateCourseAITemplate.php:110
 #: inc/TemplateHooks/Admin/AI/AdminEditCourseCurriculumWithAITemplate.php:110
@@ -836,48 +836,48 @@ msgstr ""
 msgid "Next"
 msgstr ""
 
-#: assets/src/apps/js/frontend/quiz/components/buttons/index.js:268
+#: assets/js/dist/frontend/quiz.min.js:268
 #: inc/admin/views/meta-boxes/quiz/settings.php:64
 #: inc/TemplateHooks/UserItem/UserQuizTemplate.php:1065
 #: inc/TemplateHooks/UserItem/UserQuizTemplate.php:1087
 msgid "Retake"
 msgstr ""
 
-#: assets/src/apps/js/frontend/quiz/components/buttons/index.js:268
+#: assets/js/dist/frontend/quiz.min.js:268
 #: inc/TemplateHooks/UserItem/UserQuizTemplate.php:263
 msgid "Start"
 msgstr ""
 
-#: assets/src/apps/js/frontend/quiz/components/buttons/index.js:289
-#: assets/src/apps/js/frontend/quiz/components/status/index.js:116
+#: assets/js/dist/frontend/quiz.min.js:289
+#: assets/js/dist/frontend/quiz.min.js:116
 #: inc/TemplateHooks/UserItem/UserQuizTemplate.php:814
 #: inc/TemplateHooks/UserItem/UserQuizTemplate.php:825
 msgid "Finish Quiz"
 msgstr ""
 
-#: assets/src/apps/js/frontend/quiz/components/buttons/index.js:309
+#: assets/js/dist/frontend/quiz.min.js:309
 #: inc/admin/views/meta-boxes/quiz/settings.php:91
 #: inc/TemplateHooks/UserItem/UserQuizTemplate.php:1127
 msgid "Review"
 msgstr ""
 
-#: assets/src/apps/js/frontend/quiz/components/meta/index.js:20
+#: assets/js/dist/frontend/quiz.min.js:20
 #: inc/TemplateHooks/Learning/QuizTemplate.php:72
 #: templates/single-course/sidebar/user-time.php:41
 msgid "Duration:"
 msgstr ""
 
-#: assets/src/apps/js/frontend/quiz/components/meta/index.js:25
+#: assets/js/dist/frontend/quiz.min.js:25
 #: inc/TemplateHooks/Learning/QuizTemplate.php:76
 msgid "Passing grade:"
 msgstr ""
 
-#: assets/src/apps/js/frontend/quiz/components/meta/index.js:30
+#: assets/js/dist/frontend/quiz.min.js:30
 #: inc/TemplateHooks/Learning/QuizTemplate.php:80
 msgid "Questions:"
 msgstr ""
 
-#: assets/src/apps/js/frontend/quiz/components/questions/question.js:94
+#: assets/js/dist/frontend/quiz.min.js:94
 #: inc/admin/class-lp-admin-webhooks-table-list.php:68
 #: inc/admin/views/setup/steps/pages.php:72
 #: inc/Ajax/SampleDataAJAX.php:106
@@ -899,7 +899,7 @@ msgstr ""
 msgid "Edit"
 msgstr ""
 
-#: assets/src/apps/js/frontend/quiz/components/questions/question.js:202
+#: assets/js/dist/frontend/quiz.min.js:202
 #: inc/admin/views/meta-boxes/question/settings.php:39
 #: inc/admin/views/quiz/question-meta.php:50
 #: inc/TemplateHooks/Admin/AdminEditQuestionTemplate.php:231
@@ -907,7 +907,7 @@ msgstr ""
 msgid "Explanation"
 msgstr ""
 
-#: assets/src/apps/js/frontend/quiz/components/result/index.js:165
+#: assets/js/dist/frontend/quiz.min.js:165
 #: inc/course/lp-course-functions.php:943
 #: inc/lp-core-functions.php:1787
 #: inc/Models/UserItems/UserItemModel.php:632
@@ -920,7 +920,7 @@ msgstr ""
 msgid "Passed"
 msgstr ""
 
-#: assets/src/apps/js/frontend/quiz/components/result/index.js:167
+#: assets/js/dist/frontend/quiz.min.js:167
 #: inc/admin/views/statistics/orders.php:27
 #: inc/admin/views/statistics/users.php:27
 #: inc/course/lp-course-functions.php:946
@@ -937,43 +937,43 @@ msgstr ""
 msgid "Failed"
 msgstr ""
 
-#: assets/src/apps/js/frontend/quiz/components/result/index.js:174
+#: assets/js/dist/frontend/quiz.min.js:174
 #: inc/TemplateHooks/UserItem/UserQuizTemplate.php:988
 msgid "Your Result"
 msgstr ""
 
-#: assets/src/apps/js/frontend/quiz/components/result/index.js:208
+#: assets/js/dist/frontend/quiz.min.js:208
 #: inc/TemplateHooks/UserItem/UserQuizTemplate.php:966
 msgid "Wrong"
 msgstr ""
 
-#: assets/src/apps/js/frontend/quiz/components/result/index.js:212
+#: assets/js/dist/frontend/quiz.min.js:212
 #: inc/TemplateHooks/UserItem/UserQuizTemplate.php:967
 msgid "Skipped"
 msgstr ""
 
-#: assets/src/apps/js/frontend/quiz/components/result/index.js:217
+#: assets/js/dist/frontend/quiz.min.js:217
 #: inc/TemplateHooks/UserItem/UserQuizTemplate.php:970
 msgid "Minus points"
 msgstr ""
 
-#: assets/src/apps/js/frontend/quiz/components/status/index.js:93
+#: assets/js/dist/frontend/quiz.min.js:93
 #, js-format
 msgid "Question <span>%d to %d of %d</span>"
 msgstr ""
 
-#: assets/src/apps/js/frontend/quiz/components/status/index.js:95
-#: assets/src/apps/js/frontend/quiz/components/status/index.js:98
+#: assets/js/dist/frontend/quiz.min.js:95
+#: assets/js/dist/frontend/quiz.min.js:98
 #, js-format
 msgid "Question <span>%d of %d</span>"
 msgstr ""
 
-#: assets/src/apps/js/frontend/quiz/components/status/index.js:107
+#: assets/js/dist/frontend/quiz.min.js:107
 #, js-format
 msgid "Earned Point: %s"
 msgstr ""
 
-#: assets/src/apps/js/frontend/quiz/components/status/index.js:116
+#: assets/js/dist/frontend/quiz.min.js:116
 msgid "Submitting…"
 msgstr ""
 
@@ -3282,7 +3282,7 @@ msgid "Manage notification storage and automated cleanup"
 msgstr ""
 
 #: config/settings/notifications.php:165
-msgid "Auto-delete Expired Notifications"
+msgid "Auto-delete Expired Notifications (requires WP-Cron)"
 msgstr ""
 
 #: config/settings/notifications.php:170
@@ -3985,23 +3985,23 @@ msgid "Enable default fields"
 msgstr ""
 
 #: config/settings/profile.php:44
-#: inc/user/lp-user-functions.php:1357
 #: inc/user/lp-user-functions.php:1359
+#: inc/user/lp-user-functions.php:1361
 #: templates/profile/tabs/settings/basic-information.php:33
 msgid "First name"
 msgstr ""
 
 #: config/settings/profile.php:51
-#: inc/user/lp-user-functions.php:1370
 #: inc/user/lp-user-functions.php:1372
+#: inc/user/lp-user-functions.php:1374
 #: templates/profile/tabs/settings/basic-information.php:39
 msgid "Last name"
 msgstr ""
 
 #: config/settings/profile.php:58
 #: config/settings/profile.php:70
-#: inc/user/lp-user-functions.php:1383
 #: inc/user/lp-user-functions.php:1385
+#: inc/user/lp-user-functions.php:1387
 #: templates/profile/tabs/settings/basic-information.php:45
 msgid "Display name"
 msgstr ""
@@ -5580,13 +5580,13 @@ msgid "Review Course"
 msgstr ""
 
 #: inc/admin/settings/email-groups/class-lp-settings-enrolled-course-emails.php:28
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:318
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:319
 #: inc/WPGDPR/ExportPersonalData.php:165
 msgid "Enrolled Course"
 msgstr ""
 
 #: inc/admin/settings/email-groups/class-lp-settings-finished-course-emails.php:28
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:328
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:329
 #: inc/WPGDPR/ExportPersonalData.php:177
 msgid "Finished Course"
 msgstr ""
@@ -10331,8 +10331,8 @@ msgstr ""
 
 #: inc/Databases/class-lp-order-db.php:108
 #: inc/Databases/class-lp-order-db.php:142
-#: inc/Databases/class-lp-user-items-db.php:233
-#: inc/Databases/class-lp-user-items-db.php:566
+#: inc/Databases/class-lp-user-items-db.php:239
+#: inc/Databases/class-lp-user-items-db.php:572
 msgid "Invalid user!"
 msgstr ""
 
@@ -10382,7 +10382,7 @@ msgstr ""
 msgid "Invalid meta id!"
 msgstr ""
 
-#: inc/Databases/class-lp-user-items-db.php:82
+#: inc/Databases/class-lp-user-items-db.php:88
 msgid "Invalid user item id!"
 msgstr ""
 
@@ -13034,35 +13034,35 @@ msgstr ""
 msgid "Question not found in quiz"
 msgstr ""
 
-#: inc/Models/UserItems/UserCourseModel.php:1109
+#: inc/Models/UserItems/UserCourseModel.php:1123
 msgid "Course not exists!"
 msgstr ""
 
-#: inc/Models/UserItems/UserCourseModel.php:1126
+#: inc/Models/UserItems/UserCourseModel.php:1140
 msgid "You must complete all items in course"
 msgstr ""
 
-#: inc/Models/UserItems/UserCourseModel.php:1129
+#: inc/Models/UserItems/UserCourseModel.php:1143
 msgid "You must passed course"
 msgstr ""
 
-#: inc/Models/UserItems/UserCourseModel.php:1182
+#: inc/Models/UserItems/UserCourseModel.php:1196
 msgid "You can not retake this course!"
 msgstr ""
 
-#: inc/Models/UserItems/UserCourseModel.php:1271
+#: inc/Models/UserItems/UserCourseModel.php:1285
 msgid "User not exists!"
 msgstr ""
 
-#: inc/Models/UserItems/UserCourseModel.php:1275
+#: inc/Models/UserItems/UserCourseModel.php:1289
 msgid "You have not enroll this course!"
 msgstr ""
 
-#: inc/Models/UserItems/UserCourseModel.php:1279
+#: inc/Models/UserItems/UserCourseModel.php:1293
 msgid "You have finished this course!"
 msgstr ""
 
-#: inc/Models/UserItems/UserCourseModel.php:1283
+#: inc/Models/UserItems/UserCourseModel.php:1297
 msgid "Course was blocked by expire!"
 msgstr ""
 
@@ -13774,7 +13774,7 @@ msgstr ""
 
 #: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:244
 #: inc/rest-api/v1/frontend/class-lp-rest-users-controller.php:160
-#: inc/user/lp-user-functions.php:783
+#: inc/user/lp-user-functions.php:785
 msgid "The user is invalid"
 msgstr ""
 
@@ -13782,90 +13782,90 @@ msgstr ""
 msgid "The profile picture has been removed successfully"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:298
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:373
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:299
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:374
 #: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:455
 msgid "No user ID found!"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:303
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:378
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:304
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:379
 msgid "The user does not exist!"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:309
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:388
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:310
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:389
 msgid "You do not have permission to view this statistic!"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:317
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:318
 #: templates/profile/tabs/courses/general-statistic.php:26
 msgid "Total enrolled courses"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:322
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:323
 msgid "Total course is in progress"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:323
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:324
 #: inc/WPGDPR/ExportPersonalData.php:171
 msgid "Inprogress Course"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:327
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:328
 msgid "Total courses finished"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:332
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:333
 msgid "Total courses passed"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:333
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:334
 #: inc/WPGDPR/ExportPersonalData.php:183
 msgid "Passed Course"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:337
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:338
 msgid "Total courses failed"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:338
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:339
 #: inc/WPGDPR/ExportPersonalData.php:189
 msgid "Failed Course"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:397
 #: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:398
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:399
 #: inc/WPGDPR/ExportPersonalData.php:112
 msgid "Total Course"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:402
 #: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:403
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:404
 #: inc/WPGDPR/ExportPersonalData.php:118
 msgid "Published Course"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:407
 #: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:408
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:409
 #: inc/WPGDPR/ExportPersonalData.php:124
 msgid "Pending Course"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:412
 #: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:413
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:414
 #: inc/WPGDPR/ExportPersonalData.php:130
 msgid "Total Student"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:417
 #: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:418
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:419
 #: inc/WPGDPR/ExportPersonalData.php:136
 msgid "Student Completed"
 msgstr ""
 
-#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:422
 #: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:423
+#: inc/rest-api/v1/frontend/class-lp-rest-profile-controller.php:424
 #: inc/WPGDPR/ExportPersonalData.php:142
 msgid "Student In-progress"
 msgstr ""
@@ -16922,35 +16922,35 @@ msgstr ""
 msgid "quizzes"
 msgstr ""
 
-#: inc/user/lp-user-functions.php:178
+#: inc/user/lp-user-functions.php:179
 msgid "Want to become an instructor?"
 msgstr ""
 
-#: inc/user/lp-user-functions.php:788
+#: inc/user/lp-user-functions.php:790
 msgid "Enter the old password!"
 msgstr ""
 
-#: inc/user/lp-user-functions.php:793
+#: inc/user/lp-user-functions.php:795
 msgid "The old password is incorrect!"
 msgstr ""
 
-#: inc/user/lp-user-functions.php:800
+#: inc/user/lp-user-functions.php:802
 msgid "Incorrect confirmation password!"
 msgstr ""
 
-#: inc/user/lp-user-functions.php:1333
+#: inc/user/lp-user-functions.php:1335
 msgid "Facebook Profile"
 msgstr ""
 
-#: inc/user/lp-user-functions.php:1336
+#: inc/user/lp-user-functions.php:1338
 msgid "X Profile"
 msgstr ""
 
-#: inc/user/lp-user-functions.php:1339
+#: inc/user/lp-user-functions.php:1341
 msgid "Youtube Channel"
 msgstr ""
 
-#: inc/user/lp-user-functions.php:1342
+#: inc/user/lp-user-functions.php:1344
 msgid "Linkedin Profile"
 msgstr ""
 
