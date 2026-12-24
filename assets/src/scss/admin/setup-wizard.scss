@@ -143,12 +143,12 @@
             color: $cb-text-muted;
         }
 
-        &.is-enabled {
-            .lp-toggle-enable__track {
+        .lp-toggle-enable__input:checked {
+            ~ .lp-toggle-enable__track {
                 background: $cb-success;
             }
 
-            .lp-toggle-enable__label {
+            ~ .lp-toggle-enable__label {
                 color: $cb-success;
             }
         }

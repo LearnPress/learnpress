@@ -42,8 +42,8 @@
 		color: #50575e;
 	}
 
-	&.is-enabled {
-		.lp-toggle-enable__track {
+	.lp-toggle-enable__input:checked {
+		~ .lp-toggle-enable__track {
 			background: #28A746;
 
 			&::before {
@@ -51,7 +51,7 @@
 			}
 		}
 
-		.lp-toggle-enable__label {
+		~ .lp-toggle-enable__label {
 			color: #28A746;
 		}
 	}

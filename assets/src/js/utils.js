@@ -398,58 +398,29 @@ export const debounce = ( func, wait = 500 ) => {
 /**
  * Initialize lp-toggle-enable components.
  *
- * Finds all `.lp-toggle-enable` elements and wires up toggle behavior.
- * Reads initial state from `data-enabled` attribute ("true"/"false").
- * Calls `data-on-toggle` callback (if provided via options) on state change.
+ * The browser toggles the checkbox, CSS shows its `:checked` state.
+ * This only syncs the `is-enabled` class and the value with the checkbox, so running it more than once is safe.
  *
- * HTML structure:
- * <label class="lp-toggle-enable" data-enabled="true">
+ * HTML structure: AdminTemplate::html_toggle_enable()
+ * <label class="lp-toggle-enable">
  *   <input type="checkbox" class="lp-toggle-enable__input" />
  *   <span class="lp-toggle-enable__track"></span>
  * </label>
  *
- * @param {string}   selector CSS selector for toggle elements (default: '.lp-toggle-enable')
  * @param {Function} onToggle Optional callback( el, isEnabled ) called on state change
  * @since 4.4.5
- * @version 1.0.0
+ * @version 1.0.1
  */
-window.lpToggleEnableInit = 0;
 export const toggleEnable = ( onToggle = null ) => {
-	if ( window.lpToggleEnableInit ) {
-		return;
-	}
-	window.lpToggleEnableInit = 1;
-
-	const selector = '.lp-toggle-enable';
-
-	const updateUI = ( toggle, isEnabled ) => {
-		toggle.classList.toggle( 'is-enabled', isEnabled );
-		const input = toggle.querySelector( '.lp-toggle-enable__input' );
-		if ( input ) {
-			input.checked = isEnabled;
-			input.value = isEnabled ? '1' : '0';
-		}
-	};
-
-	// Delegate click handling via eventHandlers.
-	eventHandlers( 'click', [
+	eventHandlers( 'change', [
 		{
-			selector,
-			callBack: ( args ) => {
-				const { e, target } = args;
-				const toggle = target.closest( selector );
+			selector: '.lp-toggle-enable__input',
+			callBack: ( { target } ) => {
+				const toggle = target.closest( '.lp-toggle-enable' );
+				const isEnabled = target.checked;
 
-				if ( ! toggle || toggle.classList.contains( 'is-disabled' ) ) {
-					return;
-				}
-
-				// Keyboard: the click is on the input itself, cancelling it would restore its old checked state.
-				if ( ! target.matches( '.lp-toggle-enable__input' ) ) {
-					e.preventDefault();
-				}
-
-				const isEnabled = ! toggle.classList.contains( 'is-enabled' );
-				updateUI( toggle, isEnabled );
+				toggle.classList.toggle( 'is-enabled', isEnabled );
+				target.value = isEnabled ? '1' : '0';
 
 				if ( 'function' === typeof onToggle ) {
 					onToggle( toggle, isEnabled );
