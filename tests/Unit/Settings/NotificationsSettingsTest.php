@@ -173,4 +173,10 @@ class NotificationsSettingsTest extends BrainMonkeyTestCase {
 		$this->assertStringNotContainsString( 'disabled', $plain );
 		$this->assertStringNotContainsString( 'aria-label', $plain );
 	}
+
+	public function test_toggle_off_sends_1_after_it_is_checked(): void {
+		$off = AdminTemplate::html_toggle_enable( array( 'name' => 'a', 'value' => false ) );
+		$this->assertStringContainsString( 'value="1"', $off );
+		$this->assertStringNotContainsString( 'checked', $off );
+	}
 }

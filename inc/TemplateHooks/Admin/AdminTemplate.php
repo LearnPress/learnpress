@@ -204,13 +204,13 @@ class AdminTemplate {
 	 * @param array $data Toggle configuration. Accepts:
 	 *                    - classes: CSS classes for the input.
 	 *                    - name:    Input name attribute (default: 'lp_toggle_enable').
-	 *                    - value:   Current value (truthy/falsy).
+	 *                    - value:   Current state (truthy/falsy). The input always sends 1, only when it is checked.
 	 *                    - disabled:   Optional. True: the switch cannot be changed.
 	 *                    - aria_label: Optional. Accessible name of the input.
 	 *
 	 * @return string HTML markup for the toggle switch.
 	 * @since 4.4.5
-	 * @version 1.0.1
+	 * @version 1.0.2
 	 */
 	public static function html_toggle_enable( array $data = [] ): string {
 		$classes = $data['classes'] ?? '';
@@ -236,12 +236,11 @@ class AdminTemplate {
 			'input'        => sprintf(
 				'<input type="checkbox" class="lp-toggle-enable__input %s"
 				name="%s"
-				value="%s"
+				value="1"
 				data-info="%s"
 				%s%s/>',
 				esc_attr( $classes ),
 				esc_attr( $name ),
-				esc_attr( $value ),
 				esc_attr( Template::convert_data_to_json( $data ) ),
 				esc_attr( $checked ),
 				$attributes
