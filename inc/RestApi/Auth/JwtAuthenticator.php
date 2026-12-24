@@ -116,7 +116,7 @@ class JwtAuthenticator {
 	 * @return bool
 	 */
 	private function is_rest_request(): bool {
-		return '' !== $this->get_rest_route();
+		return '' !== self::get_rest_route();
 	}
 
 	/**
@@ -125,7 +125,7 @@ class JwtAuthenticator {
 	 * @return bool
 	 */
 	private function is_lp_v2_route(): bool {
-		$route = $this->get_rest_route();
+		$route = self::get_rest_route();
 
 		return strpos( $route, '/lp/v2' ) === 0;
 	}
@@ -136,7 +136,7 @@ class JwtAuthenticator {
 	 * @return bool
 	 */
 	private function is_token_route(): bool {
-		return self::ROUTE_TOKEN === $this->get_rest_route();
+		return self::ROUTE_TOKEN === self::get_rest_route();
 	}
 
 	/**
@@ -146,7 +146,7 @@ class JwtAuthenticator {
 	 *
 	 * @return string route with leading slash, e.g. '/lp/v2/courses', or '' when not a REST request
 	 */
-	private function get_rest_route(): string {
+	public static function get_rest_route(): string {
 		// Plain permalinks.
 		$route = (string) LP_Request::get_param( 'rest_route' );
 		if ( '' !== $route ) {
@@ -160,8 +160,10 @@ class JwtAuthenticator {
 		}
 
 		$rest_prefix = function_exists( 'rest_get_url_prefix' ) ? rest_get_url_prefix() : 'wp-json';
-		$pattern     = '#/' . preg_quote( $rest_prefix, '#' ) . '(/[^\?]*)#';
-		if ( preg_match( $pattern, $request_uri, $matches ) ) {
+		$pattern     = '#/' . preg_quote( $rest_prefix, '#' ) . '(/.*)#';
+		// Path only, decoded like WP does, so the query string can not fake a route.
+		$path = rawurldecode( explode( '?', $request_uri, 2 )[0] );
+		if ( preg_match( $pattern, $path, $matches ) ) {
 			return '/' . trim( $matches[1], '/' );
 		}
 

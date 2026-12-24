@@ -306,6 +306,7 @@ https://translate.wordpress.org/projects/wp-plugins/learnpress/
 
 = 4.5.3 (unreleased) =
 * Add: hook 'learn-press/user-items/completed-statuses' - item types can declare more statuses counted as completed.
+* Fix: security.
 
 = 4.5.2 (2026-12-23) =
 * New feature: notifications for students, instructors and admins (enrollment, course completion, quiz, comment reply, order complete) with bell, desktop alert, Profile tab, block, shortcode, widget and settings.

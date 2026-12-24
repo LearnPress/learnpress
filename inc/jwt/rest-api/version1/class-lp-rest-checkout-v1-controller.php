@@ -194,7 +194,8 @@ class LP_Jwt_Checkout_V1_Controller extends LP_REST_Jwt_Controller {
 			$checkout->payment_method_str = $payment_method_str;
 			$checkout->order_comment      = $notes;
 
-			$needs_payment = $cart->needs_payment();
+			// Security: the course price decides, a cart which is empty or can not be read must not skip the payment.
+			$needs_payment = ! $courseModel->is_free() || $cart->needs_payment();
 
 			if ( $needs_payment ) {
 				if ( ! $payment_method_str ) {
@@ -234,6 +235,13 @@ class LP_Jwt_Checkout_V1_Controller extends LP_REST_Jwt_Controller {
 			} else {
 				// Free course — complete the order directly. No external redirect.
 				$order_free = new LP_Order( $order_id );
+
+				// Security: free checkout must never complete a paid order.
+				if ( (float) $order_free->get_total() > 0 ) {
+					$cart->empty_cart();
+					throw new Exception( esc_html__( 'This order needs a payment.', 'learnpress' ) );
+				}
+
 				$order_free->payment_complete();
 				$payment_label = esc_html__( 'Free', 'learnpress' );
 			}
@@ -400,7 +408,8 @@ class LP_Jwt_Checkout_V1_Controller extends LP_REST_Jwt_Controller {
 		$existing_id = (int) get_user_meta( $user_id, self::AWAITING_META_KEY, true );
 		if ( $existing_id ) {
 			$existing = learn_press_get_order( $existing_id );
-			if ( $existing && $existing->has_status( array( 'pending', 'failed', 'cancelled' ) ) ) {
+			// Only pending: payment_complete() and PayPal capture do not accept a failed or cancelled order.
+			if ( $existing && $existing->has_status( array( 'pending' ) ) ) {
 				$contains_course = false;
 				foreach ( (array) $existing->get_items() as $oi ) {
 					if ( isset( $oi['course_id'] ) && (int) $oi['course_id'] === $course_id ) {
@@ -408,7 +417,10 @@ class LP_Jwt_Checkout_V1_Controller extends LP_REST_Jwt_Controller {
 						break;
 					}
 				}
-				if ( $contains_course ) {
+				// Order has another total (price changed, or paid order while checkout is free) must not be reused.
+				$cart_total = LearnPress::instance()->cart->calculate_totals()->total;
+				// Compare as string, like total is stored on DB: 19.99 * 1.2 is 23.987999999999996, stored as 23.988.
+				if ( $contains_course && (string) (float) $existing->get_total() === (string) (float) $cart_total ) {
 					// User may have switched payment method between attempts — sync it.
 					if ( $checkout->payment_method instanceof LP_Gateway_Abstract ) {
 						$existing->set_data( 'payment_method', $checkout->payment_method->get_id() );

@@ -1,5 +1,6 @@
 <?php
 
+use LearnPress\RestApi\Auth\JwtAuthenticator;
 use LearnPress\RestApi\Auth\JwtManager;
 use LP\Firebase\JWT\JWT;
 
@@ -224,24 +225,20 @@ class LP_Jwt_Public {
 			return $user_id;
 		}
 
-		$rest_prefix = trailingslashit( rest_get_url_prefix() );
-		$request_uri = esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ?? '' ) );
-		$plain_route = LP_Request::get_param( 'rest_route', '', 'text', 'get' );
-		if ( is_string( $plain_route ) && '' !== $plain_route ) {
-			$request_uri = '/' . $rest_prefix . ltrim( $plain_route, '/' );
-		}
+		// Route only, without query string. WP matches routes case-insensitively.
+		$route = strtolower( JwtAuthenticator::get_rest_route() );
 
 		/**
 		 * Only process REST requests.
 		 */
-		if ( strpos( $request_uri, $rest_prefix ) === false ) {
+		if ( '' === $route ) {
 			return $user_id;
 		}
 
 		/*
 		 * Skip the token endpoint itself to avoid double validation.
 		 */
-		if ( strpos( $request_uri, $rest_prefix . $this->namespace . '/token' ) !== false ) {
+		if ( preg_match( '#^/' . $this->namespace . '/token(/|$)#', $route ) ) {
 			return $user_id;
 		}
 
@@ -254,9 +251,9 @@ class LP_Jwt_Public {
 		}
 
 		/** Public LP endpoints that should not surface auth errors. */
-		$is_public_lp = (bool) ( strpos( $request_uri, '/courses' ) || strpos( $request_uri, '/reset-password' ) || strpos( $request_uri, '/course_category' ) || strpos( $request_uri, '/sections/' ) || strpos( $request_uri, '/section-items/' ) || strpos( $request_uri, '/users' ) );
+		$is_public_lp = (bool) preg_match( '#^/' . $this->namespace . '/(courses|course_category|sections|section-items|users)(/|$)#', $route );
 
-		$is_lp_api = strpos( $request_uri, $rest_prefix . $this->name . '/' ) !== false;
+		$is_lp_api = strpos( $route, '/' . $this->name . '/' ) === 0;
 
 		$token = $this->validate_token( false );
 

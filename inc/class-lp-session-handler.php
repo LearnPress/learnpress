@@ -137,10 +137,8 @@ class LP_Session_Handler {
 				$this->delete_session( $customer_id );
 			}
 
-			$this->_customer_id = $user_id;
 			// Data and expiration are still of the guest, load of the user, else save_data() overwrites session of the user.
-			$this->set_session_expiration( self::EXPIRE_TIME_USER );
-			$this->_data = $this->get_session_data();
+			$this->sync_customer();
 		}
 	}
 
@@ -196,18 +194,35 @@ class LP_Session_Handler {
 	}
 
 	/**
+	 * Switch session to the current user, if the user is only known after init().
+	 * Ex: application password is only accepted when WP handles the REST request, at init user is still guest.
+	 * Must call before read/write data, so both use the same key.
+	 *
+	 * @return void
+	 * @since 4.5.3
+	 * @version 1.0.0
+	 */
+	protected function sync_customer() {
+		$user_id = get_current_user_id();
+		if ( ! $user_id || (string) $user_id === $this->get_customer_id() ) {
+			return;
+		}
+
+		$this->_customer_id = $user_id;
+		$this->set_session_expiration( self::EXPIRE_TIME_USER );
+		$this->_data = (array) $this->get_session_by_customer_id( (string) $user_id );
+	}
+
+	/**
 	 * Get session data
 	 *
 	 * @return array
+	 * @version 1.0.1
 	 */
 	public function get_session_data(): array {
-		if ( is_user_logged_in() ) {
-			$customer_id = get_current_user_id();
-		} else {
-			$customer_id = $this->get_customer_id();
-		}
+		$this->sync_customer();
 
-		return (array) $this->get_session_by_customer_id( (string) $customer_id );
+		return (array) $this->get_session_by_customer_id( $this->get_customer_id() );
 	}
 
 	/**
@@ -394,6 +409,8 @@ class LP_Session_Handler {
 	 * @return mixed|null
 	 */
 	public function get( string $key, $default = null ) {
+		$this->sync_customer();
+
 		return isset( $this->_data[ $key ] ) ? LP_Helper::maybe_unserialize( $this->_data[ $key ] ) : $default;
 	}
 
@@ -405,6 +422,8 @@ class LP_Session_Handler {
 	 * @param bool $force_change
 	 */
 	public function set( string $key, $value, bool $force_change = false ) {
+		$this->sync_customer();
+
 		$this->_data[ sanitize_key( $key ) ] = maybe_serialize( $value );
 
 		if ( $force_change ) {
@@ -419,6 +438,8 @@ class LP_Session_Handler {
 	 * @param bool   $force_change
 	 */
 	public function remove( string $key, bool $force_change = false ) {
+		$this->sync_customer();
+
 		if ( ! array_key_exists( $key, $this->_data ) ) {
 			return;
 		}
