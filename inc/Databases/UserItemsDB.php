@@ -145,6 +145,49 @@ class UserItemsDB extends DataBase {
 	}
 
 	/**
+	 * Get SQL condition compare status of user item (alias table: ui).
+	 * Item types can declare more statuses counted as completed, via hook.
+	 *
+	 * @param string $status
+	 * @param string $item_type empty for all item types.
+	 *
+	 * @return string
+	 * @since 4.5.3
+	 * @version 1.0.0
+	 */
+	public static function sql_status_condition( string $status, string $item_type = '' ): string {
+		global $wpdb;
+
+		$condition = $wpdb->prepare( 'ui.status = %s', $status );
+
+		if ( LP_ITEM_COMPLETED === $status ) {
+			/**
+			 * Statuses counted as completed, besides 'completed'.
+			 *
+			 * @param array $statuses [ item_type => [ status, ... ] ], e.g. [ 'lp_assignment' => [ 'evaluated' ] ]
+			 *
+			 * @since 4.5.3
+			 */
+			$statuses_by_type = (array) apply_filters( 'learn-press/user-items/completed-statuses', [] );
+			foreach ( $statuses_by_type as $type => $statuses ) {
+				if ( '' !== $item_type && $item_type !== $type ) {
+					continue;
+				}
+
+				foreach ( (array) $statuses as $status_more ) {
+					$condition .= $wpdb->prepare( ' OR (ui.item_type = %s AND ui.status = %s)', $type, $status_more );
+				}
+			}
+		}
+
+		if ( '' !== $item_type ) {
+			$condition = "($condition)" . $wpdb->prepare( ' AND ui.item_type = %s', $item_type );
+		}
+
+		return $condition;
+	}
+
+	/**
 	 * Count items of user course by status and graduation.
 	 * Only count items currently assigned to the course's sections and having post_status = 'publish'.
 	 *
@@ -153,7 +196,7 @@ class UserItemsDB extends DataBase {
 	 * @return object|string|null
 	 * @throws Exception
 	 * @since 4.5.1
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	public function count_items_of_course_with_status( UserItemsFilter $filter ) {
 		if ( empty( $filter->parent_id ) ) {
@@ -168,7 +211,7 @@ class UserItemsDB extends DataBase {
 		$graduation_key = sanitize_key( $graduation_raw );
 
 		$only_fields   = [];
-		$only_fields[] = $this->wpdb->prepare( 'SUM(ui.status = %s) AS count_status', $status_raw );
+		$only_fields[] = 'SUM(' . self::sql_status_condition( $status_raw ) . ') AS count_status';
 
 		foreach ( $item_types as $item_type ) {
 			$item_type_safe = sanitize_key( (string) $item_type );
@@ -178,11 +221,7 @@ class UserItemsDB extends DataBase {
 
 			if ( '' !== $status_key ) {
 				$alias_status  = "{$item_type_safe}_status_{$status_key}";
-				$only_fields[] = $this->wpdb->prepare(
-					"SUM(ui.status = %s AND ui.item_type = %s) AS `{$alias_status}`",
-					$status_raw,
-					$item_type_safe
-				);
+				$only_fields[] = 'SUM(' . self::sql_status_condition( $status_raw, $item_type_safe ) . ") AS `{$alias_status}`";
 			}
 
 			if ( '' !== $graduation_key ) {

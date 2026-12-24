@@ -1,6 +1,7 @@
 <?php
 
 use LearnPress\Cache\LPCourseCache;
+use LearnPress\Databases\UserItemsDB;
 use LearnPress\Filters\UserItemsFilter;
 use LearnPress\Models\CourseModel;
 use LearnPress\Models\UserItems\UserCourseModel;
@@ -793,11 +794,11 @@ class LP_User_Items_DB extends LP_Database {
 		//$user_course = $this->get_last_user_course( $filter );
 
 		$query_count  = '';
-		$query_count .= $this->wpdb->prepare( 'SUM(ui.status = %s) AS count_status,', $filter->status );
+		$query_count .= 'SUM(' . UserItemsDB::sql_status_condition( (string) $filter->status ) . ') AS count_status,';
 
 		foreach ( $item_types as $item_type ) {
 			++$i;
-			$query_count .= $this->wpdb->prepare( 'SUM(ui.status = %s AND ui.item_type = %s) AS %s,', $filter->status, $item_type, $item_type . '_status_' . $filter->status );
+			$query_count .= 'SUM(' . UserItemsDB::sql_status_condition( (string) $filter->status, $item_type ) . ')' . $this->wpdb->prepare( ' AS %s,', $item_type . '_status_' . $filter->status );
 			$query_count .= $this->wpdb->prepare( 'SUM(ui.graduation = %s AND ui.item_type = %s) AS %s', $filter->graduation, $item_type, $item_type . '_graduation_' . $filter->graduation );
 
 			if ( $i < $count_item_types ) {
