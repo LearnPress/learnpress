@@ -161,6 +161,7 @@ Site-wide options for administrators. Implemented 2026-12-22 (plan Phase 6).
 |---|---|---|---|---|
 | Frontend Display & Navigation | Header Navigation Menu Bell | `noti_bell_menu` | `yes` | On: the primary menu has one bell. Off: it has none |
 | | Course Player Top-bar Bell | `noti_bell_course_player` | `no` | Bell in the course player header |
+| | Notification Sound | `noti_sound` | `yes` | Bell sound when the unread count rises (2026-12-24). Off: no sound, and the OS notification is silent |
 | Student Notifications (Learners) | Course Enrollment Confirmation | `noti_student_course_enrolled` | `yes` | `course_enrolled` to the student |
 | | Course Completion Congratulation | `noti_student_course_finished` | `yes` | `course_finished` to the student |
 | | Quiz Submission & Feedback | `noti_student_quiz_finished` | `yes` | `quiz_finished` to the student |

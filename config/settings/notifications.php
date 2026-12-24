@@ -33,7 +33,7 @@ return apply_filters(
 		array(
 			'title' => esc_html__( 'Frontend Display & Navigation', 'learnpress' ),
 			'type'  => 'title',
-			'desc'  => esc_html__( 'Configure notification bell placement for learners', 'learnpress' ),
+			'desc'  => esc_html__( 'Configure notification bell placement and sound', 'learnpress' ),
 		),
 		array(
 			'title'   => esc_html__( 'Header Navigation Menu Bell', 'learnpress' ),
@@ -52,6 +52,13 @@ return apply_filters(
 			'default' => 'no',
 			'type'    => 'checkbox',
 			'desc'    => esc_html__( 'Show a compact notification bell inside the course learning interface (focus mode) header.', 'learnpress' ),
+		),
+		array(
+			'title'   => esc_html__( 'Notification Sound', 'learnpress' ),
+			'id'      => 'noti_sound',
+			'default' => 'yes',
+			'type'    => 'checkbox',
+			'desc'    => esc_html__( 'Play a bell sound when a new notification arrives. Browsers allow sound only after the user has clicked or pressed a key on the page.', 'learnpress' ),
 		),
 		array(
 			'title' => esc_html__( 'Student Notifications (Learners)', 'learnpress' ),

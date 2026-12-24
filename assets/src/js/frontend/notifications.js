@@ -21,6 +21,7 @@ const POLL_MAX_BACKOFF = POLL_INTERVAL * 5;
 const REFRESH_MIN_GAP = 2000; // focus + visibilitychange fire together on tab return
 const LINK_READ_TIMEOUT = 1500; // max wait for mark-read before following an item link
 const OS_NOTIFICATION_TAG = 'lp-notifications'; // one OS notification at a time, across tabs
+const RUNG_COUNT_KEY = 'lp-notifications-rung'; // unread count the bell last rang for, shared by all tabs
 
 const ACTION_COUNT = 'notification_count';
 const ACTION_MARK_READ = 'notification_mark_read';
@@ -92,6 +93,8 @@ export class Notifications {
 		// Bumped by every mutation: a poll sent before it carries a pre-mutation count.
 		this.mutationSeq = 0;
 		this.permissionAsked = false;
+		this.soundOn = false; // setting `noti_sound`, sent with the count
+		this.audio = null;
 	}
 
 	init() {
@@ -123,6 +126,10 @@ export class Notifications {
 		lpUtils.eventHandlers( 'auxclick', [ { selector: selectors.elItemLink, callBack: this.onItemAuxClick.bind( this ) } ] );
 		// Not delegated: Escape may target document itself (no closest()).
 		document.addEventListener( 'keydown', ( e ) => this.onKeydown( e ) );
+		// Capture: a stopPropagation() elsewhere must not keep the sound locked.
+		[ 'click', 'keydown' ].forEach( ( type ) =>
+			document.addEventListener( type, () => this.unlockSound(), true )
+		);
 
 		document.addEventListener( 'visibilitychange', () => {
 			if ( 'visible' === document.visibilityState ) {
@@ -569,14 +576,19 @@ export class Notifications {
 	 * Mutation responses and polls both write here so late responses reconcile
 	 * instead of stacking optimistic deltas.
 	 *
-	 * @param {Object} data response data
+	 * @param {Object}  data   response data
+	 * @param {boolean} isPoll false: the user's own action changed the count, no tab may ring for it
 	 */
-	setCounts( data ) {
+	setCounts( data, isPoll = false ) {
 		if ( undefined !== data?.total ) {
 			this.totalCount = toInt( data.total );
 		}
 		this.unreadCount = toInt( data?.count );
 		this.syncBadges();
+		// A poll only lowers it (notifications were read): the next arrival must ring again.
+		if ( ! isPoll || this.getRungCount() > this.unreadCount ) {
+			this.setRungCount( this.unreadCount );
+		}
 	}
 
 	/**
@@ -600,13 +612,15 @@ export class Notifications {
 						this.schedulePoll( true );
 						return;
 					}
+					this.soundOn = !! data.sound;
 
 					// Skip if a mutation ran meanwhile: its response holds the fresher count, and
 					// this older one would look like a new arrival and reload the lists.
 					if ( mutationAtStart === this.mutationSeq ) {
 						const previous = this.unreadCount;
-						this.setCounts( data );
+						this.setCounts( data, true );
 						if ( null !== previous && this.unreadCount > previous ) {
+							this.ring();
 							this.showOSNotification( data.message );
 							if ( invalidate ) {
 								this.invalidateLists();
@@ -618,6 +632,63 @@ export class Notifications {
 				error: () => this.schedulePoll( true ),
 			}
 		);
+	}
+
+	// ---------------------------------------------------------------------
+	// Sound (Web Audio API, no audio file)
+	// ---------------------------------------------------------------------
+
+	/** Browsers keep audio suspended until a click or key press: start it inside that gesture. */
+	unlockSound() {
+		if ( ! this.soundOn || ! window.AudioContext || this.canRing() ) {
+			return;
+		}
+
+		this.audio = this.audio || new window.AudioContext();
+		this.audio.resume().catch( () => {} );
+	}
+
+	canRing() {
+		return this.soundOn && 'running' === this.audio?.state;
+	}
+
+	/** Ring once per new unread count, whatever the number of open tabs. */
+	ring() {
+		if ( ! this.canRing() || this.getRungCount() >= this.unreadCount ) {
+			return;
+		}
+
+		this.setRungCount( this.unreadCount );
+		// Two bell strikes: [ frequency in Hz, delay in seconds ].
+		[ [ 1319, 0 ], [ 1047, 0.18 ] ].forEach( ( [ frequency, delay ] ) => {
+			const start = this.audio.currentTime + delay;
+			const gain = this.audio.createGain();
+			gain.gain.setValueAtTime( 0.0001, start );
+			gain.gain.exponentialRampToValueAtTime( 0.25, start + 0.01 );
+			gain.gain.exponentialRampToValueAtTime( 0.0001, start + 0.9 );
+			gain.connect( this.audio.destination );
+
+			const oscillator = this.audio.createOscillator();
+			oscillator.frequency.value = frequency;
+			oscillator.connect( gain );
+			oscillator.start( start );
+			oscillator.stop( start + 0.9 );
+		} );
+	}
+
+	// localStorage throws when the browser blocks site data: each tab then rings on its own.
+	getRungCount() {
+		try {
+			return toInt( window.localStorage.getItem( RUNG_COUNT_KEY ) );
+		} catch ( e ) {
+			return 0;
+		}
+	}
+
+	setRungCount( count ) {
+		try {
+			window.localStorage.setItem( RUNG_COUNT_KEY, count );
+		} catch ( e ) {}
 	}
 
 	// ---------------------------------------------------------------------
@@ -650,7 +721,12 @@ export class Notifications {
 		}
 
 		try {
-			const notice = new Notification( message, { tag: OS_NOTIFICATION_TAG } );
+			// Sound off, or a bell already rang (here or in another tab).
+			const silent = ! this.soundOn || this.canRing() || this.getRungCount() >= this.unreadCount;
+			const notice = new Notification( message, { tag: OS_NOTIFICATION_TAG, silent } );
+			if ( ! silent ) {
+				this.setRungCount( this.unreadCount ); // The OS sound replaces the bell in every tab.
+			}
 			notice.onclick = () => {
 				window.focus();
 				notice.close();

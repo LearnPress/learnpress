@@ -1,13 +1,14 @@
 # Progress — notifications
 
-**Status:** 🟡 In progress — Phase 6 (settings tab, Steps 35-45) done; Steps 17, 22, 23, 25, 30 of earlier phases still open
+**Status:** 🟡 In progress — Phase 6 (settings tab, Steps 35-46) done; Steps 17, 22, 23, 25, 30 of earlier phases still open
 **Branch:** `noti`
 **Started:** 2026-12-02
-**Last updated:** 2026-12-22
+**Last updated:** 2026-12-24
 
 ## Resume here
 <!-- Rewritten at the end of every session. Read this first. -->
 - **Next action:** Step 30 with Step 25 (browser checks of the earlier phases), then Steps 22, 23, 17. Phase 6 needs no further work in LearnPress; the Announcement add-on must read `learn_press_noti_pro_*` (`yes`/`no`) before it sends.
+- **Uncommitted (2026-12-24):** Step 46, notification sound. To check on lp.local: hear the bell on a real notification, switch the option off, Safari. `.pot` not regenerated.
 - **Still open from earlier phases:** Steps 30, 25, 22, 23, 17 and review items #3, #5, #6, #8.
 - **Dev build:** `npm run start` started before 2026-12-22 does not know the entry `admin/settings-notifications`: restart it. With debug mode on, the settings page loads the unminified file.
 - **To check in a browser (2026-12-21):** run `npm run build`, allow notifications from the bell, switch to another tab, create a notification: an OS notification shows within about a minute (browsers may slow hidden timers); none shows while the page has focus.
@@ -41,6 +42,10 @@
 
 ## Log
 <!-- Newest first. One entry per session or step: what was done + how it was verified. Keep each entry ≤ 5 lines. -->
+- 2026-12-24 — Step 46 review fixes: a user's own action (mark unread) no longer rings other tabs; one sound per arrival between the bell and the OS notification, whichever tab polls first.
+  Verified: `node --test tests/Frontend/notifications.test.cjs` 43/43, `npm run build`. Not tried in a real browser.
+- 2026-12-24 — Step 46 (user): bell sound when the unread count rises, option `noti_sound` (default `yes`), two strikes made with Web Audio. Needs one click or key press on the page (browser rule); tabs share the last rung count in localStorage so only one rings.
+  Verified: NotificationAjaxTest, NotificationsSettingsTest, `node --test` 41/41, PHPCS, `npm run build`, built file in headless Chrome with a mocked count response. Not tried on lp.local.
 - 2026-12-22 — Review fixes: retention cleanup continues a minute later when rows remain, messages emptied with `DELETE` (IDs do not restart), admin filter renamed, replies keep their indent while the reply form is open, `.pot` regenerated.
   Verified: notification PHPUnit files, PHPCS, cron, filter and `DELETE` on lp.local (copied tables), reply form in the browser.
 - 2026-12-22 — Style of lesson comments (`_comments.scss`, inside `#learn-press-item-comments`) and fix of `LP_Page_Controller::edit_lesson_comment_links()`: the referer is used only right after a comment is submitted.

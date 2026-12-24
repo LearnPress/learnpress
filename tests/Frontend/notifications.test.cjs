@@ -724,6 +724,130 @@ test( 'OS notification: first bell click asks permission once', async ( t ) => {
 	assert.equal( asked.length, 1 );
 } );
 
+// Suspended until resume(), like a browser before a user gesture.
+const fakeAudio = ( win ) => {
+	const strikes = [];
+	const param = { setValueAtTime() {}, exponentialRampToValueAtTime() {} };
+	win.AudioContext = class {
+		state = 'suspended';
+		currentTime = 0;
+		resume() {
+			this.state = 'running';
+			return Promise.resolve();
+		}
+		createGain() {
+			return { gain: param, connect() {} };
+		}
+		createOscillator() {
+			return { frequency: {}, connect() {}, start: ( at ) => strikes.push( at ), stop() {} };
+		}
+	};
+	return strikes;
+};
+const counts = ( values, sound = true ) =>
+	values.map( ( count ) => ( { status: 'success', data: { count, message: 'm', sound } } ) );
+
+test( 'sound: rings when the count rises, after a click only, again after a read', async ( t ) => {
+	const { dom, lpNotifications } = setup( t, { html: BELL_HTML( 'a' ), responses: counts( [ 1, 2, 3, 2, 3 ] ) } );
+	const strikes = fakeAudio( dom.window );
+	const poll = async () => {
+		lpNotifications.refreshCount();
+		await flush();
+	};
+
+	lpNotifications.init();
+	await flush();
+	await poll(); // 2
+	assert.equal( strikes.length, 0, 'locked before a user gesture' );
+
+	click( dom.window.document.body );
+	await poll(); // 3
+	assert.equal( strikes.length, 2, 'one ring = two strikes' );
+	await poll(); // 2
+	assert.equal( strikes.length, 2, 'no ring when the count drops' );
+	await poll(); // 3
+	assert.equal( strikes.length, 4 );
+} );
+
+test( 'sound: silent when another tab already rang for this count', async ( t ) => {
+	const { dom, lpNotifications } = setup( t, { html: BELL_HTML( 'a' ), responses: counts( [ 1, 2 ] ) } );
+	const strikes = fakeAudio( dom.window );
+
+	lpNotifications.init();
+	await flush();
+	click( dom.window.document.body );
+	dom.window.localStorage.setItem( 'lp-notifications-rung', '2' );
+	lpNotifications.refreshCount();
+	await flush();
+	assert.equal( strikes.length, 0 );
+} );
+
+test( 'sound: marking unread in one tab does not ring another tab', async ( t ) => {
+	const { dom, lpNotifications } = setup( t, {
+		html: BELL_HTML( 'a' ),
+		responses: [ ...counts( [ 3 ] ), { status: 'success', data: { count: 4 } } ],
+	} );
+	const other = setup( t, { html: BELL_HTML( 'b' ), responses: counts( [ 3, 4, 5 ] ) } );
+	Object.defineProperty( other.dom.window, 'localStorage', { value: dom.window.localStorage } );
+	const strikes = fakeAudio( other.dom.window );
+
+	lpNotifications.init();
+	other.lpNotifications.init();
+	await flush();
+	click( other.dom.window.document.body );
+	dom.window.document.querySelector( '.lp-target' ).innerHTML = ITEMS( [ 1 ], false );
+	click( dom.window.document.querySelector( '.lp-notification-item__mark-unread' ) );
+	await flush();
+	assert.equal( lpNotifications.unreadCount, 4 );
+
+	other.lpNotifications.refreshCount(); // 4
+	await flush();
+	assert.equal( strikes.length, 0 );
+	other.lpNotifications.refreshCount(); // 5
+	await flush();
+	assert.equal( strikes.length, 2, 'a real arrival still rings' );
+} );
+
+test( 'sound: a locked tab plays the OS sound only when no tab rang, and then no tab rings', async ( t ) => {
+	const { FakeNotification, shown } = fakeNotification( 'granted' );
+	const { dom, lpNotifications } = setup( t, {
+		html: BELL_HTML( 'a' ),
+		responses: counts( [ 1, 2, 3 ] ),
+		globals: { Notification: FakeNotification },
+	} );
+	fakeAudio( dom.window );
+
+	lpNotifications.init();
+	await flush();
+	dom.window.localStorage.setItem( 'lp-notifications-rung', '2' ); // another tab rang
+	lpNotifications.refreshCount(); // 2
+	await flush();
+	assert.equal( shown[ 0 ].options.silent, true );
+
+	lpNotifications.refreshCount(); // 3
+	await flush();
+	assert.equal( shown[ 1 ].options.silent, false );
+	assert.equal( dom.window.localStorage.getItem( 'lp-notifications-rung' ), '3' );
+} );
+
+test( 'sound off: no ring and a silent OS notification', async ( t ) => {
+	const { FakeNotification, shown } = fakeNotification( 'granted' );
+	const { dom, lpNotifications } = setup( t, {
+		html: BELL_HTML( 'a' ),
+		responses: counts( [ 1, 2 ], false ),
+		globals: { Notification: FakeNotification },
+	} );
+	const strikes = fakeAudio( dom.window );
+
+	lpNotifications.init();
+	await flush();
+	click( dom.window.document.body );
+	lpNotifications.refreshCount();
+	await flush();
+	assert.equal( strikes.length, 0 );
+	assert.equal( shown[ 0 ].options.silent, true );
+} );
+
 const openWithItems = async ( t, items, extra = [] ) => {
 	const env = setup( t, {
 		html: BELL_HTML( 'a' ),

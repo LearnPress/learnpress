@@ -68,6 +68,7 @@ class NotificationAjax extends AbstractAjax {
 					),
 					(int) $counts['unread']
 				),
+				'sound'   => NotificationService::instance()->is_setting_on( 'noti_sound' ),
 			);
 		} catch ( Throwable $e ) {
 			$response->message = $e->getMessage();

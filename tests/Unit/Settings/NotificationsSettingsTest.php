@@ -105,6 +105,7 @@ class NotificationsSettingsTest extends BrainMonkeyTestCase {
 			array(
 				'noti_bell_menu'                  => 'yes',
 				'noti_bell_course_player'         => 'no',
+				'noti_sound'                      => 'yes',
 				'noti_student_course_enrolled'    => 'yes',
 				'noti_student_course_finished'    => 'yes',
 				'noti_student_quiz_finished'      => 'yes',
@@ -125,8 +126,8 @@ class NotificationsSettingsTest extends BrainMonkeyTestCase {
 		$html = $this->html( $this->tab() );
 
 		$this->assertSame( 4, substr_count( $html, '<section ' ) );
-		$this->assertSame( 12, substr_count( $html, 'lp-toggle-enable__input' ) );
-		$this->assertSame( 9, substr_count( $html, 'lp-toggle-enable is-enabled' ) );
+		$this->assertSame( 13, substr_count( $html, 'lp-toggle-enable__input' ) );
+		$this->assertSame( 10, substr_count( $html, 'lp-toggle-enable is-enabled' ) );
 		$this->assertSame( 2, substr_count( $html, ' disabled/>' ) );
 		$this->assertSame( 2, substr_count( $html, 'lp-settings-noti-row is-disabled' ) );
 		$this->assertStringContainsString( '<option value="90" selected>', $html );

@@ -74,6 +74,7 @@ class NotificationAjaxTest extends BrainMonkeyTestCase {
 		Functions\when( 'wp_check_invalid_utf8' )->returnArg( 1 );
 
 		$this->service = Mockery::mock( NotificationService::class );
+		$this->service->shouldReceive( 'is_setting_on' )->andReturn( true )->byDefault();
 		$this->set_singleton( NotificationService::class, 'instance', $this->service );
 	}
 
@@ -156,6 +157,18 @@ class NotificationAjaxTest extends BrainMonkeyTestCase {
 		( new NotificationAjax() )->notification_count();
 
 		$this->assertSame( 'You have 1 unread notification', $this->sent->data['message'] );
+	}
+
+	public function test_notification_count_sends_the_sound_setting(): void {
+		$this->service->shouldReceive( 'count_inbox' )->twice()->andReturn( array( 'total' => 3, 'unread' => 1 ) );
+		$this->service->shouldReceive( 'is_setting_on' )->twice()->with( 'noti_sound' )->andReturn( true, false );
+
+		$ajax = new NotificationAjax();
+		$ajax->notification_count();
+		$this->assertTrue( $this->sent->data['sound'] );
+
+		$ajax->notification_count();
+		$this->assertFalse( $this->sent->data['sound'] );
 	}
 
 	public function test_notification_mark_read_success_and_forged_id(): void {

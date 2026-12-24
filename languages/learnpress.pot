@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-23T07:59:05+00:00\n"
+"POT-Creation-Date: 2026-12-23T09:55:49+00:00\n"
 "Project-Id-Version: LearnPress 4.5.2\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/learnpress\n"
 "X-Domain: learnpress\n"
@@ -1943,7 +1943,7 @@ msgstr ""
 
 #: config/profile-tabs.php:101
 #: inc/jwt/rest-api/version1/class-lp-rest-users-v1-controller.php:128
-#: inc/TemplateHooks/CourseBuilder/Course/BuilderEditCourseTemplate.php:1209
+#: inc/TemplateHooks/CourseBuilder/Course/BuilderEditCourseTemplate.php:1210
 #: templates/checkout/account-login.php:29
 #: templates/checkout/account-login.php:30
 #: templates/checkout/account-register.php:31
@@ -4347,7 +4347,7 @@ msgstr ""
 #: inc/Models/WPTables/OrdersTable.php:38
 #: inc/TemplateHooks/Admin/AdminListStudentsEnrolled.php:565
 #: inc/TemplateHooks/Admin/AdminStatisticsReportTable.php:578
-#: inc/TemplateHooks/CourseBuilder/Course/BuilderEditCourseTemplate.php:1189
+#: inc/TemplateHooks/CourseBuilder/Course/BuilderEditCourseTemplate.php:1190
 #: inc/TemplateHooks/CourseBuilder/Course/BuilderListCoursesTemplate.php:159
 #: inc/TemplateHooks/CourseBuilder/Lesson/BuilderListLessonsTemplate.php:234
 #: inc/TemplateHooks/CourseBuilder/Question/BuilderEditQuestionTemplate.php:593
@@ -4526,10 +4526,10 @@ msgstr ""
 
 #: inc/admin/class-lp-admin-assets.php:220
 #: inc/admin/views/dashboard/plugin-status/html-results.php:36
-#: inc/Models/PostModel.php:658
+#: inc/Models/PostModel.php:662
 #: inc/TemplateHooks/Course/AdminEditCurriculumTemplate.php:520
-#: inc/TemplateHooks/CourseBuilder/Course/BuilderEditCourseTemplate.php:1147
-#: inc/TemplateHooks/CourseBuilder/Course/BuilderEditCourseTemplate.php:1191
+#: inc/TemplateHooks/CourseBuilder/Course/BuilderEditCourseTemplate.php:1148
+#: inc/TemplateHooks/CourseBuilder/Course/BuilderEditCourseTemplate.php:1192
 #: inc/TemplateHooks/CourseBuilder/Course/BuilderListCoursesTemplate.php:110
 #: inc/TemplateHooks/CourseBuilder/Question/BuilderEditQuestionTemplate.php:580
 #: inc/TemplateHooks/CourseBuilder/Quiz/BuilderEditQuizTemplate.php:575
@@ -4541,7 +4541,7 @@ msgstr ""
 #: inc/admin/views/statistics/orders.php:25
 #: inc/admin/views/statistics/overview.php:16
 #: inc/Models/OrderPostModel.php:100
-#: inc/Models/PostModel.php:668
+#: inc/Models/PostModel.php:672
 #: inc/order/class-lp-order.php:292
 #: inc/TemplateHooks/Course/AdminEditCurriculumTemplate.php:522
 #: inc/TemplateHooks/Profile/ProfileOrderTemplate.php:352
@@ -5303,7 +5303,7 @@ msgstr ""
 #: inc/TemplateHooks/CourseBuilder/BuilderPopupTemplate.php:77
 #: inc/TemplateHooks/CourseBuilder/BuilderPopupTemplate.php:96
 #: inc/TemplateHooks/CourseBuilder/Course/BuilderEditCourseTemplate.php:190
-#: inc/TemplateHooks/CourseBuilder/Course/BuilderEditCourseTemplate.php:1183
+#: inc/TemplateHooks/CourseBuilder/Course/BuilderEditCourseTemplate.php:1184
 #: inc/TemplateHooks/CourseBuilder/Course/BuilderListCoursesTemplate.php:462
 #: inc/TemplateHooks/CourseBuilder/Lesson/BuilderEditLessonTemplate.php:93
 #: inc/TemplateHooks/CourseBuilder/Lesson/BuilderEditLessonTemplate.php:126
@@ -8403,53 +8403,53 @@ msgstr ""
 msgid "Apply image successfully!"
 msgstr ""
 
-#: inc/Ajax/CourseBuilder/CBEditCourseAjax.php:58
+#: inc/Ajax/CourseBuilder/CBEditCourseAjax.php:57
 msgid "You are not allowed to edit courses"
 msgstr ""
 
-#: inc/Ajax/CourseBuilder/CBEditCourseAjax.php:105
+#: inc/Ajax/CourseBuilder/CBEditCourseAjax.php:104
 #: inc/Ajax/Order/RefundOrderAjax.php:48
 msgid "Invalid user."
 msgstr ""
 
-#: inc/Ajax/CourseBuilder/CBEditCourseAjax.php:109
+#: inc/Ajax/CourseBuilder/CBEditCourseAjax.php:108
 msgid "Course title is required."
 msgstr ""
 
-#: inc/Ajax/CourseBuilder/CBEditCourseAjax.php:121
+#: inc/Ajax/CourseBuilder/CBEditCourseAjax.php:120
 msgid "Invalid course status."
 msgstr ""
 
-#: inc/Ajax/CourseBuilder/CBEditCourseAjax.php:228
+#: inc/Ajax/CourseBuilder/CBEditCourseAjax.php:220
 msgid "Create course successfully!"
 msgstr ""
 
-#: inc/Ajax/CourseBuilder/CBEditCourseAjax.php:229
+#: inc/Ajax/CourseBuilder/CBEditCourseAjax.php:221
 msgid "Update course successfully!"
 msgstr ""
 
-#: inc/Ajax/CourseBuilder/CBEditCourseAjax.php:262
+#: inc/Ajax/CourseBuilder/CBEditCourseAjax.php:258
 #: inc/Ajax/SampleDataAJAX.php:67
 msgid "Invalid request."
 msgstr ""
 
-#: inc/Ajax/CourseBuilder/CBEditCourseAjax.php:278
+#: inc/Ajax/CourseBuilder/CBEditCourseAjax.php:274
 msgid "Duplicate course successfully. Redirecting...!"
 msgstr ""
 
-#: inc/Ajax/CourseBuilder/CBEditCourseAjax.php:287
+#: inc/Ajax/CourseBuilder/CBEditCourseAjax.php:283
 msgid "Update course status successfully!"
 msgstr ""
 
-#: inc/Ajax/CourseBuilder/CBEditCourseAjax.php:294
+#: inc/Ajax/CourseBuilder/CBEditCourseAjax.php:290
 msgid "Restore course successfully!"
 msgstr ""
 
-#: inc/Ajax/CourseBuilder/CBEditCourseAjax.php:299
+#: inc/Ajax/CourseBuilder/CBEditCourseAjax.php:295
 msgid "Course must be trashed before deleting."
 msgstr ""
 
-#: inc/Ajax/CourseBuilder/CBEditCourseAjax.php:302
+#: inc/Ajax/CourseBuilder/CBEditCourseAjax.php:298
 msgid "Delete course successfully!"
 msgstr ""
 
@@ -12194,8 +12194,8 @@ msgid "Cart page"
 msgstr ""
 
 #: inc/lp-core-functions.php:2153
-#: inc/TemplateHooks/CourseBuilder/Course/BuilderEditCourseTemplate.php:1270
-#: inc/TemplateHooks/CourseBuilder/Course/BuilderEditCourseTemplate.php:1293
+#: inc/TemplateHooks/CourseBuilder/Course/BuilderEditCourseTemplate.php:1274
+#: inc/TemplateHooks/CourseBuilder/Course/BuilderEditCourseTemplate.php:1297
 #: inc/TemplateHooks/CourseBuilder/CourseBuilderTemplate.php:681
 #: inc/TemplateHooks/CourseBuilder/Dashboard/BuilderDashboardTemplate.php:644
 #: inc/TemplateHooks/CourseBuilder/Lesson/BuilderListLessonsTemplate.php:46
@@ -12852,8 +12852,8 @@ msgid "Keys data invalid!"
 msgstr ""
 
 #: inc/Models/CourseSectionModel.php:317
-#: inc/Models/PostModel.php:292
-#: inc/Models/PostModel.php:530
+#: inc/Models/PostModel.php:296
+#: inc/Models/PostModel.php:534
 #: inc/Models/Question/QuestionAnswerModel.php:181
 #: inc/TemplateHooks/Admin/AdminEditQizTemplate.php:115
 #: inc/TemplateHooks/Admin/AdminEditQuestionTemplate.php:97
@@ -12904,7 +12904,7 @@ msgid "Highlighted text is required."
 msgstr ""
 
 #: inc/Models/OrderPostModel.php:112
-#: inc/Models/PostModel.php:662
+#: inc/Models/PostModel.php:666
 #: inc/order/class-lp-order.php:304
 #: inc/TemplateHooks/Course/AdminEditCurriculumTemplate.php:525
 #: inc/TemplateHooks/CourseBuilder/Course/BuilderListCoursesTemplate.php:115
@@ -12925,31 +12925,31 @@ msgstr ""
 msgid "Refunded"
 msgstr ""
 
-#: inc/Models/PostModel.php:276
-#: inc/Models/PostModel.php:324
+#: inc/Models/PostModel.php:280
+#: inc/Models/PostModel.php:328
 msgid "You do not have permission to create item."
 msgstr ""
 
-#: inc/Models/PostModel.php:337
+#: inc/Models/PostModel.php:341
 msgid "you do not have permission to edit this item."
 msgstr ""
 
-#: inc/Models/PostModel.php:372
+#: inc/Models/PostModel.php:376
 msgid "You do not have permission to delete this item."
 msgstr ""
 
-#: inc/Models/PostModel.php:660
+#: inc/Models/PostModel.php:664
 #: inc/TemplateHooks/Course/AdminEditCurriculumTemplate.php:524
-#: inc/TemplateHooks/CourseBuilder/Course/BuilderEditCourseTemplate.php:1146
-#: inc/TemplateHooks/CourseBuilder/Course/BuilderEditCourseTemplate.php:1192
+#: inc/TemplateHooks/CourseBuilder/Course/BuilderEditCourseTemplate.php:1147
+#: inc/TemplateHooks/CourseBuilder/Course/BuilderEditCourseTemplate.php:1193
 #: inc/TemplateHooks/CourseBuilder/Course/BuilderListCoursesTemplate.php:111
 #: inc/TemplateHooks/CourseBuilder/Course/BuilderListCoursesTemplate.php:367
 msgid "Scheduled"
 msgstr ""
 
-#: inc/Models/PostModel.php:664
+#: inc/Models/PostModel.php:668
 #: inc/TemplateHooks/Course/AdminEditCurriculumTemplate.php:521
-#: inc/TemplateHooks/CourseBuilder/Course/BuilderEditCourseTemplate.php:1153
+#: inc/TemplateHooks/CourseBuilder/Course/BuilderEditCourseTemplate.php:1154
 #: inc/TemplateHooks/CourseBuilder/Course/BuilderListCoursesTemplate.php:112
 #: inc/TemplateHooks/CourseBuilder/Course/BuilderListCoursesTemplate.php:464
 #: inc/TemplateHooks/CourseBuilder/Question/BuilderEditQuestionTemplate.php:582
@@ -12957,18 +12957,18 @@ msgstr ""
 msgid "Draft"
 msgstr ""
 
-#: inc/Models/PostModel.php:666
+#: inc/Models/PostModel.php:670
 #: inc/TemplateHooks/Course/AdminEditCurriculumTemplate.php:523
-#: inc/TemplateHooks/CourseBuilder/Course/BuilderEditCourseTemplate.php:1176
+#: inc/TemplateHooks/CourseBuilder/Course/BuilderEditCourseTemplate.php:1177
 #: inc/TemplateHooks/CourseBuilder/Course/BuilderListCoursesTemplate.php:114
 msgid "Private"
 msgstr ""
 
-#: inc/Models/PostModel.php:670
+#: inc/Models/PostModel.php:674
 msgid "Auto Draft"
 msgstr ""
 
-#: inc/Models/PostModel.php:672
+#: inc/Models/PostModel.php:676
 msgid "Protected"
 msgstr ""
 
@@ -16014,7 +16014,7 @@ msgstr ""
 msgid "Featured Image"
 msgstr ""
 
-#: inc/TemplateHooks/CourseBuilder/Course/BuilderEditCourseTemplate.php:1154
+#: inc/TemplateHooks/CourseBuilder/Course/BuilderEditCourseTemplate.php:1155
 #: inc/TemplateHooks/CourseBuilder/Course/BuilderListCoursesTemplate.php:113
 #: inc/TemplateHooks/CourseBuilder/Course/BuilderListCoursesTemplate.php:463
 msgid "Pending Review"
@@ -16028,19 +16028,19 @@ msgstr ""
 msgid "Published on"
 msgstr ""
 
-#: inc/TemplateHooks/CourseBuilder/Course/BuilderEditCourseTemplate.php:1174
+#: inc/TemplateHooks/CourseBuilder/Course/BuilderEditCourseTemplate.php:1175
 msgid "Public"
 msgstr ""
 
-#: inc/TemplateHooks/CourseBuilder/Course/BuilderEditCourseTemplate.php:1178
+#: inc/TemplateHooks/CourseBuilder/Course/BuilderEditCourseTemplate.php:1179
 msgid "Password protected"
 msgstr ""
 
-#: inc/TemplateHooks/CourseBuilder/Course/BuilderEditCourseTemplate.php:1200
+#: inc/TemplateHooks/CourseBuilder/Course/BuilderEditCourseTemplate.php:1201
 msgid "Visibility"
 msgstr ""
 
-#: inc/TemplateHooks/CourseBuilder/Course/BuilderEditCourseTemplate.php:1377
+#: inc/TemplateHooks/CourseBuilder/Course/BuilderEditCourseTemplate.php:1381
 msgid "Edit in popup"
 msgstr ""
 
