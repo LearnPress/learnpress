@@ -374,6 +374,24 @@ class QuestionPostFIBModelTest extends BrainMonkeyTestCase {
 		];
 	}
 
+	public function test_check_answer_filter_gets_question_id(): void {
+		$question     = $this->make_question( [] );
+		$question->ID = 7;
+		\Brain\Monkey\Filters\expectApplied( 'learn-press/question/fill-in-blank/check_answer' )
+			->once()
+			->with(
+				false,
+				[
+					'blank'       => [ 'id' => 'b1', 'fill' => 'a' ],
+					'user_fill'   => 'x',
+					'question_id' => 7,
+				]
+			)
+			->andReturn( true );
+
+		$this->assertTrue( $question->check_answer( [ 'id' => 'b1', 'fill' => 'a' ], 'x' ) );
+	}
+
 	private function editor_blank( string $id, string $fill ): string {
 		return '<span class="lp-question-fib-input" data-id="' . $id . '">' . $fill . '</span>';
 	}

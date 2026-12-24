@@ -466,7 +466,8 @@ class QuestionPostFIBModel extends QuestionPostModel {
 				}
 		}
 
-		$data = compact( 'blank', 'user_fill' );
+		$question_id = (int) $this->get_id();
+		$data        = compact( 'blank', 'user_fill', 'question_id' );
 
 		return apply_filters( 'learn-press/question/fill-in-blank/check_answer', $blank_correct, $data );
 	}
