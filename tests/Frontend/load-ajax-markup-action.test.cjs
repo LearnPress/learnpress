@@ -21,7 +21,7 @@ const loadAjaxSource = fs
 
 const attr = ( obj ) => JSON.stringify( obj ).replace( /"/g, '&quot;' );
 
-function setup( t, html ) {
+function setup( t, html, globals = {} ) {
 	const dom = new JSDOM( html, { url: 'http://localhost/?p=13&preview=true' } );
 	t.after( () => dom.window.close() );
 
@@ -54,6 +54,7 @@ function setup( t, html ) {
 		console: { log: () => {} },
 		MutationObserver: dom.window.MutationObserver,
 		setTimeout,
+		...globals,
 	};
 	context.globalThis = context;
 	vm.createContext( context );
@@ -106,6 +107,20 @@ test( 'pagination click ignores action from data-send markup', ( t ) => {
 	assert.equal( calls.length, 1 );
 	assert.equal( calls[ 0 ].options.body.get( 'lp-load-ajax' ), 'load_content_via_ajax' );
 	assert.equal( JSON.parse( calls[ 0 ].options.body.get( 'data' ) ).action, 'load_content_via_ajax' );
+} );
+
+test( 'pagination click in backend keeps the current query in URL', ( t ) => {
+	const lpDataAdmin = { user_id: 1, nonce: 'n', lpAjaxUrl: 'http://localhost/lp-ajax-handle/', urlParams: [] };
+	const payload = { args: { paged: 1, enableScrollToView: false } };
+	const { context } = setup(
+		t,
+		`<div class="lp-target" data-send="${ attr( payload ) }"><a class="page-numbers next" href="#">Next</a></div>`,
+		{ lpDataAdmin }
+	);
+
+	context.document.querySelector( 'a.page-numbers' ).click();
+
+	assert.equal( context.window.location.search, '?p=13&preview=true&paged=2' );
 } );
 
 test( 'getDataSetCurrent strips action', ( t ) => {

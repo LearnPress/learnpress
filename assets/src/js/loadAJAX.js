@@ -2,7 +2,7 @@
  * Load all you need via AJAX
  *
  * @since 4.2.5.7
- * @version 1.1.3
+ * @version 1.1.4
  */
 
 import * as lpUtils from 'lpAssetsJsPath/utils.js';
@@ -284,10 +284,12 @@ const lpAJAX = () => {
 				dataSend.args.enableUpdateParamsUrl
 			) {
 				lpSettings.urlParams.paged = dataSend.args.paged;
+				// Backend: urlParams has only some keys, so keep the current query (ex: page, tab).
+				const urlBase = 'undefined' !== typeof lpDataAdmin ? window.location.href : urlCurrent;
 				window.history.pushState(
 					{},
 					'',
-					lpUtils.lpAddQueryArgs( urlCurrent, lpSettings.urlParams )
+					lpUtils.lpAddQueryArgs( urlBase, lpSettings.urlParams )
 				);
 			}
 			// End.

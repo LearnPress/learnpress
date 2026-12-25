@@ -59,7 +59,7 @@ const addCoursesToOrder = () => {
 						return;
 					}
 
-					elSearchCoursesResult.innerHTML = renderSearchResult( courses );
+					elSearchCoursesResult.replaceChildren( ...renderSearchResult( courses ) );
 					const paginationHtml = renderPagination( paged, total_pages );
 					const searchNav = elModalSearchCourses.querySelector( '.search-nav' );
 					searchNav.innerHTML = paginationHtml;
@@ -246,22 +246,27 @@ const addCoursesToOrder = () => {
 	 * @param courses
 	 */
 	const renderSearchResult = ( courses ) => {
-		let html = '';
-
-		courses.forEach( ( course ) => {
+		return courses.map( ( course ) => {
 			const courseId = parseInt( course.ID );
-			const checked = courseIdsNewSelected.includes( courseId ) ? 'checked' : '';
+			// Title can be saved with HTML entities (ex: &amp;), decode in an inert document.
+			const title = new DOMParser().parseFromString( course.post_title, 'text/html' ).body.textContent;
 
-			html += `
-			<li class="lp-result-item" data-id="${ courseId }" data-type="lp_course" data-text="${ course.post_title }">
+			const elItem = document.createElement( 'li' );
+			elItem.className = 'lp-result-item';
+			elItem.innerHTML = `
 				<label>
-					<input type="checkbox" value="${ courseId }" name="selectedItems[]" ${ checked }>
-					<span class="lp-item-text">${ course.post_title } (#${ courseId })</span>
-				</label>
-			</li>`;
-		} );
+					<input type="checkbox" value="${ courseId }" name="selectedItems[]">
+					<span class="lp-item-text"></span>
+				</label>`;
+			// Security: title is user content, set via DOM, not via HTML string.
+			elItem.dataset.id = courseId;
+			elItem.dataset.type = 'lp_course';
+			elItem.dataset.text = title;
+			elItem.querySelector( 'input' ).checked = courseIdsNewSelected.includes( courseId );
+			elItem.querySelector( '.lp-item-text' ).textContent = `${ title } (#${ courseId })`;
 
-		return html;
+			return elItem;
+		} );
 	};
 
 	/**

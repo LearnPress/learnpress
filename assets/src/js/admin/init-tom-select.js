@@ -243,12 +243,6 @@ const searchUserOnListPost = () => {
 	}
 
 	const createSelectUserHtml = () => {
-		let defaultId = '';
-		const authorIdFilter = lpData.urlParams.author;
-		if ( authorIdFilter ) {
-			defaultId = JSON.stringify( authorIdFilter );
-		}
-
 		const dataStruct = {
 			urlApi: Api.admin.apiSearchUsers,
 			dataType: 'users',
@@ -266,17 +260,23 @@ const searchUserOnListPost = () => {
 			},
 		};
 
-		const dataStructJson = JSON.stringify( dataStruct );
+		// Security: set attributes via DOM, not via HTML string, values come from URL.
+		const elSelectUser = document.createElement( 'select' );
+		elSelectUser.id = 'author';
+		elSelectUser.name = 'author';
+		elSelectUser.className = 'select lp-tom-select';
+		elSelectUser.style.display = 'none';
+		elSelectUser.dataset.struct = JSON.stringify( dataStruct );
 
-		const htmlSelectUser =
-			`` +
-			`<select data-struct='${ dataStructJson }' style='display:none;' data-saved='${ defaultId }'
-					id="author" name="author" class="select lp-tom-select">` +
-			`</select>`;
+		// Only user ids, separated by commas.
+		const authorIdFilter = String( lpData.urlParams.author ?? '' );
+		if ( /^\d+(,\d+)*$/.test( authorIdFilter ) ) {
+			elSelectUser.dataset.saved = JSON.stringify( authorIdFilter );
+		}
 
 		const elInputSearch = elSearchPost.querySelector( 'input[name="s"]' );
 		if ( elInputSearch ) {
-			elInputSearch.insertAdjacentHTML( 'afterend', htmlSelectUser );
+			elInputSearch.after( elSelectUser );
 		}
 
 		// Remove input hide default of WP.

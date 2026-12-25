@@ -37,6 +37,28 @@ class LP_Admin_Assets extends LP_Abstract_Assets {
 	}
 
 	/**
+	 * Url params allowed to pass to admin scripts.
+	 *
+	 * @return array
+	 * @since 4.5.3
+	 * @version 1.0.0
+	 */
+	public static function get_url_params(): array {
+		$params = array_intersect_key(
+			lp_archive_skeleton_get_args(),
+			array_flip( array( 'author', 'lang', 'pll-current-lang' ) )
+		);
+
+		// Only user ids, separated by commas.
+		if ( isset( $params['author'] )
+			&& ( ! is_scalar( $params['author'] ) || ! preg_match( '/^\d+(,\d+)*$/D', (string) $params['author'] ) ) ) {
+			unset( $params['author'] );
+		}
+
+		return $params;
+	}
+
+	/**
 	 * Localize data for all page backend.
 	 *
 	 * @return array
@@ -68,7 +90,7 @@ class LP_Admin_Assets extends LP_Abstract_Assets {
 					&& current_user_can( 'activate_plugins' )
 					? wp_create_nonce( AddonsAjax::NONCE_ACTION ) : '',
 				'courses_url'              => learn_press_get_page_link( 'courses' ),
-				'urlParams'                => lp_archive_skeleton_get_args(),
+				'urlParams'                => self::get_url_params(),
 				'i18n'                     => array(
 					'select_page'      => esc_html__( 'Select page', 'learnpress' ),
 					'yes'              => esc_html__( 'Yes' ),
