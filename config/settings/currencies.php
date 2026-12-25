@@ -164,6 +164,7 @@ $currencies = [
 	'WST' => __( 'Samoan t&#x101;l&#x101;', 'learnpress' ),
 	'XAF' => __( 'Central African CFA franc', 'learnpress' ),
 	'XCD' => __( 'East Caribbean dollar', 'learnpress' ),
+	'XNO' => __( 'Nano', 'learnpress' ),
 	'XOF' => __( 'West African CFA franc', 'learnpress' ),
 	'XPF' => __( 'CFP franc', 'learnpress' ),
 	'YER' => __( 'Yemeni rial', 'learnpress' ),
