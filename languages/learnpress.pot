@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-23T09:55:49+00:00\n"
+"POT-Creation-Date: 2026-12-24T09:25:05+00:00\n"
 "Project-Id-Version: LearnPress 4.5.2\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/learnpress\n"
 "X-Domain: learnpress\n"
@@ -3174,7 +3174,7 @@ msgid "Frontend Display & Navigation"
 msgstr ""
 
 #: config/settings/notifications.php:36
-msgid "Configure notification bell placement for learners"
+msgid "Configure notification bell placement and sound"
 msgstr ""
 
 #: config/settings/notifications.php:39
@@ -3194,123 +3194,131 @@ msgid "Show a compact notification bell inside the course learning interface (fo
 msgstr ""
 
 #: config/settings/notifications.php:57
+msgid "Notification Sound"
+msgstr ""
+
+#: config/settings/notifications.php:61
+msgid "Play a bell sound when a new notification arrives. Browsers allow sound only after the user has clicked or pressed a key on the page."
+msgstr ""
+
+#: config/settings/notifications.php:64
 msgid "Student Notifications (Learners)"
 msgstr ""
 
-#: config/settings/notifications.php:59
+#: config/settings/notifications.php:66
 msgid "In-app alerts received by learners for course activities"
 msgstr ""
 
-#: config/settings/notifications.php:62
+#: config/settings/notifications.php:69
 msgid "Course Enrollment Confirmation"
 msgstr ""
 
-#: config/settings/notifications.php:66
+#: config/settings/notifications.php:73
 msgid "Notify students immediately when their enrollment in a course is approved or completed."
 msgstr ""
 
-#: config/settings/notifications.php:69
+#: config/settings/notifications.php:76
 msgid "Course Completion Congratulation"
 msgstr ""
 
-#: config/settings/notifications.php:73
+#: config/settings/notifications.php:80
 msgid "Celebrate student milestone with an in-app alert upon finishing all course items."
 msgstr ""
 
-#: config/settings/notifications.php:76
+#: config/settings/notifications.php:83
 msgid "Quiz Submission & Feedback"
 msgstr ""
 
-#: config/settings/notifications.php:80
+#: config/settings/notifications.php:87
 msgid "Send instant feedback notification after student finishes a quiz with grade summary."
 msgstr ""
 
-#: config/settings/notifications.php:83
+#: config/settings/notifications.php:90
 msgid "Discussion & Q&A Replies"
 msgstr ""
 
-#: config/settings/notifications.php:87
+#: config/settings/notifications.php:94
 msgid "Alert learners whenever an instructor or peer replies to their lesson questions."
 msgstr ""
 
-#: config/settings/notifications.php:90
+#: config/settings/notifications.php:97
 msgid "Instructor & Administrator Notifications"
 msgstr ""
 
-#: config/settings/notifications.php:92
+#: config/settings/notifications.php:99
 msgid "Keep instructors and admins updated on student progress and orders"
 msgstr ""
 
-#: config/settings/notifications.php:95
+#: config/settings/notifications.php:102
 msgid "New Student Enrolled (Instructor & Administrator)"
 msgstr ""
 
-#: config/settings/notifications.php:99
+#: config/settings/notifications.php:106
 msgid "Notify instructors and administrators whenever a new student enrolls in a course."
 msgstr ""
 
-#: config/settings/notifications.php:102
+#: config/settings/notifications.php:109
 msgid "Student Completed Course (Instructor & Administrator)"
 msgstr ""
 
-#: config/settings/notifications.php:106
+#: config/settings/notifications.php:113
 msgid "Notify instructors and administrators when a learner finishes all lessons and quizzes in a course."
 msgstr ""
 
-#: config/settings/notifications.php:109
+#: config/settings/notifications.php:116
 msgid "Student Submitted Quiz (Instructor & Administrator)"
 msgstr ""
 
-#: config/settings/notifications.php:113
+#: config/settings/notifications.php:120
 msgid "Notify instructors and administrators when a student submits an evaluation quiz for grading."
 msgstr ""
 
-#: config/settings/notifications.php:116
+#: config/settings/notifications.php:123
 msgid "New Completed Orders (Administrator)"
 msgstr ""
 
-#: config/settings/notifications.php:120
+#: config/settings/notifications.php:127
 msgid "Notify administrators in real-time when an order is completed or paid."
 msgstr ""
 
-#: config/settings/notifications.php:160
+#: config/settings/notifications.php:167
 msgid "Data Retention & Cleanup"
 msgstr ""
 
-#: config/settings/notifications.php:162
+#: config/settings/notifications.php:169
 msgid "Manage notification storage and automated cleanup"
 msgstr ""
 
-#: config/settings/notifications.php:165
+#: config/settings/notifications.php:172
 msgid "Auto-delete Expired Notifications (requires WP-Cron)"
 msgstr ""
 
-#: config/settings/notifications.php:170
+#: config/settings/notifications.php:177
 msgid "Older than 30 days"
 msgstr ""
 
-#: config/settings/notifications.php:171
+#: config/settings/notifications.php:178
 msgid "Older than 60 days"
 msgstr ""
 
-#: config/settings/notifications.php:172
+#: config/settings/notifications.php:179
 msgid "Older than 90 days (Recommended)"
 msgstr ""
 
-#: config/settings/notifications.php:173
+#: config/settings/notifications.php:180
 msgid "Older than 180 days"
 msgstr ""
 
-#: config/settings/notifications.php:174
+#: config/settings/notifications.php:181
 msgid "Older than 365 days"
 msgstr ""
 
-#: config/settings/notifications.php:175
+#: config/settings/notifications.php:182
 #: inc/TemplateHooks/UserItem/UserItemBaseTemplate.php:125
 msgid "Never"
 msgstr ""
 
-#: config/settings/notifications.php:177
+#: config/settings/notifications.php:184
 msgid "Automatically delete notifications older than the selected timeframe via daily background schedule."
 msgstr ""
 
@@ -5330,7 +5338,7 @@ msgstr ""
 #: inc/course/abstract-course.php:679
 #: inc/course/abstract-course.php:718
 #: inc/ExternalPlugin/Elementor/Widgets/Course/FilterCourseElementor.php:233
-#: inc/jwt/rest-api/version1/class-lp-rest-checkout-v1-controller.php:238
+#: inc/jwt/rest-api/version1/class-lp-rest-checkout-v1-controller.php:246
 #: inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php:1041
 #: inc/TemplateHooks/Admin/AdminAddonsPage.php:338
 #: inc/TemplateHooks/Admin/AdminAddonsPage.php:854
@@ -8315,8 +8323,8 @@ msgstr ""
 
 #: inc/Ajax/AI/AIAssistantAjax.php:76
 #: inc/Ajax/NoteAjax.php:103
-#: inc/Ajax/NotificationAjax.php:209
-#: inc/Ajax/NotificationAjax.php:233
+#: inc/Ajax/NotificationAjax.php:210
+#: inc/Ajax/NotificationAjax.php:234
 msgid "Invalid request data."
 msgstr ""
 
@@ -9024,31 +9032,31 @@ msgid_plural "You have %d unread notifications"
 msgstr[0] ""
 msgstr[1] ""
 
-#: inc/Ajax/NotificationAjax.php:115
+#: inc/Ajax/NotificationAjax.php:116
 msgid "Could not mark the notification as read."
 msgstr ""
 
-#: inc/Ajax/NotificationAjax.php:116
+#: inc/Ajax/NotificationAjax.php:117
 msgid "Could not mark the notification as unread."
 msgstr ""
 
-#: inc/Ajax/NotificationAjax.php:168
+#: inc/Ajax/NotificationAjax.php:169
 msgid "Could not delete the notification."
 msgstr ""
 
-#: inc/Ajax/NotificationAjax.php:197
+#: inc/Ajax/NotificationAjax.php:198
 msgid "You do not have permission to do this."
 msgstr ""
 
-#: inc/Ajax/NotificationAjax.php:213
+#: inc/Ajax/NotificationAjax.php:214
 msgid "Notifications deleted."
 msgstr ""
 
-#: inc/Ajax/NotificationAjax.php:250
+#: inc/Ajax/NotificationAjax.php:251
 msgid "Invalid notification."
 msgstr ""
 
-#: inc/Ajax/NotificationAjax.php:261
+#: inc/Ajax/NotificationAjax.php:262
 #: inc/TemplateHooks/Notification/NotificationTemplate.php:367
 #: inc/TemplateHooks/Notification/UserNotificationsTemplate.php:179
 msgid "Please log in."
@@ -10330,8 +10338,8 @@ msgstr ""
 
 #: inc/Databases/class-lp-order-db.php:108
 #: inc/Databases/class-lp-order-db.php:142
-#: inc/Databases/class-lp-user-items-db.php:239
-#: inc/Databases/class-lp-user-items-db.php:572
+#: inc/Databases/class-lp-user-items-db.php:240
+#: inc/Databases/class-lp-user-items-db.php:573
 msgid "Invalid user!"
 msgstr ""
 
@@ -10381,7 +10389,7 @@ msgstr ""
 msgid "Invalid meta id!"
 msgstr ""
 
-#: inc/Databases/class-lp-user-items-db.php:88
+#: inc/Databases/class-lp-user-items-db.php:89
 msgid "Invalid user item id!"
 msgstr ""
 
@@ -11214,122 +11222,126 @@ msgctxt "breadcrumb"
 msgid "Home"
 msgstr ""
 
-#: inc/jwt/includes/class-jwt-public.php:46
+#: inc/jwt/includes/class-jwt-public.php:47
 #: inc/RestApi/Controllers/AuthController.php:54
 msgid "The username of the user."
 msgstr ""
 
-#: inc/jwt/includes/class-jwt-public.php:52
+#: inc/jwt/includes/class-jwt-public.php:53
 msgid "The password of the user."
 msgstr ""
 
-#: inc/jwt/includes/class-jwt-public.php:87
+#: inc/jwt/includes/class-jwt-public.php:88
 msgid "JSON Web Token"
 msgstr ""
 
-#: inc/jwt/includes/class-jwt-public.php:91
+#: inc/jwt/includes/class-jwt-public.php:92
 msgid "JSON Web Token."
 msgstr ""
 
-#: inc/jwt/includes/class-jwt-public.php:96
+#: inc/jwt/includes/class-jwt-public.php:97
 msgid "The ID of the user."
 msgstr ""
 
-#: inc/jwt/includes/class-jwt-public.php:101
+#: inc/jwt/includes/class-jwt-public.php:102
 msgid "The username of the user"
 msgstr ""
 
-#: inc/jwt/includes/class-jwt-public.php:106
+#: inc/jwt/includes/class-jwt-public.php:107
 msgid "The email address of the user."
 msgstr ""
 
-#: inc/jwt/includes/class-jwt-public.php:157
-#: inc/jwt/includes/class-jwt-public.php:318
+#: inc/jwt/includes/class-jwt-public.php:158
+#: inc/jwt/includes/class-jwt-public.php:315
 msgid "LearnPress JWT is not configurated properly, please contact the admin"
 msgstr ""
 
-#: inc/jwt/includes/class-jwt-public.php:289
+#: inc/jwt/includes/class-jwt-public.php:286
 msgid "Authorization header not found."
 msgstr ""
 
-#: inc/jwt/includes/class-jwt-public.php:305
+#: inc/jwt/includes/class-jwt-public.php:302
 msgid "Authentication token is missing."
 msgstr ""
 
-#: inc/jwt/includes/class-jwt-public.php:333
+#: inc/jwt/includes/class-jwt-public.php:330
 msgid "The iss do not match with this server"
 msgstr ""
 
-#: inc/jwt/includes/class-jwt-public.php:344
+#: inc/jwt/includes/class-jwt-public.php:341
 msgid "User ID not found in the token"
 msgstr ""
 
-#: inc/jwt/includes/class-jwt-public.php:354
+#: inc/jwt/includes/class-jwt-public.php:351
 msgid "The token must have an expiration date."
 msgstr ""
 
-#: inc/jwt/includes/class-jwt-public.php:364
+#: inc/jwt/includes/class-jwt-public.php:361
 msgid "The token has expired."
 msgstr ""
 
-#: inc/jwt/includes/class-jwt-public.php:374
+#: inc/jwt/includes/class-jwt-public.php:371
 msgid "The access token was revoked."
 msgstr ""
 
-#: inc/jwt/includes/class-jwt-public.php:387
+#: inc/jwt/includes/class-jwt-public.php:384
 msgid "Valid access token."
 msgstr ""
 
 #: inc/jwt/rest-api/version1/class-lp-rest-checkout-v1-controller.php:167
-#: inc/jwt/rest-api/version1/class-lp-rest-checkout-v1-controller.php:279
+#: inc/jwt/rest-api/version1/class-lp-rest-checkout-v1-controller.php:287
 #: inc/Shortcodes/class-lp-shortcode-course-curriculum.php:48
 msgid "Invalid course."
 msgstr ""
 
 #: inc/jwt/rest-api/version1/class-lp-rest-checkout-v1-controller.php:173
-#: inc/jwt/rest-api/version1/class-lp-rest-checkout-v1-controller.php:285
+#: inc/jwt/rest-api/version1/class-lp-rest-checkout-v1-controller.php:293
 msgid "You are already enrolled in this course."
 msgstr ""
 
 #: inc/jwt/rest-api/version1/class-lp-rest-checkout-v1-controller.php:191
-#: inc/jwt/rest-api/version1/class-lp-rest-checkout-v1-controller.php:308
+#: inc/jwt/rest-api/version1/class-lp-rest-checkout-v1-controller.php:316
 msgid "Could not add the course to the cart."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-checkout-v1-controller.php:201
+#: inc/jwt/rest-api/version1/class-lp-rest-checkout-v1-controller.php:202
 msgid "No payment method selected."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-checkout-v1-controller.php:206
+#: inc/jwt/rest-api/version1/class-lp-rest-checkout-v1-controller.php:207
 msgid "Invalid payment method."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-checkout-v1-controller.php:252
+#: inc/jwt/rest-api/version1/class-lp-rest-checkout-v1-controller.php:242
+msgid "This order needs a payment."
+msgstr ""
+
+#: inc/jwt/rest-api/version1/class-lp-rest-checkout-v1-controller.php:260
 msgid "Order created."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-checkout-v1-controller.php:298
-#: inc/jwt/rest-api/version1/class-lp-rest-checkout-v1-controller.php:351
+#: inc/jwt/rest-api/version1/class-lp-rest-checkout-v1-controller.php:306
+#: inc/jwt/rest-api/version1/class-lp-rest-checkout-v1-controller.php:359
 msgid "PayPal is not enabled."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-checkout-v1-controller.php:346
+#: inc/jwt/rest-api/version1/class-lp-rest-checkout-v1-controller.php:354
 msgid "Missing paypal_order_id."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-checkout-v1-controller.php:359
+#: inc/jwt/rest-api/version1/class-lp-rest-checkout-v1-controller.php:367
 msgid "Could not resolve order."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-checkout-v1-controller.php:364
+#: inc/jwt/rest-api/version1/class-lp-rest-checkout-v1-controller.php:372
 msgid "You are not allowed to capture this order."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-checkout-v1-controller.php:369
+#: inc/jwt/rest-api/version1/class-lp-rest-checkout-v1-controller.php:377
 msgid "Could not capture PayPal payment."
 msgstr ""
 
-#: inc/jwt/rest-api/version1/class-lp-rest-checkout-v1-controller.php:376
+#: inc/jwt/rest-api/version1/class-lp-rest-checkout-v1-controller.php:384
 msgid "Payment captured."
 msgstr ""
 
