@@ -9,9 +9,7 @@ import * as lpUtils from 'lpAssetsJsPath/utils.js';
 
 // Handle general parameter in the Frontend and Backend
 let lpSettings = {};
-if ( 'undefined' !== typeof lpDataAdmin ) {
-	lpSettings = lpDataAdmin;
-} else if ( 'undefined' !== typeof lpData ) {
+if ( 'undefined' !== typeof lpData ) {
 	lpSettings = lpData;
 }
 // End Handle general parameter in the Frontend and Backend
@@ -284,8 +282,8 @@ const lpAJAX = () => {
 				dataSend.args.enableUpdateParamsUrl
 			) {
 				lpSettings.urlParams.paged = dataSend.args.paged;
-				// Backend: urlParams has only some keys, so keep the current query (ex: page, tab).
-				const urlBase = 'undefined' !== typeof lpDataAdmin ? window.location.href : urlCurrent;
+				// Backend (only it has current_screen): urlParams has only some keys, so keep the current query (ex: page, tab).
+				const urlBase = undefined !== lpSettings.current_screen ? window.location.href : urlCurrent;
 				window.history.pushState(
 					{},
 					'',

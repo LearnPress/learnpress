@@ -110,17 +110,29 @@ test( 'pagination click ignores action from data-send markup', ( t ) => {
 } );
 
 test( 'pagination click in backend keeps the current query in URL', ( t ) => {
-	const lpDataAdmin = { user_id: 1, nonce: 'n', lpAjaxUrl: 'http://localhost/lp-ajax-handle/', urlParams: [] };
+	const lpData = { user_id: 1, nonce: 'n', lpAjaxUrl: 'http://localhost/lp-ajax-handle/', urlParams: [], current_screen: '' };
 	const payload = { args: { paged: 1, enableScrollToView: false } };
 	const { context } = setup(
 		t,
 		`<div class="lp-target" data-send="${ attr( payload ) }"><a class="page-numbers next" href="#">Next</a></div>`,
-		{ lpDataAdmin }
+		{ lpData }
 	);
 
 	context.document.querySelector( 'a.page-numbers' ).click();
 
 	assert.equal( context.window.location.search, '?p=13&preview=true&paged=2' );
+} );
+
+test( 'pagination click in frontend uses only urlParams in URL', ( t ) => {
+	const payload = { args: { paged: 1, enableScrollToView: false } };
+	const { context } = setup(
+		t,
+		`<div class="lp-target" data-send="${ attr( payload ) }"><a class="page-numbers next" href="#">Next</a></div>`
+	);
+
+	context.document.querySelector( 'a.page-numbers' ).click();
+
+	assert.equal( context.window.location.search, '?paged=2' );
 } );
 
 test( 'getDataSetCurrent strips action', ( t ) => {
