@@ -175,7 +175,9 @@ class PrivateCourseAccessTest extends BrainMonkeyTestCase {
 			'lesson, not enrolled'      => array( true, 'lp_lesson', self::USER_ID, false, false, true ),
 			'lesson, guest'             => array( true, 'lp_lesson', 0, false, false, true ),
 			'lesson, can edit course'   => array( true, 'lp_lesson', self::USER_ID, false, true, false ),
-			'quiz, enrolled'            => array( true, 'lp_quiz', self::USER_ID, true, false, true ),
+			'quiz, enrolled'            => array( true, 'lp_quiz', self::USER_ID, true, false, false ),
+			'quiz, not enrolled'        => array( true, 'lp_quiz', self::USER_ID, false, false, true ),
+			'quiz, guest'               => array( true, 'lp_quiz', 0, false, false, true ),
 			'course, enrolled'          => array( true, 'lp_course', self::USER_ID, true, false, true ),
 			'no password, guest'        => array( false, 'lp_lesson', 0, false, false, false ),
 		);

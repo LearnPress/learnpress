@@ -1350,7 +1350,7 @@ class CourseModel {
 	 * Check password of course blocks the user from viewing item of course.
 	 * Enrolled user is not blocked: browser keeps only one password, so an item has its own password
 	 * can not be opened together with the password of course.
-	 * List materials of course and quiz (start, submit quiz) always need the password of course.
+	 * List materials of course always needs the password of course.
 	 *
 	 * @param string $item_type LP_COURSE_CPT to check content of course.
 	 * @param UserModel|false $userModel Current user.
@@ -1366,7 +1366,7 @@ class CourseModel {
 		}
 
 		if ( ! $userModel instanceof UserModel
-			|| in_array( $item_type, [ LP_COURSE_CPT, LP_QUIZ_CPT ], true ) ) {
+			|| LP_COURSE_CPT === $item_type ) {
 			return true;
 		}
 

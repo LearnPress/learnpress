@@ -107,10 +107,11 @@ class UserQuizAjaxTest extends BrainMonkeyTestCase {
 	/**
 	 * @param QuizPostModel|false|null $quiz null to create quiz mock
 	 * @param bool $no_enroll
+	 * @param bool $blocked blocked by password of course
 	 *
 	 * @return CourseModel|Mockery\MockInterface
 	 */
-	private function make_course( $quiz = null, bool $no_enroll = false ) {
+	private function make_course( $quiz = null, bool $no_enroll = false, bool $blocked = false ) {
 		if ( null === $quiz ) {
 			$quiz = $this->make_quiz();
 		}
@@ -119,6 +120,7 @@ class UserQuizAjaxTest extends BrainMonkeyTestCase {
 		$course->shouldReceive( 'get_id' )->andReturn( 30 );
 		$course->shouldReceive( 'get_item_model' )->with( 20, LP_QUIZ_CPT )->andReturn( $quiz );
 		$course->shouldReceive( 'has_no_enroll_requirement' )->andReturn( $no_enroll );
+		$course->shouldReceive( 'is_item_blocked_by_password' )->with( LP_QUIZ_CPT, Mockery::any() )->andReturn( $blocked );
 
 		return $course;
 	}
@@ -296,6 +298,15 @@ class UserQuizAjaxTest extends BrainMonkeyTestCase {
 
 		$this->assertSame( 'error', $this->sent->status );
 		$this->assertSame( 'The quiz is invalid', $this->sent->message );
+	}
+
+	public function test_error_when_blocked_by_password_of_course(): void {
+		$this->set_data( $this->valid_data() );
+
+		$this->make_ajax( [ 'course' => $this->make_course( null, false, true ) ] )->user_start_quiz();
+
+		$this->assertSame( 'error', $this->sent->status );
+		$this->assertSame( 'This content is password protected.', $this->sent->message );
 	}
 
 	public function test_error_when_password_protected(): void {

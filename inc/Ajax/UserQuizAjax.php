@@ -466,14 +466,13 @@ class UserQuizAjax extends AbstractAjax {
 			throw new Exception( esc_html__( 'The quiz is invalid', 'learnpress' ) );
 		}
 
-		foreach ( [ $quiz_id, $course_id ] as $post_id ) {
-			if ( post_password_required( $post_id ) ) {
-				throw new Exception( esc_html__( 'This content is password protected.', 'learnpress' ) );
-			}
-		}
-
 		$user_id   = get_current_user_id();
 		$userModel = UserModel::find( $user_id, true );
+
+		if ( post_password_required( $quiz_id )
+			|| $courseModel->is_item_blocked_by_password( LP_QUIZ_CPT, $userModel ) ) {
+			throw new Exception( esc_html__( 'This content is password protected.', 'learnpress' ) );
+		}
 
 		$context = [
 			'courseModel'     => $courseModel,

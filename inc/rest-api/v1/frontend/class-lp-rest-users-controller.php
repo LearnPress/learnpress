@@ -174,7 +174,7 @@ class LP_REST_Users_Controller extends LP_Abstract_REST_Controller {
 				throw new Exception( esc_html__( 'This content is password protected.', 'learnpress' ) );
 			}
 
-			if ( post_password_required( $course_id ) ) {
+			if ( $courseModel->is_item_blocked_by_password( LP_QUIZ_CPT, $userModel ) ) {
 				throw new Exception( esc_html__( 'This content is password protected.', 'learnpress' ) );
 			}
 
@@ -330,7 +330,7 @@ class LP_REST_Users_Controller extends LP_Abstract_REST_Controller {
 				throw new Exception( esc_html__( 'This content is password protected.', 'learnpress' ) );
 			}
 
-			if ( post_password_required( $course_id ) ) {
+			if ( $courseModel->is_item_blocked_by_password( LP_QUIZ_CPT, $userModel ) ) {
 				throw new Exception( esc_html__( 'This content is password protected.', 'learnpress' ) );
 			}
 
@@ -457,7 +457,7 @@ class LP_REST_Users_Controller extends LP_Abstract_REST_Controller {
 				throw new Exception( esc_html__( 'This content is password protected.', 'learnpress' ) );
 			}
 
-			if ( post_password_required( $course_id ) && ! current_user_can( 'edit_post', $course_id ) ) {
+			if ( $courseModel->is_item_blocked_by_password( LP_QUIZ_CPT, $userModel ) ) {
 				throw new Exception( esc_html__( 'This content is password protected.', 'learnpress' ) );
 			}
 
