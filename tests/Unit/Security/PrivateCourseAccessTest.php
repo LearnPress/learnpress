@@ -167,4 +167,85 @@ class PrivateCourseAccessTest extends BrainMonkeyTestCase {
 
 		$this->assertSame( '', $content->content );
 	}
+
+	public static function lesson_password_cases(): array {
+		return array(
+			// item id, item type, user id, total pages, files shown, table shown.
+			'course list, student'            => array( self::COURSE_ID, 'lp_course', self::USER_ID, 1, array( 'course-file', 'open-file' ), true ),
+			'course list, author'             => array( self::COURSE_ID, 'lp_course', self::AUTHOR_ID, 1, array( 'course-file', 'open-file', 'locked-file' ), true ),
+			'locked lesson, student'          => array( 21, 'lp_lesson', self::USER_ID, 1, array(), false ),
+			'locked lesson, has next page'    => array( 21, 'lp_lesson', self::USER_ID, 2, array(), true ),
+			'locked lesson, author'           => array( 21, 'lp_lesson', self::AUTHOR_ID, 1, array( 'locked-file' ), true ),
+		);
+	}
+
+	/**
+	 * Lesson 21 requires its own password, lesson 20 does not.
+	 *
+	 * @dataProvider lesson_password_cases
+	 */
+	public function test_hide_files_of_lesson_requires_password( int $item_id, string $item_type, int $user_id, int $total_pages, array $shown, bool $has_table ): void {
+		$user_course = Mockery::mock();
+		$user_course->shouldReceive( 'has_enrolled_or_finished' )->andReturn( true );
+		$this->stub_wp( array(), $user_course, $user_id );
+		Functions\when( 'post_password_required' )->alias( static fn( $id ) => 21 === $id );
+		Functions\when( 'get_the_title' )->justReturn( 'Lesson' );
+		Functions\when( 'esc_url_raw' )->returnArg( 1 );
+		Functions\when( 'wp_safe_remote_head' )->justReturn( array() );
+		Functions\when( 'is_wp_error' )->justReturn( false );
+
+		$course = Mockery::mock( CourseModel::class )->makePartial();
+		$course->shouldReceive( 'get_item_model' )->andReturn( (object) array( 'ID' => $item_id ) );
+		$course->ID          = self::COURSE_ID;
+		$course->post_status = 'publish';
+		$course->post_author = self::AUTHOR_ID;
+		$user                = $this->make_user( $user_id );
+		Functions\when( 'wp_cache_get' )->alias(
+			static function ( $key ) use ( $course, $user ) {
+				if ( false !== strpos( $key, 'courseModel/find' ) ) {
+					return $course;
+				}
+
+				return false !== strpos( $key, 'userModel/find' ) ? $user : false;
+			}
+		);
+
+		$files = array();
+		foreach ( array( array( self::COURSE_ID, 'lp_course', 'course-file' ), array( 20, 'lp_lesson', 'open-file' ), array( 21, 'lp_lesson', 'locked-file' ) ) as $file ) {
+			if ( self::COURSE_ID === $item_id || $item_id === $file[0] ) {
+				$files[] = (object) array(
+					'item_id'   => (string) $file[0],
+					'item_type' => $file[1],
+					'file_name' => $file[2],
+					'file_type' => 'txt',
+					'method'    => 'external',
+					'file_path' => 'https://example.com/' . $file[2],
+				);
+			}
+		}
+
+		$settings = Mockery::mock( 'alias:LP_Settings' );
+		$settings->shouldReceive( 'instance' )->andReturn( $settings );
+		$settings->shouldReceive( 'get_option' )->andReturn( -1 );
+		$material_db = Mockery::mock( 'alias:LP_Material_Files_DB' );
+		$material_db->shouldReceive( 'getInstance' )->andReturn( $material_db );
+		$material_db->shouldReceive( 'get_total' )->andReturn( 3 );
+		$material_db->shouldReceive( 'get_material_by_item_id' )->andReturn( $files );
+
+		$html = CourseMaterialTemplate::render_material_items(
+			array(
+				'course_id'   => self::COURSE_ID,
+				'item_id'     => $item_id,
+				'item_type'   => $item_type,
+				'paged'       => 1,
+				'per_page'    => -1,
+				'total_pages' => $total_pages,
+			)
+		)->content;
+
+		foreach ( array( 'course-file', 'open-file', 'locked-file' ) as $name ) {
+			$this->assertSame( in_array( $name, $shown, true ), false !== strpos( $html, $name ), "$name: $html" );
+		}
+		$this->assertSame( $has_table, false !== strpos( $html, '<table' ), $html );
+	}
 }

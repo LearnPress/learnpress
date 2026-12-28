@@ -134,10 +134,11 @@ class CourseMaterialTemplate {
 				}
 			}
 
-			$can_show = false;
-			if ( $userModel instanceof UserModel
+			$can_show           = false;
+			$is_author_or_admin = $userModel instanceof UserModel
 				&& ( $courseModel->check_user_is_author( $userModel )
-					|| user_can( $userModel->get_id(), ADMIN_ROLE ) ) ) {
+					|| user_can( $userModel->get_id(), ADMIN_ROLE ) );
+			if ( $is_author_or_admin ) {
 				$can_show = true;
 			} elseif ( ! $courseModel->get_post_model()->check_capabilities_read() ) {
 				// Course not public: enrolled or no enroll requirement is not enough.
@@ -176,9 +177,19 @@ class CourseMaterialTemplate {
 			} else {
 				$material_html = '';
 				foreach ( $material_files as $m ) {
+					// Lesson requires its own password: hide its files, on list of course too.
+					if ( LP_LESSON_CPT === $m->item_type && ! $is_author_or_admin
+						&& post_password_required( (int) $m->item_id )
+						&& ! current_user_can( 'edit_post', (int) $m->item_id ) ) {
+						continue;
+					}
+
 					$material_html .= self::material_item( $m, $args['item_id'], $item_type );
 				}
-				if ( $args['paged'] === 1 ) {
+				if ( '' === $material_html && $paged >= (int) ( $args['total_pages'] ?? 0 ) ) {
+					// All files are hidden and no next page, not show empty table.
+					$content->content = '';
+				} elseif ( $args['paged'] === 1 ) {
 					$sections         = array(
 						'wrap'           => '<div class="lp-list-material">',
 						'table_wrap'     => '<table class="course-material-table" >',
