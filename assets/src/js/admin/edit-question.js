@@ -28,6 +28,8 @@ const delaySave = ( elQuestionEditMain, kind, save ) => {
 	clearTimeout( timers[ kind ] );
 	timers[ kind ] = setTimeout( save, 700 );
 };
+// Last answers save of each question, the next one waits for it.
+const answersSaves = new WeakMap();
 // Fields of each question waiting to be saved.
 const pendingFields = new WeakMap();
 
@@ -627,61 +629,31 @@ export class EditQuestion {
 		const answerTitle = elQuestionAnswerTitleNewInput.value.trim();
 		elQuestionAnswerTitleInputNew.value = answerTitle;
 		elQuestionAnswerTitleNewInput.value = '';
-		const questionId = elQuestionEditMain.dataset.questionId;
 
-		// Append new answer (without question_answer_id => PHP inserts it)
-		const dataAnswers =
-			this.getDataAnswersConfig( elQuestionEditMain ) || [];
-		dataAnswers.push( {
-			question_id: questionId,
-			title: answerTitle,
-			value: '',
-			is_true: '',
-			order: dataAnswers.length + 1,
-		} );
+		this.saveAnswers(
+			elQuestionEditMain,
+			() => {
+				// Append new answer (without question_answer_id => PHP inserts it)
+				const dataAnswers = this.getDataAnswersFromInputs( elQuestionEditMain );
+				dataAnswers.push( {
+					question_id: elQuestionEditMain.dataset.questionId,
+					title: elQuestionAnswerTitleInputNew.value.trim() || answerTitle,
+					value: '',
+					is_true: '',
+					order: dataAnswers.length + 1,
+				} );
 
-		// Call ajax to update answers config with the new answer
-		const callBack = {
-			success: ( response ) => {
-				const { message, status, data } = response;
-
-				if ( status === 'success' ) {
-					const newQuestionAnswer =
-						data && data.new_question_answer
-							? data.new_question_answer
-							: dataAnswers[ dataAnswers.length - 1 ];
+				return dataAnswers;
+			},
+			{
+				success: ( data ) => {
 					elQuestionAnswerNew.dataset.answerId =
-						newQuestionAnswer.question_answer_id;
+						data.new_question_answer.question_answer_id;
 					lpUtils.lpSetLoadingEl( elQuestionAnswerNew, 0 );
-
-					// Set data lp-answers-config with the persisted answer
-					dataAnswers[ dataAnswers.length - 1 ] = newQuestionAnswer;
-					this.setDataAnswersConfig(
-						elQuestionEditMain,
-						dataAnswers
-					);
-				} else {
-					throw `Error: ${ message }`;
-				}
-
-				lpToastify.show( message, status );
-			},
-			error: ( error ) => {
-				elQuestionAnswerNew.remove();
-				lpToastify.show( error, 'error' );
-			},
-			completed: () => {},
-		};
-
-		const dataSend = {
-			action: 'update_question_answers_config',
-			question_id: questionId,
-			answers: dataAnswers,
-			args: {
-				id_url: idUrlHandle,
-			},
-		};
-		window.lpAJAXG.fetchAJAX( dataSend, callBack );
+				},
+				error: () => elQuestionAnswerNew.remove(),
+			}
+		);
 	}
 
 	// Check to enable or disable add new question button
@@ -735,107 +707,44 @@ export class EditQuestion {
 		);
 
 		delaySave( elQuestionEditMain, 'answer', () => {
-			const questionId = elQuestionEditMain.dataset.questionId;
-			const dataAnswers = this.getDataAnswersConfig( elQuestionEditMain );
-			const elAnswersConfig = elQuestionEditMain.querySelector(
-				`${ EditQuestion.selectors.elAnswersConfig }`
-			);
-
-			// For both radio and checkbox.
-			const dataAnswersOld = structuredClone( dataAnswers );
-
-			// Get position of answers
-			const elQuestionAnswerItems = elAnswersConfig.querySelectorAll(
-				`${ EditQuestion.selectors.elQuestionAnswerItem }:not(.clone)`
-			);
-			const answersPosition = {};
-			elQuestionAnswerItems.forEach( ( elQuestionAnswerItem, index ) => {
-				answersPosition[ elQuestionAnswerItem.dataset.answerId ] =
-					index + 1; // Start from 1
-			} );
-
-			//console.log( 'answersPosition', answersPosition );
-
-			dataAnswers.map( ( answer, k ) => {
-				const elQuestionAnswerItem = elQuestionEditMain.querySelector(
-					`${ EditQuestion.selectors.elQuestionAnswerItem }[data-answer-id="${ answer.question_answer_id }"]`
-				);
-				const elInputAnswerSetTrue = elQuestionAnswerItem.querySelector(
-					`${ EditQuestion.selectors.elInputAnswerSetTrue }`
-				);
-				const elInputAnswerTitle = elQuestionAnswerItem.querySelector(
-					`${ EditQuestion.selectors.elQuestionAnswerTitleInput }`
-				);
-
-				// Set title
-				if ( elInputAnswerTitle ) {
-					answer.title = elInputAnswerTitle.value.trim();
-				}
-
-				// Set true answer
-				if ( elInputAnswerSetTrue ) {
-					if ( elInputAnswerSetTrue.checked ) {
-						answer.is_true = 'yes';
-					} else {
-						answer.is_true = '';
-					}
-				}
-
-				// Set position
-				if ( answersPosition[ answer.question_answer_id ] ) {
-					answer.order = answersPosition[ answer.question_answer_id ];
-				}
-
-				return answer;
-			} );
-
-			//console.log( dataAnswers );
-
 			lpUtils.lpSetLoadingEl( elQuestionAnswerItem, 1 );
 
-			// Call ajax to update answers config
-			const callBack = {
-				success: ( response ) => {
-					const { message, status } = response;
-
-					if ( status === 'success' ) {
-					} else {
-						throw `Error: ${ message }`;
-					}
-
-					lpToastify.show( message, status );
+			let dataAnswersOld;
+			let dataAnswers;
+			this.saveAnswers(
+				elQuestionEditMain,
+				() => {
+					dataAnswersOld = this.getDataAnswersConfig( elQuestionEditMain );
+					dataAnswers = this.getDataAnswersFromInputs( elQuestionEditMain );
+					return dataAnswers;
 				},
-				error: ( error ) => {
-					// rollback changes to old data
-					dataAnswersOld.forEach( ( answer ) => {
-						const elAnswerItem = elQuestionEditMain.querySelector(
-							`${ EditQuestion.selectors.elQuestionAnswerItem }[data-answer-id="${ answer.question_answer_id }"]`
-						);
-						const inputAnswerSetTrue = elAnswerItem.querySelector(
-							`${ EditQuestion.selectors.elInputAnswerSetTrue }`
-						);
-						if ( answer.is_true === 'yes' ) {
-							inputAnswerSetTrue.checked = true;
+				{
+					error: () => {
+						const getCorrects = ( answers ) =>
+							answers.map( ( { is_true } ) => is_true ).join();
+						// Chosen again while saving, a newer save will send it.
+						if (
+							getCorrects( dataAnswers ) !==
+							getCorrects( this.getDataAnswersFromInputs( elQuestionEditMain ) )
+						) {
+							return;
 						}
 
-						return answer;
-					} );
-					lpToastify.show( error, 'error' );
-				},
-				completed: () => {
-					lpUtils.lpSetLoadingEl( elQuestionAnswerItem, 0 );
-				},
-			};
-
-			const dataSend = {
-				action: 'update_question_answers_config',
-				question_id: questionId,
-				answers: dataAnswers,
-				args: {
-					id_url: idUrlHandle,
-				},
-			};
-			window.lpAJAXG.fetchAJAX( dataSend, callBack );
+						// Rollback correct answers, for both radio and checkbox.
+						dataAnswersOld.forEach( ( answer ) => {
+							const elInputAnswerSetTrue = elQuestionEditMain.querySelector(
+								`${ EditQuestion.selectors.elQuestionAnswerItem }[data-answer-id="${ answer.question_answer_id }"] ${ EditQuestion.selectors.elInputAnswerSetTrue }`
+							);
+							// Sorting choice has no input to choose the correct answer.
+							if ( elInputAnswerSetTrue ) {
+								elInputAnswerSetTrue.checked = answer.is_true === 'yes';
+							}
+						} );
+					},
+					completed: () =>
+						lpUtils.lpSetLoadingEl( elQuestionAnswerItem, 0 ),
+				}
+			);
 		} );
 	}
 
@@ -921,47 +830,23 @@ export class EditQuestion {
 			reverseButtons: true,
 		} ).then( ( result ) => {
 			if ( result.isConfirmed ) {
-				const dataAnswers = this.getDataAnswersConfig( elQuestionEditMain );
-				if ( ! Array.isArray( dataAnswers ) ) {
-					return;
-				}
-				const updatedAnswers = dataAnswers.filter(
-					( answer ) => String( answer.question_answer_id ) !== String( questionAnswerId )
-				);
 				lpUtils.lpSetLoadingEl( elQuestionAnswerItem, 1 );
 
-				// Call ajax to delete item from section
-				const callBack = {
-					success: ( response ) => {
-						const { message, status } = response;
-
-						lpToastify.show( message, status );
-
-						if ( status === 'success' ) {
-							elQuestionAnswerItem.remove();
-							this.setDataAnswersConfig(
-								elQuestionEditMain,
-								updatedAnswers
-							);
-						}
-					},
-					error: ( error ) => {
-						lpToastify.show( error, 'error' );
-					},
-					completed: () => {
-						lpUtils.lpSetLoadingEl( elQuestionAnswerItem, 0 );
-					},
-				};
-
-				const dataSend = {
-					action: 'update_question_answers_config',
-					question_id: questionId,
-					answers: updatedAnswers,
-					args: {
-						id_url: idUrlHandle,
-					},
-				};
-				window.lpAJAXG.fetchAJAX( dataSend, callBack );
+				this.saveAnswers(
+					elQuestionEditMain,
+					// Read the id here, an answer just added has it only after its save.
+					() =>
+						this.getDataAnswersFromInputs( elQuestionEditMain ).filter(
+							( answer ) =>
+								String( answer.question_answer_id ) !==
+								elQuestionAnswerItem.dataset.answerId
+						),
+					{
+						success: () => elQuestionAnswerItem.remove(),
+						completed: () =>
+							lpUtils.lpSetLoadingEl( elQuestionAnswerItem, 0 ),
+					}
+				);
 			}
 		} );
 	}
@@ -989,6 +874,106 @@ export class EditQuestion {
 		return dataAnswers;
 	}
 
+	/**
+	 * Save answers of a question, one request at a time.
+	 * PHP deletes the answers missing in the list, so a list must be built after the previous save is done.
+	 *
+	 * @param {HTMLElement} elQuestionEditMain
+	 * @param {Function}    getAnswers         Return the list to send.
+	 * @param {Object}      callBack           success( data ), error(), completed()
+	 */
+	saveAnswers( elQuestionEditMain, getAnswers, callBack ) {
+		const save = () =>
+			new Promise( ( resolve ) => {
+				const answers = getAnswers();
+
+				window.lpAJAXG.fetchAJAX(
+					{
+						action: 'update_question_answers_config',
+						question_id: elQuestionEditMain.dataset.questionId,
+						answers,
+						args: {
+							id_url: idUrlHandle,
+						},
+					},
+					{
+						success: ( { message, status, data } ) => {
+							if ( status !== 'success' ) {
+								throw `Error: ${ message }`;
+							}
+
+							// The new answer is always the last one.
+							if ( data?.new_question_answer ) {
+								answers[ answers.length - 1 ] = data.new_question_answer;
+							}
+
+							this.setDataAnswersConfig( elQuestionEditMain, answers );
+							callBack.success?.( data );
+							lpToastify.show( message, status );
+						},
+						error: ( error ) => {
+							callBack.error?.();
+							lpToastify.show( error, 'error' );
+						},
+						completed: () => {
+							callBack.completed?.();
+							resolve();
+						},
+					}
+				);
+			} );
+
+		answersSaves.set(
+			elQuestionEditMain,
+			( answersSaves.get( elQuestionEditMain ) || Promise.resolve() )
+				.then( save )
+				.catch( ( error ) => lpToastify.show( error, 'error' ) )
+		);
+	}
+
+	// Get data answers config with the title, correct answer and order currently shown.
+	getDataAnswersFromInputs( elQuestionEditMain ) {
+		const dataAnswers = this.getDataAnswersConfig( elQuestionEditMain );
+		if ( ! Array.isArray( dataAnswers ) ) {
+			return dataAnswers;
+		}
+
+		const elQuestionAnswerItems = [
+			...elQuestionEditMain.querySelectorAll(
+				`${ EditQuestion.selectors.elAnswersConfig } ${ EditQuestion.selectors.elQuestionAnswerItem }:not(.clone)`
+			),
+		];
+
+		dataAnswers.forEach( ( answer ) => {
+			const index = elQuestionAnswerItems.findIndex(
+				( elItem ) =>
+					elItem.dataset.answerId === String( answer.question_answer_id )
+			);
+			if ( index === -1 ) {
+				return;
+			}
+
+			const elInputAnswerSetTrue = elQuestionAnswerItems[ index ].querySelector(
+				`${ EditQuestion.selectors.elInputAnswerSetTrue }`
+			);
+			const elInputAnswerTitle = elQuestionAnswerItems[ index ].querySelector(
+				`${ EditQuestion.selectors.elQuestionAnswerTitleInput }`
+			);
+
+			if ( elInputAnswerTitle ) {
+				answer.title = elInputAnswerTitle.value.trim();
+			}
+
+			if ( elInputAnswerSetTrue ) {
+				answer.is_true = elInputAnswerSetTrue.checked ? 'yes' : '';
+			}
+
+			answer.order = index + 1; // Start from 1
+		} );
+
+		return dataAnswers;
+	}
+
 	// Set data answers config
 	setDataAnswersConfig( elQuestionEditMain, dataAnswers ) {
 		const elAnswersConfig = elQuestionEditMain.querySelector(
@@ -1006,6 +991,25 @@ export class EditQuestion {
 	}
 
 	/***** Fill in the blank question type *****/
+	// Get editor with the content currently shown, the Code tab only changes the textarea.
+	getFibEditor( questionId ) {
+		const editor = window.tinymce.get(
+			`${ EditQuestion.selectors.elQuestionFibInput }-${ questionId }`
+		);
+		if ( editor?.isHidden() ) {
+			editor.load();
+		}
+
+		return editor;
+	}
+
+	// Show changes made in the editor on the Code tab.
+	syncFibCodeTab( editor ) {
+		if ( editor.isHidden() ) {
+			editor.save();
+		}
+	}
+
 	// For FIB question type
 	fibInsertBlank = ( args ) => {
 		const { e, target } = args;
@@ -1028,7 +1032,8 @@ export class EditQuestion {
 
 		const uniquid = this.randomString();
 		let selectedText;
-		if ( fibSelection ) {
+		// The Code tab has no selection to insert a blank.
+		if ( fibSelection && ! window.tinymce.get( idEditor )?.isHidden() ) {
 			const elNode = fibSelection.getNode();
 			if ( ! elNode ) {
 				lpToastify.show(
@@ -1184,15 +1189,14 @@ export class EditQuestion {
 			reverseButtons: true,
 		} ).then( ( result ) => {
 			if ( result.isConfirmed ) {
-				const editor = window.tinymce.get(
-					`${ EditQuestion.selectors.elQuestionFibInput }-${ questionId }`
-				);
+				const editor = this.getFibEditor( questionId );
 				const elBlanks = editor.dom.select(
 					`.${ EditQuestion.selectors.elQuestionFibInput }`
 				);
 				elBlanks.forEach( ( elBlank ) => {
 					editor.dom.remove( elBlank, true );
 				} );
+				this.syncFibCodeTab( editor );
 
 				dataAnswers.meta_data = {};
 				this.setDataAnswersConfig( elQuestionEditMain, dataAnswers );
@@ -1253,10 +1257,9 @@ export class EditQuestion {
 			reverseButtons: true,
 		} ).then( ( result ) => {
 			if ( result.isConfirmed ) {
-				const editor = window.tinymce.get(
-					`lp-question-fib-input-${ questionId }`
-				);
+				const editor = this.getFibEditor( questionId );
 				editor.setContent( '' );
+				this.syncFibCodeTab( editor );
 
 				dataAnswers.meta_data = {};
 				this.setDataAnswersConfig( elQuestionEditMain, dataAnswers );
@@ -1326,15 +1329,14 @@ export class EditQuestion {
 		} ).then( ( result ) => {
 			if ( result.isConfirmed ) {
 				// Find span with id on editor and remove it
-				const editor = window.tinymce.get(
-					`${ EditQuestion.selectors.elQuestionFibInput }-${ questionId }`
-				);
+				const editor = this.getFibEditor( questionId );
 				const elBlank = editor.dom.select(
 					`.${ EditQuestion.selectors.elQuestionFibInput }[data-id="${ blankId }"]`
 				);
 				if ( elBlank[ 0 ] ) {
 					// Remove tag html but keep content
 					editor.dom.remove( elBlank[ 0 ], true );
+					this.syncFibCodeTab( editor );
 				}
 
 				elFibBlankOptionItem.remove();
@@ -1388,15 +1390,14 @@ export class EditQuestion {
 		const value = elFibOptionTitleInput.value.trim();
 		const blankId = elQuestionFibOptionItem.dataset.id;
 		const questionId = elQuestionEditMain.dataset.questionId;
-		const editor = window.tinymce.get(
-			`lp-question-fib-input-${ questionId }`
-		);
+		const editor = this.getFibEditor( questionId );
 		const elBlank = editor.dom.select(
 			`.lp-question-fib-input[data-id="${ blankId }"]`
 		);
 		if ( elBlank[ 0 ] ) {
 			// Update content of blank
 			elBlank[ 0 ].textContent = value;
+			this.syncFibCodeTab( editor );
 		}
 
 		delaySave( elQuestionEditMain, 'fib', () => {
@@ -1431,9 +1432,7 @@ export class EditQuestion {
 			return;
 		}
 
-		const editor = window.tinymce.get(
-			`${ EditQuestion.selectors.elQuestionFibInput }-${ questionId }`
-		);
+		const editor = this.getFibEditor( questionId );
 		dataAnswers.title = editor.getContent();
 
 		const elFibBlankOptionItems = elQuestionEditMain.querySelectorAll(

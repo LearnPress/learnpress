@@ -257,6 +257,18 @@ class EditQuestionAjax extends AbstractAjax {
 						'order'   => $answer['order'] ?? count( $question_answers ) + 1,
 						'is_true' => $answer['is_true'] ?? '',
 					];
+
+					// JS needs the id, else the answer is inserted again on the next save.
+					if ( $is_new ) {
+						$response->data->new_question_answer = [
+							'question_answer_id' => $questionAnswerModel->question_answer_id,
+							'question_id'        => $question_id,
+							'title'              => $answer['title'] ?? '',
+							'value'              => $answer['value'],
+							'order'              => $answer['order'] ?? count( $question_answers ) + 1,
+							'is_true'            => $answer['is_true'] ?? '',
+						];
+					}
 				}
 
 				foreach ( $answers_to_delete as $answer_to_delete ) {
