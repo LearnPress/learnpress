@@ -28,15 +28,12 @@ if ( $course_id ) {
 		echo '<div class="lp-content-area">';
 		echo get_the_password_form();
 		echo '</div>';
-		return;
+	} else {
+		$courseModel = CourseModel::find( $course_id, true );
+		if ( $courseModel ) {
+			do_action( 'learn-press/single-course/layout', $courseModel );
+		}
 	}
-
-	$courseModel = CourseModel::find( $course_id, true );
-	if ( ! $courseModel ) {
-		return;
-	}
-
-	do_action( 'learn-press/single-course/layout', $courseModel );
 }
 
 /**
