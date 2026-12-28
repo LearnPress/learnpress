@@ -1122,7 +1122,7 @@ class CourseModel {
 	 *
 	 * @return bool|WP_Error
 	 * @since 4.2.7.3
-	 * @version 1.0.2
+	 * @version 1.0.3
 	 */
 	public function can_enroll( $user ) {
 		$can_enroll = true;
@@ -1134,7 +1134,10 @@ class CourseModel {
 		}
 
 		try {
-			if ( ! in_array( $this->post_status, [ 'publish', 'private' ] ) ) {
+			// Course private only for who can read it (user can be different from current user on checkout).
+			if ( 'publish' !== $this->post_status
+				&& ( 'private' !== $this->post_status
+					|| ! user_can( $user_id, 'read_post', $this->get_id() ) ) ) {
 				$error_code = 'course_not_publish';
 				throw new Exception( __( 'The course is not public', 'learnpress' ) );
 			}

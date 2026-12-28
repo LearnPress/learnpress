@@ -19,7 +19,7 @@ defined( 'ABSPATH' ) || exit;
  * Template Material course, lesson.
  *
  * @since 1.0.0
- * @version 1.0.1
+ * @version 1.0.2
  */
 class CourseMaterialTemplate {
 	public static function instance() {
@@ -135,17 +135,19 @@ class CourseMaterialTemplate {
 			}
 
 			$can_show = false;
-			if ( $userModel instanceof UserModel ) {
-				if ( $courseModel->check_user_is_author( $userModel )
-					|| user_can( $userModel->get_id(), ADMIN_ROLE ) ) {
+			if ( $userModel instanceof UserModel
+				&& ( $courseModel->check_user_is_author( $userModel )
+					|| user_can( $userModel->get_id(), ADMIN_ROLE ) ) ) {
+				$can_show = true;
+			} elseif ( ! $courseModel->get_post_model()->check_capabilities_read() ) {
+				// Course not public: enrolled or no enroll requirement is not enough.
+				$can_show = false;
+			} elseif ( $userModel instanceof UserModel ) {
+				$userCourseModel = UserCourseModel::find( $userModel->get_id(), $courseModel->get_id(), true );
+				if ( $userCourseModel &&
+					( $userCourseModel->has_enrolled_or_finished()
+						|| $userCourseModel->has_purchased() ) ) {
 					$can_show = true;
-				} else {
-					$userCourseModel = UserCourseModel::find( $userModel->get_id(), $courseModel->get_id(), true );
-					if ( $userCourseModel &&
-						( $userCourseModel->has_enrolled_or_finished()
-							|| $userCourseModel->has_purchased() ) ) {
-						$can_show = true;
-					}
 				}
 			} elseif ( $courseModel->has_no_enroll_requirement() ) {
 				$can_show = true;
