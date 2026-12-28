@@ -14,7 +14,7 @@ use Mockery;
 use WP_Error;
 
 /**
- * Regression: user who can not read a course not public must not enroll it or get its materials.
+ * Regression: user who can not read a course (not public, password required) must not enroll it or get its materials.
  *
  * @runTestsInSeparateProcesses
  * @preserveGlobalState disabled
@@ -101,7 +101,10 @@ class PrivateCourseAccessTest extends BrainMonkeyTestCase {
 
 	public static function material_cases(): array {
 		return array(
-			// status, no enroll requirement, user id, enrolled, readers, shown.
+			// status, no enroll requirement, user id, enrolled, readers, shown, password required.
+			'password, guest, no need enroll' => array( 'publish', 'yes', 0, false, array(), false, true ),
+			'password, enrolled subscriber'   => array( 'publish', 'no', self::USER_ID, true, array(), false, true ),
+			'password, author'                => array( 'publish', 'no', self::AUTHOR_ID, false, array(), true, true ),
 			'private, enrolled subscriber'    => array( 'private', 'no', self::USER_ID, true, array(), false ),
 			'private, guest, no need enroll'  => array( 'private', 'yes', 0, false, array(), false ),
 			'draft, guest, no need enroll'    => array( 'draft', 'yes', 0, false, array(), false ),
@@ -116,13 +119,14 @@ class PrivateCourseAccessTest extends BrainMonkeyTestCase {
 	/**
 	 * @dataProvider material_cases
 	 */
-	public function test_render_material_items( string $status, string $no_enroll, int $user_id, bool $enrolled, array $readers, bool $expected ): void {
+	public function test_render_material_items( string $status, string $no_enroll, int $user_id, bool $enrolled, array $readers, bool $expected, bool $password_required = false ): void {
 		$user_course = false;
 		if ( $enrolled ) {
 			$user_course = Mockery::mock();
 			$user_course->shouldReceive( 'has_enrolled_or_finished' )->andReturn( true );
 		}
 		$this->stub_wp( $readers, $user_course, $user_id );
+		Functions\when( 'post_password_required' )->justReturn( $password_required );
 
 		$cached = array(
 			'courseModel/find/id/' . self::COURSE_ID => $this->make_course( $status, $no_enroll ),
