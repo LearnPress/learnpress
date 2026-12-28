@@ -11,6 +11,7 @@ use LearnPress\Filters\NoteFilter;
 use LearnPress\Filters\OrderPostFilter;
 use LearnPress\Helpers\Singleton;
 use LearnPress\Models\UserItems\UserItemModel;
+use LearnPress\Services\MiniApp\MiniAppService;
 use LP_Debug;
 use LP_Helper;
 use LP_Post_DB;
@@ -194,6 +195,9 @@ class ErasePersonalData {
 
 		// Delete student notes.
 		NoteDB::getInstance()->delete_notes_by( NoteFilter::COL_USER_ID, array( $user_id ) );
+
+		// Remove the user from the audience of Mini Apps.
+		MiniAppService::instance()->remove_user( $user_id );
 
 		// Find all user item ids of user
 		$filter_user_items          = new LP_User_Items_Filter();

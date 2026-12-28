@@ -649,6 +649,24 @@ class LP_Admin_Assets extends LP_Abstract_Assets {
 					'',
 					array( 'strategy' => 'defer' )
 				),
+				'lp-mini-app'               => new LP_Asset_Key(
+					$this->url( 'dist/js/admin/mini-app' . self::$_min_assets . '.js' ),
+					array( 'lp-load-ajax' ),
+					array( 'learnpress_page_learn-press-mini-apps' ),
+					0,
+					0,
+					'',
+					array( 'strategy' => 'defer' )
+				),
+				'lp-mini-app-run'           => new LP_Asset_Key(
+					$this->url( 'dist/js/frontend/mini-app-run' . self::$_min_assets . '.js' ),
+					array( 'lp-load-ajax' ),
+					array( 'learnpress_page_learn-press-mini-apps' ),
+					0,
+					0,
+					'',
+					array( 'strategy' => 'defer' )
+				),
 				'lp-user-notifications-manager' => new LP_Asset_Key(
 					$this->url( 'js/dist/frontend/user-notifications-manager' . self::$_min_assets . '.js' ),
 					array( 'lp-load-ajax' ),
@@ -779,6 +797,12 @@ class LP_Admin_Assets extends LP_Abstract_Assets {
 					$this->url( 'css/frontend/notifications' . $is_rtl . self::$_min_assets . '.css' ),
 					array(),
 					array( 'learnpress_page_learn-press-notifications' ),
+					0
+				),
+				'lp-mini-app'           => new LP_Asset_Key(
+					$this->url( 'css/mini-app' . $is_rtl . self::$_min_assets . '.css' ),
+					array(),
+					array( 'learnpress_page_learn-press-mini-apps' ),
 					0
 				),
 				'lp-user-notifications-manager' => new LP_Asset_Key(

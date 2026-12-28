@@ -10,6 +10,7 @@ use LearnPress\TemplateHooks\Profile\ProfileOrdersTemplate;
 use LearnPress\TemplateHooks\Profile\ProfileOrderTemplate;
 use LearnPress\TemplateHooks\Profile\ProfileQuizzesTemplate;
 use LearnPress\TemplateHooks\Profile\ProfileStudentEnrolledTemplate;
+use LearnPress\TemplateHooks\Profile\ProfileMiniAppTemplate;
 use LearnPress\TemplateHooks\Profile\ProfileNotesTemplate;
 use LearnPress\TemplateHooks\Profile\ProfileNotificationsTemplate;
 
@@ -56,6 +57,13 @@ $default_settings = array(
 		'callback' => [ ProfileNotificationsTemplate::class, 'tab_content' ],
 		'priority' => 27,
 		'icon'     => '<i class="lp-icon-bell-o"></i>',
+	),
+	ProfileMiniAppTemplate::TAB => array(
+		'title'    => esc_html__( 'Mini Apps', 'learnpress' ),
+		'slug'     => $settings->get( 'profile_endpoints.mini-apps', 'mini-apps' ),
+		'callback' => [ ProfileMiniAppTemplate::class, 'tab_content' ],
+		'priority' => 28,
+		'icon'     => '<i class="lp-icon-th-large"></i>',
 	),
 	'order-details'     => array(
 		'title'    => esc_html__( 'Order details', 'learnpress' ),

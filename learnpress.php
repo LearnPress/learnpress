@@ -33,6 +33,8 @@ use LearnPress\Ajax\LoadContentViaAjax;
 use LearnPress\Ajax\SampleDataAJAX;
 use LearnPress\Ajax\SetupWizardAjax;
 use LearnPress\Ajax\AI\AIAssistantAjax;
+use LearnPress\Ajax\MiniApp\MiniAppAdminAjax;
+use LearnPress\Ajax\MiniApp\MiniAppRunAjax;
 use LearnPress\Ajax\NoteAjax;
 use LearnPress\Ajax\NotificationAjax;
 use LearnPress\Ajax\MCP\McpApiKeysAjax;
@@ -108,7 +110,9 @@ use LearnPress\TemplateHooks\Profile\ProfileStudentEnrolledTemplate;
 use LearnPress\TemplateHooks\Profile\ProfileNotesTemplate;
 use LearnPress\TemplateHooks\Notification\NotificationBlockTemplate;
 use LearnPress\TemplateHooks\Notification\NotificationTemplate;
+use LearnPress\TemplateHooks\Profile\ProfileMiniAppTemplate;
 use LearnPress\TemplateHooks\Profile\ProfileNotificationsTemplate;
+use LearnPress\TemplateHooks\Admin\MiniApp\AdminMiniAppTemplate;
 use LearnPress\TemplateHooks\Notification\UserNotificationsTemplate;
 use LearnPress\TemplateHooks\Profile\ProfileStudentStatisticsTemplate;
 use LearnPress\TemplateHooks\Course\CourseAIAssistantTemplate;
@@ -433,9 +437,11 @@ if ( ! class_exists( 'LearnPress' ) ) {
 			ProfileStudentEnrolledTemplate::instance();
 			ProfileNotesTemplate::instance();
 			ProfileNotificationsTemplate::instance();
+			ProfileMiniAppTemplate::instance();
 			NotificationTemplate::instance();
 			NotificationBlockTemplate::instance();
 			UserNotificationsTemplate::instance();
+			AdminMiniAppTemplate::instance();
 
 			// Admin template hooks.
 			AdminEditCurriculumTemplate::instance();
@@ -830,6 +836,7 @@ if ( ! class_exists( 'LearnPress' ) ) {
 					AIAssistantAjax::catch_lp_ajax();
 					NoteAjax::catch_lp_ajax();
 					NotificationAjax::catch_lp_ajax();
+					MiniAppRunAjax::catch_lp_ajax();
 					ExportOrderCSVAjax::catch_lp_ajax();
 					McpApiKeysAjax::catch_lp_ajax();
 					WebhooksAjax::catch_lp_ajax();
@@ -842,6 +849,9 @@ if ( ! class_exists( 'LearnPress' ) ) {
 				},
 				11
 			);
+
+			// WordPress connects its AI client at priority 15 to 20.
+			add_action( 'init', array( MiniAppAdminAjax::class, 'catch_lp_ajax' ), 21 );
 
 			// Add links setting|document|addon on plugins page.
 			add_filter( 'plugin_action_links_' . LP_PLUGIN_BASENAME, array( $this, 'plugin_links' ) );

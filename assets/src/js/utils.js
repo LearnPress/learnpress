@@ -512,6 +512,8 @@ export const fullScreenView = () => {
 				}
 
 				e.preventDefault();
+				// Scripts of add-ons have their own copy of this function: a second toggle would close it at once.
+				e.stopImmediatePropagation();
 
 				let elTarget = null;
 				const targetSelector = elBtnFullScreen.dataset.targetFullscreen;
@@ -528,7 +530,13 @@ export const fullScreenView = () => {
 				lpToggleFullscreenView( elTarget, elBtnFullScreen );
 			},
 		},
-	] );
+	], true );
+
+	document.addEventListener( 'keydown', ( e ) => {
+		if ( e.key === 'Escape' ) {
+			document.querySelector( `.${ lpClassName.elBtnFullScreenClose }` )?.click();
+		}
+	} );
 };
 
 /**

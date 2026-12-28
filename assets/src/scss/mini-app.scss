@@ -1,0 +1,930 @@
+/**
+ * Mini Apps: screens of administrators (wp-admin, Course Builder) and the frame of an app.
+ *
+ * @since 4.5.3
+ */
+@import "variables";
+@import "mixin";
+@import "toggleEnable";
+@import "formFilter";
+@import "table";
+@import "pagination";
+@import "fullScreen";
+
+.lp-mini-app__frame {
+	display: block;
+	width: 100%;
+	min-height: 120px;
+	border: 0;
+	background: #fff;
+}
+
+.lp-mini-apps {
+	--lp-mini-app-accent: #712db3;
+
+	.lp-hidden {
+		display: none !important;
+	}
+
+	.lp-max-width-768 {
+		max-width: 768px;
+	}
+
+	&__panel[data-tab="my"] .lp-max-width-768,
+	&__panel[data-tab="published"] .lp-max-width-768 {
+		margin-inline: auto;
+	}
+
+	// The Course Builder has bigger buttons, and the icons in them get the font size of the theme.
+	&:where([data-nonce]) .lp-button {
+		padding: 8px 16px;
+		font-size: 13px;
+		font-weight: 500;
+		line-height: 1.4;
+		text-transform: none;
+	}
+
+	&__primary.lp-button {
+		border-color: var(--lp-mini-app-accent);
+		background: var(--lp-mini-app-accent);
+		color: #fff;
+
+		&:hover,
+		&:focus {
+			background: #5b2193;
+			color: #fff;
+		}
+
+		&.loading::before {
+			color: #fff;
+		}
+	}
+
+	&__error,
+	.lp-mini-app-chat__error {
+		margin: 8px 0 0;
+		color: #b32d2e;
+	}
+
+	&__settings {
+		display: grid;
+		box-sizing: border-box;
+		grid-template-columns: minmax(0, 1fr);
+		justify-items: start;
+		gap: 12px;
+		max-width: 884px;
+		margin: 0 auto;
+		padding: clamp(20px, 4vw, 52px);
+		color: #0d0d0d;
+		font: 14px/1.5 system-ui, sans-serif;
+
+		h2 {
+			margin: 0 0 10px;
+			padding: 0;
+			color: inherit;
+			font: 650 clamp(25px, 3vw, 32px)/1.22 system-ui, sans-serif;
+			letter-spacing: -0.035em;
+		}
+
+		.learn-press-message {
+			box-sizing: border-box;
+			width: 100%;
+			margin: 0 !important; // _message.scss sets it with !important.
+			border-radius: 14px;
+		}
+
+		.lp-mini-apps__primary {
+			min-height: 40px;
+			margin-top: 8px;
+			padding: 8px 14px;
+			border-radius: 10px;
+			font: 550 14px/20px system-ui, sans-serif;
+		}
+
+		.lp-toggle-enable__input:checked ~ .lp-toggle-enable__track {
+			background: var(--lp-mini-app-accent);
+		}
+
+		.lp-toggle-enable__input:checked ~ .lp-toggle-enable__label {
+			color: var(--lp-mini-app-accent);
+		}
+	}
+
+	&__field {
+		display: grid;
+		box-sizing: border-box;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 4px 20px;
+		width: 100%;
+		padding: 16px 20px;
+		border: 1px solid #dfdfdf;
+		border-radius: 14px;
+		background: #fff;
+		font-weight: 600;
+
+		.description {
+			grid-area: 2 / 1;
+			margin: 0;
+			font-weight: 400;
+		}
+
+		select {
+			grid-area: 1 / 2 / span 2;
+			min-height: 40px;
+			margin: 0;
+			padding: 0 30px 0 12px;
+			border-color: #cdcdcd;
+			border-radius: 10px;
+			font: 400 14px/20px system-ui, sans-serif;
+		}
+
+		@media screen and (max-width: 660px) {
+			select {
+				grid-area: 3 / 1 / auto / span 2;
+				width: 100%;
+				max-width: none;
+				margin-top: 8px;
+			}
+		}
+	}
+
+	table.lp-mini-apps__table {
+		min-width: 0;
+		background: #fff;
+
+		th,
+		td {
+			padding: 12px 16px;
+			text-align: start;
+			vertical-align: middle;
+		}
+
+		td:first-child {
+			overflow-wrap: anywhere;
+		}
+
+		.lp-mini-apps__actions {
+			width: 1%;
+			white-space: nowrap;
+		}
+
+		.lp-button {
+			display: inline-block;
+			margin-inline-end: 6px;
+			padding: 6px 12px;
+			background: #fff;
+			font-size: 13px;
+			line-height: 1.4;
+		}
+
+		@media screen and (max-width: 600px) {
+			.lp-mini-apps__actions {
+				white-space: normal;
+			}
+
+			.lp-button {
+				margin-bottom: 6px;
+			}
+		}
+	}
+
+	&__status {
+		margin-inline-start: 8px;
+		padding: 2px 8px;
+		border-radius: 10px;
+		background: #f1f2f8;
+		font-size: 12px;
+		white-space: nowrap;
+	}
+}
+
+// Frame and tabs of administrators, viewers have no tabs.
+.lp-mini-apps[data-nonce] {
+	min-height: 80vh;
+	margin: 20px 0 0;
+	border: 1px solid #dfdfdf;
+	border-radius: 16px;
+	background: #f8f9f9; // Of the panels, which can be shorter than the frame.
+
+	// The detail already fills the height of the browser.
+	&:has(.lp-mini-app-detail) {
+		min-height: 0;
+	}
+
+	.lp-mini-apps__nav {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px;
+		padding: 14px 22px;
+		border-bottom: 1px solid #dfdfdf;
+		border-radius: 16px 16px 0 0;
+		background: #fff;
+
+		svg {
+			display: block;
+			flex: none;
+		}
+	}
+
+	.lp-mini-apps__product {
+		display: flex;
+		align-items: center;
+		gap: 9px;
+		margin-inline-end: 16px;
+		color: #0d0d0d;
+		font: 700 15px/1.5 system-ui, sans-serif;
+		letter-spacing: -0.02em;
+
+		svg {
+			box-sizing: content-box;
+			padding: 7px;
+			border-radius: 10px;
+			background: #7f3cc4;
+			color: #fff;
+		}
+	}
+
+	.lp-mini-apps__tab {
+		display: inline-flex;
+		box-sizing: border-box;
+		align-items: center;
+		justify-content: center;
+		gap: 7px;
+		min-height: 40px;
+		padding: 8px 11px;
+		border: 1px solid transparent;
+		border-radius: 10px;
+		color: #0d0d0d;
+		font: 550 14px/20px system-ui, sans-serif;
+		text-decoration: none;
+		transition: background-color 0.15s;
+
+		&:hover,
+		&:focus {
+			background: #f9f9f9;
+			box-shadow: none;
+			color: #0d0d0d;
+		}
+
+		&:focus-visible {
+			outline: 2px solid var(--lp-mini-app-accent);
+			outline-offset: 2px;
+		}
+
+		&.active {
+			background: #f3f3f3;
+		}
+	}
+
+	> .lp-mini-apps__panel {
+		padding: 16px 22px;
+	}
+
+	@media screen and (max-width: 920px) {
+		.lp-mini-apps__product {
+			flex-basis: 100%;
+			margin: 0 0 5px;
+		}
+	}
+
+	@media screen and (max-width: 660px) {
+		.lp-mini-apps__nav,
+		> .lp-mini-apps__panel {
+			padding: 12px;
+		}
+
+		.lp-mini-apps__nav {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+
+		.lp-mini-apps__product {
+			grid-column: 1 / -1;
+		}
+
+		.lp-mini-apps__tab {
+			justify-content: flex-start;
+			padding-inline: 6px;
+			font-size: 13px;
+		}
+	}
+}
+
+.lp-mini-app-create {
+	box-sizing: border-box;
+	max-width: 888px;
+	margin: 20px auto 0;
+	padding: 22px 30px 32px;
+	border-radius: 16px;
+	background: #fff;
+	color: #0d0d0d;
+	font: 14px/1.5 system-ui, sans-serif;
+
+	&__body {
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+	}
+
+	&__welcome {
+		margin: clamp(20px, 7vh, 100px) auto 10px;
+		text-align: center;
+
+		h2 {
+			margin: 0;
+			padding: 0;
+			color: inherit;
+			font: 620 clamp(28px, 3.3vw, 39px)/1.25 system-ui, sans-serif;
+			letter-spacing: -0.045em;
+		}
+
+		p {
+			margin: 10px 0 0;
+			color: #5d5d5d;
+			font-size: 16px;
+		}
+	}
+
+	&__avatar {
+		display: grid;
+		place-items: center;
+		width: 48px;
+		height: 48px;
+		margin: 0 auto 18px;
+		border-radius: 16px;
+		background: linear-gradient(140deg, var(--lp-mini-app-accent), #a063dc);
+		box-shadow: 0 5px 13px #712db320;
+		color: #fff;
+
+		svg {
+			width: 26px;
+			height: 26px;
+		}
+	}
+
+	p.lp-mini-app-create__description {
+		margin: 0;
+		color: #5d5d5d;
+		font-size: 13px;
+		text-align: center;
+	}
+
+	&__messages {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		max-height: 40vh;
+		overflow-y: auto;
+
+		&:empty {
+			display: none;
+		}
+	}
+
+	.is-generating + &__suggestions {
+		display: none;
+	}
+
+	&__suggestions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+
+		.lp-button {
+			display: inline-flex;
+			align-items: center;
+			gap: 7px;
+			min-height: 40px;
+			margin: 0;
+			padding: 7px 12px;
+			border: 1px solid #dfdfdf;
+			border-radius: 24px;
+			background: #fff;
+			color: #0d0d0d;
+			font: 480 13px/20px system-ui, sans-serif;
+
+			&:hover {
+				background: #f9f9f9;
+				color: #0d0d0d;
+			}
+
+			&:focus-visible {
+				outline: 2px solid var(--lp-mini-app-accent);
+				outline-offset: 2px;
+			}
+		}
+
+		svg {
+			flex: none;
+			color: #8b45cf;
+		}
+	}
+
+	@media screen and (max-width: 640px) {
+		padding-inline: 12px;
+
+		&__suggestions {
+			justify-content: flex-start;
+		}
+	}
+}
+
+.lp-mini-apps .is-disabled {
+	opacity: 0.5;
+}
+
+.lp-mini-app-chat {
+	padding: 12px 14px;
+	border: 1px solid #d9cfe6;
+	border-radius: 22px;
+	background: #f8f9f9;
+	box-shadow: 0 3px 8px #20262207, 0 10px 32px #20262208;
+
+	&:focus-within {
+		border-color: #b08bd9;
+		box-shadow: 0 0 0 3px #712db314, 0 8px 24px #20262209;
+	}
+
+	textarea {
+		display: block;
+		width: 100%;
+		min-height: 52px;
+		max-height: 40vh;
+		margin: 0;
+		padding: 4px 6px;
+		border: 0;
+		outline: 0;
+		background: transparent;
+		box-shadow: none;
+		color: #0d0d0d;
+		font: 400 16px/1.5 system-ui, sans-serif;
+		resize: none;
+		field-sizing: content; // Grows with the prompt.
+
+		&::placeholder {
+			color: #717171;
+		}
+
+		&:focus {
+			outline: 0;
+			box-shadow: none;
+		}
+
+		&:placeholder-shown ~ .lp-mini-app-chat__bar .lp-mini-app-chat__submit:not(.loading) {
+			background: #ece6f3;
+			color: #756a82;
+		}
+	}
+
+	&__images {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+
+		&:not(:empty) {
+			margin-bottom: 8px;
+		}
+	}
+
+	&__image {
+		position: relative;
+
+		img {
+			display: block;
+			width: 56px;
+			height: 56px;
+			border-radius: 8px;
+			object-fit: cover;
+		}
+
+		.lp-button.lp-button {
+			position: absolute;
+			top: -6px;
+			inset-inline-end: -6px;
+			width: 20px;
+			height: 20px;
+			padding: 0;
+			border: 0;
+			border-radius: 50%;
+			background: #333;
+			color: #fff;
+			line-height: 1;
+			cursor: pointer;
+		}
+	}
+
+	&__bar {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		margin-top: 6px;
+	}
+
+	&__status {
+		flex: 1;
+		color: #50575e;
+		font-size: 13px;
+	}
+
+	// Stronger than .learnpress-page .lp-button of the Course Builder.
+	& &__button.lp-button {
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		width: 36px;
+		height: 36px;
+		padding: 0;
+		border: 0;
+		border-radius: 12px;
+		background: transparent;
+		color: #55486a;
+		font-size: 16px;
+		cursor: pointer;
+
+		&:hover {
+			background: #f5effc;
+			color: #55486a;
+		}
+
+		&:focus-visible {
+			outline: 2px solid var(--lp-mini-app-accent);
+			outline-offset: 2px;
+		}
+
+		&[aria-pressed="true"] {
+			background: #fcf0f1;
+			color: #d63638;
+		}
+	}
+
+	& &__submit.lp-button {
+		width: 40px;
+		height: 40px;
+		border-radius: 50%;
+		background: #7f3cc4;
+		color: #fff;
+
+		&:hover {
+			background: #5b2193;
+			color: #fff;
+		}
+
+		&.loading::before {
+			color: #fff;
+		}
+
+		svg {
+			width: 21px;
+			height: 21px;
+		}
+	}
+
+	.lp-mini-apps:not(.has-voice) &__voice {
+		display: none;
+	}
+
+	&.is-generating {
+		textarea,
+		.lp-mini-app-chat__images {
+			opacity: 0.6;
+		}
+	}
+}
+
+.lp-mini-app-detail {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	min-height: 0;
+
+	&__head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+
+		h2 {
+			margin: 0;
+		}
+
+		input[name="title"] {
+			flex: 1 1 200px;
+			min-width: 0;
+			margin: 0;
+			padding: 6px 12px;
+			border: 1px solid $border-color;
+			border-radius: 5px;
+			font-size: 16px;
+			font-weight: 600;
+		}
+	}
+
+	// Unpublish needs a published app, Revert an earlier version, Publish code that users do not have yet.
+	&:not(.is-published):not(.can-revert) &__menu,
+	&:not(.is-published) .lp-mini-app-unpublish,
+	&:not(.can-revert) .lp-mini-app-revert,
+	&.is-published:not(.has-changes) .lp-mini-app-publish {
+		display: none;
+	}
+
+	&__state {
+		padding: 4px 12px;
+		border-radius: 20px;
+		background: #f1f2f8;
+		color: #50575e;
+		font-size: 13px;
+		font-weight: 600;
+		white-space: nowrap;
+	}
+
+	&.is-published &__state {
+		background: #f5effc;
+		color: var(--lp-mini-app-accent);
+	}
+
+	&.has-changes &__state {
+		background: #fef8e1;
+		color: #7a5300;
+	}
+
+	&__menu {
+		position: relative;
+
+		summary {
+			list-style: none;
+			cursor: pointer;
+
+			&::-webkit-details-marker {
+				display: none;
+			}
+		}
+
+		&-items {
+			position: absolute;
+			z-index: 10;
+			top: calc(100% + 4px);
+			inset-inline-end: 0;
+			padding: 4px;
+			border: 1px solid $border-color;
+			border-radius: 8px;
+			background: #fff;
+			box-shadow: 0 4px 16px #0000001a;
+		}
+
+		&-items .lp-button {
+			display: block;
+			width: 100%;
+			padding: 8px 14px;
+			border: 0;
+			border-radius: 5px;
+			background: transparent;
+			color: inherit;
+			text-align: start;
+			white-space: nowrap;
+			cursor: pointer;
+
+			&:hover {
+				background: #f5effc;
+				color: inherit;
+			}
+		}
+
+		&-items .lp-mini-app-unpublish {
+			color: #b32d2e;
+
+			&:hover {
+				background: #fcf0f1;
+				color: #b32d2e;
+			}
+		}
+	}
+
+	&__save.lp-button {
+		align-self: flex-end;
+	}
+
+	&__options {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		gap: 12px 24px;
+		margin-top: 12px;
+
+		.lp-mini-app-detail__audience > label {
+			display: block;
+			margin-bottom: 6px;
+			padding: 0;
+			font-size: 13px;
+			font-weight: 600;
+		}
+
+		.description {
+			flex-basis: 100%;
+			margin: 0;
+			color: #50575e;
+			font-size: 13px;
+		}
+	}
+
+	&__audience {
+		flex: 1 1 220px;
+		min-width: 0;
+
+		.ts-wrapper,
+		.ts-control {
+			width: 100%;
+			max-width: none;
+		}
+
+		.ts-control {
+			border-color: $border-color;
+			border-radius: 5px;
+		}
+
+		// A long audience must not push the chat out of the browser.
+		.ts-control {
+			max-height: 76px;
+			overflow-y: auto;
+		}
+	}
+
+	&__body {
+		display: grid;
+		flex: 1;
+		grid-template-columns: minmax(280px, 1fr) 2fr;
+		gap: 16px;
+		min-height: 0;
+	}
+
+	&__chat {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		min-height: 0;
+		padding: 12px;
+		border-radius: 12px;
+		background: #fff;
+	}
+
+	&__messages {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		gap: 10px;
+		min-height: 0;
+		overflow-y: auto;
+	}
+
+	&__screen {
+		display: flex;
+		flex-direction: column;
+		min-height: 0;
+		border: 1px solid $border-color;
+		border-radius: 12px;
+		background: #fff;
+		overflow: hidden;
+
+		header {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			padding: 4px 4px 4px 14px;
+			border-bottom: 1px solid $border-color;
+			font-size: 13px;
+			font-weight: 600;
+		}
+
+		header .lp-button {
+			padding: 6px 10px;
+			border: 0;
+			background: transparent;
+			line-height: 1;
+
+			&:hover {
+				background: #f5effc;
+				color: var(--lp-mini-app-accent);
+			}
+		}
+
+		&.lp-full-screen-view {
+			border: 0;
+			border-radius: 0;
+
+			header {
+				display: none;
+			}
+		}
+	}
+
+	&__preview {
+		flex: 1;
+		min-height: 0;
+		overflow-y: auto;
+	}
+
+	@media screen and (max-width: 960px) {
+		height: auto !important; // Set by mini-app.js for a wide screen.
+
+		&__body {
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		&__messages {
+			max-height: 50vh;
+		}
+	}
+}
+
+@keyframes lp-mini-app-thinking {
+	20% {
+		background-position: 0 0, 50% 50%, 100% 50%;
+	}
+
+	40% {
+		background-position: 0 100%, 50% 0, 100% 50%;
+	}
+
+	60% {
+		background-position: 0 50%, 50% 100%, 100% 0;
+	}
+
+	80% {
+		background-position: 0 50%, 50% 50%, 100% 100%;
+	}
+}
+
+.lp-mini-app-message {
+	flex: none;
+	max-width: 90%;
+	padding: 10px 14px;
+	border-radius: 12px;
+	font-size: 14px;
+	line-height: 1.5;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+
+	&--user {
+		align-self: flex-end;
+		background: #faf5ff;
+	}
+
+	&--thinking::before {
+		--dot: no-repeat radial-gradient(circle closest-side, var(--lp-mini-app-accent) 90%, transparent);
+		content: "";
+		display: block;
+		width: 32px;
+		height: 14px;
+		background: var(--dot) 0 50%, var(--dot) 50% 50%, var(--dot) 100% 50%;
+		background-size: 7px 7px;
+		animation: lp-mini-app-thinking 1.2s infinite;
+
+		@media (prefers-reduced-motion: reduce) {
+			animation: none;
+		}
+	}
+
+	&--assistant {
+		align-self: flex-start;
+		border: 1px solid $border-color;
+		background: #fff;
+	}
+
+	&--warning {
+		align-self: flex-start;
+		background: #fef8e1;
+	}
+
+	img {
+		display: block;
+		width: 96px;
+		height: auto;
+		margin-top: 8px;
+		border-radius: 8px;
+	}
+
+	ul {
+		margin: 6px 0 0;
+		padding-inline-start: 18px;
+		list-style: disc;
+	}
+}
+
+.lp-mini-apps__open .lp-mini-app {
+	margin-top: 16px;
+}
+
+.lp-mini-app-review {
+	text-align: start;
+
+	ul {
+		margin: 0;
+		font-size: 14px;
+		padding-inline-start: 20px;
+		list-style: disc;
+	}
+}

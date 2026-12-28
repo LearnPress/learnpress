@@ -320,6 +320,14 @@ class CourseBuilderTemplate {
 			}
 		);
 
+		/**
+		 * Filter menus of the sidebar for the current user.
+		 *
+		 * @param array $tabs
+		 * @since 4.5.3
+		 */
+		$tabs = apply_filters( 'learn-press/course-builder/sidebar/menus', $tabs );
+
 		usort(
 			$tabs,
 			static function ( array $a, array $b ): int {

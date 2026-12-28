@@ -296,6 +296,38 @@ return array(
 			KEY notification_id (notification_id)
 		) $collate;
 	",
+	$lp_db->tb_lp_mini_apps           => "
+		CREATE TABLE IF NOT EXISTS {$lp_db->tb_lp_mini_apps} (
+			app_id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			title varchar(200) NOT NULL DEFAULT '',
+			author_id bigint(20) unsigned NOT NULL,
+			status varchar(20) NOT NULL DEFAULT 'draft',
+			payload longtext NULL COMMENT 'JSON, working copy.',
+			published_payload longtext NULL COMMENT 'JSON, what users run.',
+			previous_payload longtext NULL COMMENT 'JSON, what users ran before published_payload.',
+			published_version int(10) unsigned NOT NULL DEFAULT 0 COMMENT 'Number of published_payload, 0: never published.',
+			access longtext NULL COMMENT 'JSON, roles and user IDs.',
+			created_at datetime NOT NULL,
+			updated_at datetime NULL DEFAULT NULL,
+			published_at datetime NULL DEFAULT NULL,
+			PRIMARY KEY (app_id),
+			KEY status (status),
+			KEY author_id (author_id)
+		) $collate;
+	",
+	$lp_db->tb_lp_mini_app_messages   => "
+		CREATE TABLE IF NOT EXISTS {$lp_db->tb_lp_mini_app_messages} (
+			message_id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			app_id bigint(20) unsigned NOT NULL,
+			user_id bigint(20) unsigned NOT NULL,
+			role varchar(20) NOT NULL DEFAULT 'user',
+			content longtext NOT NULL,
+			attachment_ids varchar(255) NOT NULL DEFAULT '',
+			created_at datetime NOT NULL,
+			PRIMARY KEY (message_id),
+			KEY app_message (app_id, message_id)
+		) $collate;
+	",
 	$lp_db->tb_thim_cache             => "
 		CREATE TABLE IF NOT EXISTS {$lp_db->tb_thim_cache} (
 			key_cache VARCHAR (100) NOT NULL UNIQUE,

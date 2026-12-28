@@ -35,6 +35,8 @@ class DataBase {
 	public $tb_lp_notes;
 	public $tb_lp_notification_messages;
 	public $tb_lp_notification_users;
+	public $tb_lp_mini_apps;
+	public $tb_lp_mini_app_messages;
 	public $tb_thim_cache;
 	public $tb_lp_mcp_api_keys;
 	private $collate         = '';
@@ -74,6 +76,8 @@ class DataBase {
 		$this->tb_lp_notes                  = $prefix . 'learnpress_notes';
 		$this->tb_lp_notification_messages  = $prefix . 'learnpress_notification_messages';
 		$this->tb_lp_notification_users     = $prefix . 'learnpress_notification_users';
+		$this->tb_lp_mini_apps              = $prefix . 'learnpress_mini_apps';
+		$this->tb_lp_mini_app_messages      = $prefix . 'learnpress_mini_app_messages';
 		$this->tb_thim_cache                = $prefix . 'thim_cache';
 		$this->tb_lp_mcp_api_keys           = $prefix . 'learnpress_mcp_api_keys';
 		$this->wpdb->hide_errors();

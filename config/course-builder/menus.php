@@ -74,6 +74,14 @@ $menu_arr = [
 		'priority'   => 45,
 		'sub_menu'   => [],
 	),
+	// Hidden by AdminMiniAppTemplate::course_builder_menu() for users without an app.
+	'mini-app'  => array(
+		'title'      => esc_html__( 'Mini Apps', 'learnpress' ),
+		'slug'       => 'mini-app',
+		'icon'       => '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M17.5 14v7M14 17.5h7"/></svg>',
+		'priority'   => 46,
+		'sub_menu'   => [],
+	),
 	'settings'  => array(
 		'title'      => esc_html__( 'Settings', 'learnpress' ),
 		'slug'       => 'settings',

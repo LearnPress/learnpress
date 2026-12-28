@@ -86,6 +86,15 @@ if ( ! function_exists( 'LP_Install' ) ) {
 				}
 			}
 
+			// Since v4.5.3 - Create Mini Apps tables once.
+			if ( 'yes' !== get_option( 'learn_press_tb_mini_apps_created' ) ) {
+				$created_apps     = $this->lp_db->wpdb->query( $tables[ $this->lp_db->tb_lp_mini_apps ] );
+				$created_messages = $this->lp_db->wpdb->query( $tables[ $this->lp_db->tb_lp_mini_app_messages ] );
+				if ( false !== $created_apps && false !== $created_messages ) {
+					update_option( 'learn_press_tb_mini_apps_created', 'yes', true );
+				}
+			}
+
 			// Since v4.5.0 - Check and add missing columns to user_item_results table.
 			// On fresh install the tables do not exist yet, create_tables() creates them with all columns.
 			if ( 'yes' === get_option( 'learn_press_check_tables', 'no' ) ) {

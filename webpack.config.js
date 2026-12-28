@@ -23,6 +23,8 @@ module.exports = {
 		'./assets/dist/js/admin/admin-tools': './assets/src/js/admin/admin-tools.js',
 		'./assets/dist/js/admin/lp-input-search-suggest': './assets/src/js/lp-input-search-suggest.js',
 		'./assets/dist/js/frontend/course-builder': './assets/src/js/frontend/course-builder.js',
+		'./assets/dist/js/admin/mini-app': './assets/src/js/admin/mini-app.js',
+		'./assets/dist/js/frontend/mini-app-run': './assets/src/js/frontend/mini-app-run.js',
 		'./assets/dist/js/frontend/user-quiz': './assets/src/js/frontend/user-quiz.js',
 		'./assets/dist/js/frontend/single-course': './assets/src/js/frontend/single-course.js',
 

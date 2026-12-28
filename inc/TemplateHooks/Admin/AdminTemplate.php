@@ -183,7 +183,7 @@ class AdminTemplate {
 
 		$section = [
 			'select'     => sprintf(
-				'<select %sname="%s" class="%s lp-tom-select" %s data-struct="%s" data-save="%s">',
+				'<select %sname="%s" class="%s lp-tom-select" %s data-struct="%s" data-saved="%s">',
 				$id ? sprintf( 'id="%s" ', esc_attr( $id ) ) : '',
 				esc_attr( $name ),
 				esc_attr( $class_name ),

@@ -46,6 +46,7 @@ class LPInstallTest extends BrainMonkeyTestCase {
 				$options = array(
 					'learn_press_check_tables' => $tables_installed,
 					'learn_press_tb_notifications_created' => 'yes',
+					'learn_press_tb_mini_apps_created' => 'yes',
 				);
 				return $options[ $name ] ?? $default_value;
 			}
