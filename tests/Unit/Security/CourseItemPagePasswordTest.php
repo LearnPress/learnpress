@@ -20,33 +20,33 @@ class CourseItemPagePasswordTest extends BrainMonkeyTestCase {
 
 	public static function cases(): array {
 		return array(
-			// password required, can edit course, layout, template.
-			'password, classic layout' => array( true, false, 'classic', 'single-course.php' ),
-			'password, modern layout'  => array( true, false, 'modern', 'single-course-layout.php' ),
-			'password, can edit'       => array( true, true, 'classic', 'content-single-item.php' ),
-			'no password or entered'   => array( false, false, 'classic', 'content-single-item.php' ),
+			// blocked by password of course, layout, template.
+			'blocked, classic layout' => array( true, 'classic', 'single-course.php' ),
+			'blocked, modern layout'  => array( true, 'modern', 'single-course-layout.php' ),
+			'not blocked'             => array( false, 'classic', 'content-single-item.php' ),
 		);
 	}
 
 	/**
 	 * @dataProvider cases
 	 */
-	public function test_item_page_template( bool $password_required, bool $can_edit, string $layout, string $expected ): void {
+	public function test_item_page_template( bool $blocked, string $layout, string $expected ): void {
 		require_once LP_ABSPATH . 'inc/class-lp-page-controller.php';
 
 		$GLOBALS['post'] = (object) array( 'ID' => self::COURSE_ID );
 		Functions\when( 'get_queried_object' )->justReturn( $GLOBALS['post'] );
 		Functions\when( 'is_singular' )->justReturn( true );
 		Functions\when( 'setup_postdata' )->justReturn( true );
-		Functions\when( 'post_password_required' )->alias(
-			static fn( $post ) => $password_required && self::COURSE_ID === $post->ID
-		);
-		Functions\when( 'current_user_can' )->alias(
-			static fn( $cap, $id = 0 ) => $can_edit && 'edit_post' === $cap && self::COURSE_ID === $id
-		);
+		Functions\when( 'get_current_user_id' )->justReturn( 5 );
+		Mockery::mock( 'alias:LearnPress\Models\UserModel' )->shouldReceive( 'find' )->andReturn( false );
+		$course = Mockery::mock( 'alias:LearnPress\Models\CourseModel' );
+		$course->shouldReceive( 'find' )->with( self::COURSE_ID, true )->andReturn( $course );
+		$course->shouldReceive( 'is_item_blocked_by_password' )->with( LP_LESSON_CPT, false )->andReturn( $blocked );
+		$item = Mockery::mock();
+		$item->shouldReceive( 'get_item_type' )->andReturn( LP_LESSON_CPT );
 		Mockery::mock( 'alias:LearnPress\Helpers\Template' )->shouldReceive( 'check_template_is_override' )->andReturn( false );
 		Mockery::mock( 'alias:LP_Settings' )->shouldReceive( 'get_option' )->andReturn( $layout );
-		Mockery::mock( 'alias:LP_Global' )->shouldReceive( 'course_item' )->andReturn( (object) array( 'ID' => 20 ) );
+		Mockery::mock( 'alias:LP_Global' )->shouldReceive( 'course_item' )->andReturn( $item );
 
 		$class      = new ReflectionClass( \LP_Page_Controller::class );
 		$controller = $class->newInstanceWithoutConstructor();

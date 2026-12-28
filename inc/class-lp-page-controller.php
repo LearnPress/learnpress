@@ -563,7 +563,9 @@ class LP_Page_Controller {
 			$course_item = LP_Global::course_item();
 			if ( $course_item ) {
 				// Course requires password: keep template of course, it shows the password form.
-				if ( ! post_password_required( $post ) || current_user_can( 'edit_post', $post->ID ) ) {
+				$courseModel = CourseModel::find( $post->ID, true );
+				$userModel   = UserModel::find( get_current_user_id(), true );
+				if ( $courseModel && ! $courseModel->is_item_blocked_by_password( $course_item->get_item_type(), $userModel ) ) {
 					$page_template = 'content-single-item.php';
 				}
 			} elseif ( $object ) {

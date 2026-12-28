@@ -168,6 +168,33 @@ class PrivateCourseAccessTest extends BrainMonkeyTestCase {
 		$this->assertSame( '', $content->content );
 	}
 
+	public static function blocked_by_password_cases(): array {
+		return array(
+			// password required, item type, user id, enrolled, can edit, blocked.
+			'lesson, enrolled'          => array( true, 'lp_lesson', self::USER_ID, true, false, false ),
+			'lesson, not enrolled'      => array( true, 'lp_lesson', self::USER_ID, false, false, true ),
+			'lesson, guest'             => array( true, 'lp_lesson', 0, false, false, true ),
+			'lesson, can edit course'   => array( true, 'lp_lesson', self::USER_ID, false, true, false ),
+			'quiz, enrolled'            => array( true, 'lp_quiz', self::USER_ID, true, false, true ),
+			'course, enrolled'          => array( true, 'lp_course', self::USER_ID, true, false, true ),
+			'no password, guest'        => array( false, 'lp_lesson', 0, false, false, false ),
+		);
+	}
+
+	/**
+	 * @dataProvider blocked_by_password_cases
+	 */
+	public function test_is_item_blocked_by_password( bool $password_required, string $item_type, int $user_id, bool $enrolled, bool $can_edit, bool $expected ): void {
+		$user_course = Mockery::mock();
+		$user_course->shouldReceive( 'has_enrolled_or_finished' )->andReturn( $enrolled );
+		$this->stub_wp( array(), $user_course, $user_id );
+		Functions\when( 'post_password_required' )->justReturn( $password_required );
+		Functions\when( 'current_user_can' )->alias( static fn( $cap ) => $can_edit && 'edit_post' === $cap );
+
+		$user = $user_id ? $this->make_user( $user_id ) : false;
+		$this->assertSame( $expected, $this->make_course( 'publish' )->is_item_blocked_by_password( $item_type, $user ) );
+	}
+
 	public static function lesson_password_cases(): array {
 		return array(
 			// item id, item type, user id, total pages, files shown, table shown.

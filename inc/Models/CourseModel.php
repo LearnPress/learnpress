@@ -1347,6 +1347,35 @@ class CourseModel {
 	}
 
 	/**
+	 * Check password of course blocks the user from viewing item of course.
+	 * Enrolled user is not blocked: browser keeps only one password, so an item has its own password
+	 * can not be opened together with the password of course.
+	 * List materials of course and quiz (start, submit quiz) always need the password of course.
+	 *
+	 * @param string $item_type LP_COURSE_CPT to check content of course.
+	 * @param UserModel|false $userModel Current user.
+	 *
+	 * @return bool
+	 * @since 4.5.3
+	 * @version 1.0.0
+	 */
+	public function is_item_blocked_by_password( string $item_type, $userModel ): bool {
+		if ( ! post_password_required( $this->get_id() )
+			|| current_user_can( 'edit_post', $this->get_id() ) ) {
+			return false;
+		}
+
+		if ( ! $userModel instanceof UserModel
+			|| in_array( $item_type, [ LP_COURSE_CPT, LP_QUIZ_CPT ], true ) ) {
+			return true;
+		}
+
+		$userCourseModel = UserCourseModel::find( $userModel->get_id(), $this->get_id(), true );
+
+		return ! $userCourseModel || ! $userCourseModel->has_enrolled_or_finished();
+	}
+
+	/**
 	 * Get item model assigned to this course
 	 *
 	 * @param int $item_id

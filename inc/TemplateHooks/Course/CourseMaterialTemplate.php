@@ -143,9 +143,7 @@ class CourseMaterialTemplate {
 			} elseif ( ! $courseModel->get_post_model()->check_capabilities_read() ) {
 				// Course not public: enrolled or no enroll requirement is not enough.
 				$can_show = false;
-			} elseif ( post_password_required( $courseModel->get_id() )
-				&& ! current_user_can( 'edit_post', $courseModel->get_id() ) ) {
-				// Same as the course page: password is required for enrolled user too.
+			} elseif ( $courseModel->is_item_blocked_by_password( $item_type, $userModel ) ) {
 				$can_show = false;
 			} elseif ( $userModel instanceof UserModel ) {
 				$userCourseModel = UserCourseModel::find( $userModel->get_id(), $courseModel->get_id(), true );

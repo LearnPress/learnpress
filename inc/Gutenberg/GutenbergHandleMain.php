@@ -10,6 +10,7 @@ use LearnPress\Helpers\Config;
 use LearnPress\Helpers\Singleton;
 use LearnPress\Helpers\Template;
 use LearnPress\Models\CourseModel;
+use LearnPress\Models\UserModel;
 use WP_Block_Template;
 use WP_Post;
 
@@ -154,14 +155,10 @@ class GutenbergHandleMain {
 	 *
 	 * @return array
 	 * @since 4.2.2.3
-	 * @version 1.0.7
+	 * @version 1.0.8
 	 */
 	public function set_blocks_template( array $query_result, array $query, $template_type ): array {
 		if ( $template_type === 'wp_template_part' ) { // Template not Template part
-			return $query_result;
-		}
-
-		if ( ! is_admin() && post_password_required() ) {
 			return $query_result;
 		}
 
@@ -178,6 +175,11 @@ class GutenbergHandleMain {
 				$courseModel    = $course_queried && isset( $course_queried->ID ) ?
 					CourseModel::find( $course_queried->ID, true ) : false;
 				if ( ! $courseModel || ! $courseModel->get_section_of_item( $lp_course_item->ID, $lp_course_item->post_type ) ) {
+					return $query_result;
+				}
+
+				$userModel = UserModel::find( get_current_user_id(), true );
+				if ( $courseModel->is_item_blocked_by_password( $lp_course_item->post_type, $userModel ) ) {
 					return $query_result;
 				}
 
@@ -199,6 +201,10 @@ class GutenbergHandleMain {
 			}
 		}
 		// End check course item.
+
+		if ( ! is_admin() && post_password_required() ) {
+			return $query_result;
+		}
 
 		// Check is course offline.
 		if ( ! is_admin() ) {
