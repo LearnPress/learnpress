@@ -562,7 +562,10 @@ class LP_Page_Controller {
 
 			$course_item = LP_Global::course_item();
 			if ( $course_item ) {
-				$page_template = 'content-single-item.php';
+				// Course requires password: keep template of course, it shows the password form.
+				if ( ! post_password_required( $post ) || current_user_can( 'edit_post', $post->ID ) ) {
+					$page_template = 'content-single-item.php';
+				}
 			} elseif ( $object ) {
 				$course = CourseModel::find( $object->ID, true );
 				if ( $course && $course->is_offline() ) {
