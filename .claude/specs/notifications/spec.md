@@ -205,10 +205,10 @@ Additional display rules:
 | `course_enrolled` | student | Course Enrolled | You have been enrolled in course: {course} | course permalink |
 | `course_finished` | student | Congratulations! | You have completed course: {course} | course permalink |
 | `quiz_finished` | student | Quiz Completed | You completed {quiz}: {result}%, {passed or failed} | quiz link in the course |
-| `quiz_finished` | instructor | Student Submitted Quiz | {student} has submitted quiz: {quiz} | quiz link in the course |
+| `quiz_finished` | instructor | Student Submitted Quiz | {student} has submitted quiz: {quiz} | Students list filtered by the course and the student: wp-admin page for an administrator, Profile tab for an instructor |
 | `comment_reply` | parent comment author | New Reply | {user} replied to your comment in: {lesson} | lesson link in the course + `#comment-{id}` |
 
-The quiz result is read at render time, so after a retake older rows show the latest result. A missing result shows no grade.
+The quiz result is read at render time, so after a retake older rows show the latest result. A missing result shows no grade. A deleted student or quiz shows "Deleted user" / "Deleted quiz", not an ID; a deleted student or course has no link for the instructor.
 
 **Pro add-on group**
 > 2026-12-22 (user): temporarily commented out in `config/settings/notifications.php`; the tab shows four groups until it is restored.
@@ -320,6 +320,7 @@ Settings tab (2026-12-22):
 - 2026-12-02 — Hook, expiry & retention defaults: `learn-press/notification/created` fires after recipient attachment with `( int $notification_id, int[] $inserted_user_ids, array $payload, string $type )` (only newly inserted user IDs); daily WP-Cron cleans archived rows older than 30 days and orphans in bounded batches of 500 rows (filterable)
 
 ## Changes
+- 2026-12-29 — `quiz_finished`: "Deleted user" / "Deleted quiz" instead of IDs; instructors and administrators are linked to the Students list, not to the quiz page (user asked for a link per role).
 - 2026-12-22 — Filter `learn-press/notification/order-completed/admin-ids` renamed to `learn-press/notification/admin-ids` with the type as 2nd argument: it also decides the admins of course events (user).
 - 2026-12-22 — Lesson comments in the course player get their own style in `_comments.scss`; comment links on a lesson page no longer use the referer (user).
 - 2026-12-22 — Labels of the three instructor switches say "(Instructor & Administrator)" (user).

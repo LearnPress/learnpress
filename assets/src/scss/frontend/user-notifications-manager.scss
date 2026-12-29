@@ -165,14 +165,20 @@
 			height: 40px;
 			padding: 0;
 			border: 0;
-			border-radius: 10px;
-			background: $bg-grey;
+			border-radius: 0;
+			background: transparent;
 			color: $text-color-meta;
 			text-decoration: none;
 
 			&:hover,
 			&:focus {
+				background: transparent;
 				color: $color-primary;
+			}
+
+			[class*="lp-icon-"] {
+				font-size: 20px;
+				line-height: 1;
 			}
 		}
 	}

@@ -3,11 +3,12 @@
 **Status:** 🟡 In progress — Phase 6 (settings tab, Steps 35-46) done; Steps 17, 22, 23, 25, 30 of earlier phases still open
 **Branch:** `noti`
 **Started:** 2026-12-02
-**Last updated:** 2026-12-24
+**Last updated:** 2026-12-29
 
 ## Resume here
 <!-- Rewritten at the end of every session. Read this first. -->
 - **Next action:** Step 30 with Step 25 (browser checks of the earlier phases), then Steps 22, 23, 17. Phase 6 needs no further work in LearnPress; the Announcement add-on must read `learn_press_noti_pro_*` (`yes`/`no`) before it sends.
+- **Uncommitted (2026-12-29):** `quiz_finished` display and links in `NotificationTemplate`. To check in a browser: click the notification as instructor and as administrator. `.pot` not regenerated. Also the new font icon: import `LearnPressIcon.json` into IcoMoon once to check it.
 - **Uncommitted (2026-12-24):** Step 46, notification sound. To check on lp.local: hear the bell on a real notification, switch the option off, Safari. `.pot` not regenerated.
 - **Still open from earlier phases:** Steps 30, 25, 22, 23, 17 and review items #3, #5, #6, #8.
 - **Dev build:** `npm run start` started before 2026-12-22 does not know the entry `admin/settings-notifications`: restart it. With debug mode on, the settings page loads the unminified file.
@@ -42,6 +43,10 @@
 
 ## Log
 <!-- Newest first. One entry per session or step: what was done + how it was verified. Keep each entry ≤ 5 lines. -->
+- 2026-12-29 — New icon `lp-icon-envelope-unread` (`\e938`) for "Mark as unread", in the bell and the table (user); added to the font files with fontTools, not exported from IcoMoon. Table action buttons: no background or radius, 20px icons (user).
+  Verified: the old glyphs are unchanged, headless Chrome on a mock table, 3 notification template PHPUnit files, PHPCS, `gulp styles`/`mincss`. Not checked: a real page, import of `LearnPressIcon.json` into IcoMoon.
+- 2026-12-29 — `html_item_type_quiz()` (user): "Deleted user" / "Deleted quiz" instead of `#id` (the names are gone, the payload stores only IDs); administrators and instructors are linked to the Students list filtered by course and student (`get_student_progress_url()`), students still to the quiz.
+  Verified: NotificationTemplateTest, ProfileNotificationsTableTest, UserNotificationsTemplateTest, PHPCS, WP-CLI on lp.local for the three roles (the filtered list returns 1 row). Not clicked in a browser.
 - 2026-12-24 — Step 46 review fixes: a user's own action (mark unread) no longer rings other tabs; one sound per arrival between the bell and the OS notification, whichever tab polls first.
   Verified: `node --test tests/Frontend/notifications.test.cjs` 43/43, `npm run build`. Not tried in a real browser.
 - 2026-12-24 — Step 46 (user): bell sound when the unread count rises, option `noti_sound` (default `yes`), two strikes made with Web Audio. Needs one click or key press on the page (browser rule); tabs share the last rung count in localStorage so only one rings.

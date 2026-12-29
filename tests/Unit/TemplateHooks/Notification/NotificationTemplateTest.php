@@ -460,6 +460,13 @@ class NotificationTemplateTest extends BrainMonkeyTestCase {
 		$course = Mockery::mock( 'overload:' . CourseModel::class );
 		$course->shouldReceive( 'find' )->andReturn( $course );
 		$course->shouldReceive( 'get_item_link' )->andReturnUsing( static fn( $id ) => "https://example.com/item/{$id}/" );
+		$course->shouldReceive( 'get_id' )->andReturn( 30 );
+		$profile = Mockery::mock( 'overload:LP_Profile' );
+		$profile->shouldReceive( 'instance' )->with( 42 )->andReturn( $profile );
+		$profile->shouldReceive( 'get_tab_link' )->with( 'enrolled-students' )->andReturn( 'https://example.com/profile/u42/enrolled-students/' );
+		Functions\when( 'user_can' )->alias( static fn( $id ) => 1 === $id );
+		Functions\when( 'admin_url' )->alias( static fn( $path ) => 'https://example.com/wp-admin/' . $path );
+		Functions\when( 'add_query_arg' )->alias( static fn( $args, $url ) => $url . ( strpos( $url, '?' ) ? '&' : '?' ) . http_build_query( $args ) );
 		$result = Mockery::mock( 'overload:' . UserItemResultModel::class );
 		$result->shouldReceive( 'get_result' )->andReturn( array( 'result' => 66.666, 'pass' => 1 ) );
 		$result->shouldReceive( 'find_by_user_item_id' )->andReturn( $result, false );
@@ -477,12 +484,23 @@ class NotificationTemplateTest extends BrainMonkeyTestCase {
 
 		// No result, deleted quiz.
 		$display = NotificationTemplate::get_item_content( $quiz( 41 ), 7 );
-		$this->assertSame( 'You completed #41', $display['description'] );
+		$this->assertSame( 'You completed Deleted quiz', $display['description'] );
 		$this->assertSame( '', $display['url'] );
 
 		$display = NotificationTemplate::get_item_content( $quiz( 40 ), 42 );
 		$this->assertSame( 'Student Submitted Quiz', $display['title'] );
 		$this->assertSame( 'User #7 has submitted quiz: Quiz &lt;i&gt;A&lt;/i&gt;', $display['description'] );
+		$this->assertSame( 'https://example.com/profile/u42/enrolled-students/?course_id=30&student_id=7', $display['url'] );
+
+		$display = NotificationTemplate::get_item_content( $quiz( 40 ), 1 );
+		$this->assertSame( 'https://example.com/wp-admin/admin.php?page=learn-press-students-enrolled&course_id=30&student_id=7', $display['url'] );
+
+		// Deleted student and quiz: no IDs, no link.
+		Functions\when( 'get_userdata' )->justReturn( false );
+		$display = NotificationTemplate::get_item_content( $quiz( 41 ), 42 );
+		$this->assertSame( 'Deleted user has submitted quiz: Deleted quiz', $display['description'] );
+		$this->assertSame( '', $display['url'] );
+		Functions\when( 'get_userdata' )->alias( static fn( $id ) => (object) array( 'display_name' => "User #{$id}" ) );
 
 		$comment = (object) array(
 			'comment_post_ID'  => '60',

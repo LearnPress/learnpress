@@ -485,7 +485,7 @@ class UserNotificationsTemplate {
 				'actions' => '<td><div class="lp-user-notifications__actions">'
 					. $view
 					. NotificationTemplate::html_action_button( 'mark-read', 'lp-icon-envelope-o', __( 'Mark as read', 'learnpress' ) )
-					. NotificationTemplate::html_action_button( 'mark-unread', 'lp-icon-envelope-o', __( 'Mark as unread', 'learnpress' ) )
+					. NotificationTemplate::html_action_button( 'mark-unread', 'lp-icon-envelope-unread', __( 'Mark as unread', 'learnpress' ) )
 					. NotificationTemplate::html_action_button( 'delete', 'lp-icon-trash-o', __( 'Delete', 'learnpress' ) )
 					. '</div></td>',
 				'tr_end'  => '</tr>',

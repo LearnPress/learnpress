@@ -456,7 +456,7 @@ class NotificationTemplate {
 				'main_end' => $main_close,
 				'actions' => '<div class="lp-notification-item__actions">'
 					. self::html_action_button( 'mark-read', 'lp-icon-envelope-o', __( 'Mark as read', 'learnpress' ), 'left' )
-					. self::html_action_button( 'mark-unread', 'lp-icon-envelope-o', __( 'Mark as unread', 'learnpress' ), 'left' )
+					. self::html_action_button( 'mark-unread', 'lp-icon-envelope-unread', __( 'Mark as unread', 'learnpress' ), 'left' )
 					. '</div>',
 				'end'     => '</li>',
 			);
@@ -573,6 +573,7 @@ class NotificationTemplate {
 
 	/**
 	 * Quiz finished. Payload: user_id (student), course_id, quiz_id, user_item_id.
+	 * The student opens the quiz, an instructor or administrator the student's row in the Students list.
 	 * The result is read now, so after a retake an older row shows the latest one.
 	 *
 	 * @param NotificationMessageModel $message      Message.
@@ -592,15 +593,16 @@ class NotificationTemplate {
 		$course    = CourseModel::find( (int) ( $payload['course_id'] ?? 0 ), true );
 		$quiz_name = (string) get_post_field( 'post_title', $quiz_id );
 		$url       = $course && '' !== $quiz_name ? $course->get_item_link( $quiz_id, LP_QUIZ_CPT ) : '';
-		$quiz_name = '' !== $quiz_name ? $quiz_name : '#' . $quiz_id;
+		$quiz_name = '' !== $quiz_name ? $quiz_name : __( 'Deleted quiz', 'learnpress' );
 
 		if ( $user_id !== $recipient_id ) {
 			$student     = get_userdata( $user_id );
+			$url         = $student && $course ? self::get_student_progress_url( $user_id, $course->get_id(), $recipient_id ) : '';
 			$title       = __( 'Student Submitted Quiz', 'learnpress' );
 			$description = sprintf(
 				// translators: 1: student display name, 2: quiz title.
 				__( '%1$s has submitted quiz: %2$s', 'learnpress' ),
-				$student ? $student->display_name : '#' . $user_id,
+				$student ? $student->display_name : __( 'Deleted user', 'learnpress' ),
 				$quiz_name
 			);
 		} else {
@@ -626,6 +628,30 @@ class NotificationTemplate {
 			'description' => esc_html( $description ),
 			'image'       => $user_id > 0 ? NotificationService::instance()->get_avatar( $user_id ) : '',
 			'url'         => $url,
+		);
+	}
+
+	/**
+	 * Students list filtered by the student and the course: the wp-admin page for an
+	 * administrator, the Profile tab for an instructor.
+	 *
+	 * @param int $student_id   Student ID.
+	 * @param int $course_id    Course ID.
+	 * @param int $recipient_id Recipient.
+	 *
+	 * @return string
+	 */
+	protected static function get_student_progress_url( int $student_id, int $course_id, int $recipient_id ): string {
+		$url = user_can( $recipient_id, UserModel::ROLE_ADMINISTRATOR )
+			? admin_url( 'admin.php?page=learn-press-students-enrolled' )
+			: (string) LP_Profile::instance( $recipient_id )->get_tab_link( 'enrolled-students' );
+
+		return '' === $url ? '' : add_query_arg(
+			array(
+				'course_id'  => $course_id,
+				'student_id' => $student_id,
+			),
+			$url
 		);
 	}
 
