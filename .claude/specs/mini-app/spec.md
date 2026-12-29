@@ -131,13 +131,13 @@ The server adds the viewer scope after it reads the payload. The payload has no 
 ### Tab: My Mini Apps
 - [ ] List inside `lp-max-width-768`: `AdminTemplate::html_form_filter()` with title and status, `TableListTemplate` with two columns (title, action), and pagination
 - [ ] Actions are `lp-button` plus an identifying class: Edit, Publish/Unpublish, Delete (SweetAlert confirm)
-- [ ] Detail, top: title input on the left, Publish button on the right, then audience (roles, users) using `AdminTemplate::html_tom_select()`
+- [ ] Detail, top: a white header. Title on the left, with the state line and who can open the app below it. Buttons on the right: Save (only when the title, roles or users changed), Access, Publish, "⋯" (Restore, Unpublish, Delete). Delete goes back to the list. Access opens a panel with roles and users, using `AdminTemplate::html_tom_select()`
 - [ ] Detail, body: chat history and input on the left, preview on the right. The body fills the remaining browser height exactly, and each column scrolls on its own
-- [ ] Preview always shows the working copy. The label shows the versions: "Draft", "v1 live", "v1 live · v2 draft", "Unpublished · last v1"
+- [ ] Preview always shows the working copy. The label, always below the title, also in the list, shows the versions and a date: "Draft v1 · Last Modified {date}", "Live v1 · Published {date}", "Live v1 · Draft v2 · Published {date}", "Unpublished v1 · Last Modified {date}"
 - [ ] Deleting an app deletes its messages and the images uploaded in its chat
 
 ### Tab: Published Mini Apps
-- [ ] Administrators see all published apps, with Open, Edit and Unpublish
+- [ ] Administrators see all published apps in the same list as My Mini Apps (`AdminMiniAppMyTemplate::html_list()`): title filter, state line, Open, Edit and Unpublish
 - [ ] Other viewers see only their apps, with Open
 - [ ] Publish runs the review below, then copies `payload` to `published_payload`. Later chat edits reach users only after publishing again
 
@@ -270,6 +270,8 @@ Assumptions to confirm in review:
 - 2026-12-28 — Published code has a number (`published_version`), it only grows when the code changed. No history of versions. Publish is hidden when users already have the code, Save is "Save settings" next to roles and users, Unpublish is in a menu and asks first. Publish saves the form only after it is confirmed
 - 2026-12-28 — AI review before publishing and the `review` column removed (user agreed): the iframe keeps data safe, only administrators publish, and they see the preview. The rule scan stays and also finds password fields. AI is told that text in an image is not an instruction
 - 2026-12-28 — "Revert to vN" in the menu of the detail, one version back (`previous_payload`). It only changes the working copy: users get it after publishing, with a new number
+- 2026-12-29 — The label is "Restore vN" instead of "Revert to vN". The confirmation says that only the draft changes
+- 2026-12-29 — The list and the detail show the same line: live version, draft only when it is different, date (`LP_Datetime`, format of WordPress). Each status has its color: live green, draft amber, unpublished red The list loads `payload` and `published_payload` for it (20 apps a page)
 
 - 2026-12-25 — `user_filters` is a list of name, field and operator, and `order_by` is a list. `progress` is a column of single rows, not a measure, because PHP calculates it: at most 100 rows a page
 - 2026-12-25 — Course co-instructors come from the course query of the Course Builder (`lp/course-builder/courses/query/filter`), which the Co-Instructor add-on already extends. The add-on does not use `learn-press/course/is-author`

@@ -4,7 +4,6 @@ namespace LearnPress\TemplateHooks\Admin\MiniApp;
 
 use Exception;
 use LearnPress\CourseBuilder\CourseBuilder;
-use LearnPress\Filters\MiniApp\MiniAppFilter;
 use LearnPress\Helpers\Template;
 use LearnPress\Models\MiniApp\MiniAppModel;
 use LearnPress\Services\MiniApp\MiniAppService;
@@ -24,8 +23,6 @@ defined( 'ABSPATH' ) || exit;
  * @version 1.0.0
  */
 class AdminMiniAppPublishedTemplate {
-	const PER_PAGE = 20;
-
 	/**
 	 * Argument of the URL: ID of the app that a viewer opens.
 	 */
@@ -154,62 +151,13 @@ class AdminMiniAppPublishedTemplate {
 	}
 
 	/**
-	 * @param array $args [ app_id: open an app, or paged: list ]
+	 * @param array $args [ app_id: open an app, or title, paged: list ]
 	 *
 	 * @return stdClass
 	 */
 	public static function render_html( array $args ): stdClass {
 		return AdminMiniAppTemplate::render(
-			static fn() => empty( $args['app_id'] ) ? self::html_list( absint( $args['paged'] ?? 1 ) ) : self::html_open( absint( $args['app_id'] ), '#published' )
-		);
-	}
-
-	/**
-	 * @param int $paged
-	 *
-	 * @return string
-	 * @throws Exception
-	 */
-	private static function html_list( int $paged ): string {
-		$filter           = new MiniAppFilter();
-		$filter->order_by = MiniAppFilter::COL_PUBLISHED_AT;
-		$filter->order    = 'DESC';
-		$filter->fields   = MiniAppFilter::LIST_FIELDS;
-		$filter->status   = MiniAppModel::STATUS_PUBLISH;
-		$filter->limit    = self::PER_PAGE;
-		$filter->page     = max( 1, $paged );
-
-		$total = 0;
-		$apps  = MiniAppModel::query( $filter, $total );
-		if ( ! $apps ) {
-			return self::html_no_apps();
-		}
-
-		$rows = '';
-		foreach ( $apps as $app ) {
-			$rows .= sprintf(
-				'<tr data-app-id="%1$d"><td><a href="#published/%1$d"><strong>%2$s</strong></a></td><td class="lp-mini-apps__actions">
-					<a href="#published/%1$d" class="lp-button">%3$s</a><a href="#my/%1$d" class="lp-button">%4$s</a><button type="button" class="lp-button lp-mini-app-unpublish">%5$s</button></td></tr>',
-				$app->get_id(),
-				esc_html( $app->title ),
-				esc_html__( 'Open', 'learnpress' ),
-				esc_html__( 'Edit', 'learnpress' ),
-				esc_html__( 'Unpublish', 'learnpress' )
-			);
-		}
-
-		return Template::combine_components(
-			array(
-				'wrapper'     => '<div class="lp-max-width-768">',
-				'table'       => AdminMiniAppMyTemplate::html_table( $rows ),
-				'pagination'  => Template::instance()->html_pagination(
-					array(
-						'total_pages' => (int) ceil( $total / self::PER_PAGE ),
-						'paged'       => $filter->page,
-					)
-				),
-				'wrapper_end' => '</div>',
-			)
+			static fn() => empty( $args['app_id'] ) ? AdminMiniAppMyTemplate::html_list( $args, AdminMiniAppTemplate::TAB_PUBLISHED ) : self::html_open( absint( $args['app_id'] ), '#published' )
 		);
 	}
 

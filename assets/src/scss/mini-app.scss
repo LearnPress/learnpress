@@ -190,12 +190,9 @@
 	}
 
 	&__status {
-		margin-inline-start: 8px;
-		padding: 2px 8px;
-		border-radius: 10px;
-		background: #f1f2f8;
+		margin-top: 4px;
+		color: #50575e;
 		font-size: 12px;
-		white-space: nowrap;
 	}
 }
 
@@ -282,6 +279,14 @@
 		padding: 16px 22px;
 	}
 
+	// White bar as wide as the frame: the negative margins are the padding of the panel.
+	.lp-mini-app-detail__form {
+		margin: -16px -22px 0;
+		padding: 16px 22px;
+		border-bottom: 1px solid #dfdfdf;
+		background: #fff;
+	}
+
 	@media screen and (max-width: 920px) {
 		.lp-mini-apps__product {
 			flex-basis: 100%;
@@ -293,6 +298,21 @@
 		.lp-mini-apps__nav,
 		> .lp-mini-apps__panel {
 			padding: 12px;
+		}
+
+		.lp-mini-app-detail__form {
+			margin: -12px -12px 0;
+			padding: 12px;
+		}
+
+		// As wide as the header.
+		.lp-mini-app-detail__access {
+			position: static;
+		}
+
+		.lp-mini-app-detail__access-panel {
+			inset-inline: 0;
+			width: auto;
 		}
 
 		.lp-mini-apps__nav {
@@ -596,10 +616,26 @@
 	}
 }
 
+.lp-mini-app-state {
+	font-weight: 600;
+
+	&--live {
+		color: #007017;
+	}
+
+	&--draft {
+		color: #7a5300;
+	}
+
+	&--unpublished {
+		color: #b32d2e;
+	}
+}
+
 .lp-mini-app-detail {
 	display: flex;
 	flex-direction: column;
-	gap: 16px;
+	gap: 20px;
 	min-height: 0;
 
 	&__head {
@@ -611,47 +647,111 @@
 		h2 {
 			margin: 0;
 		}
+	}
 
-		input[name="title"] {
-			flex: 1 1 200px;
-			min-width: 0;
-			margin: 0;
-			padding: 6px 12px;
-			border: 1px solid $border-color;
-			border-radius: 5px;
-			font-size: 16px;
-			font-weight: 600;
-		}
+	&__form &__head {
+		position: relative;
+		align-items: flex-start;
+		gap: 8px 16px;
 	}
 
 	// Unpublish needs a published app, Revert an earlier version, Publish code that users do not have yet.
-	&:not(.is-published):not(.can-revert) &__menu,
 	&:not(.is-published) .lp-mini-app-unpublish,
 	&:not(.can-revert) .lp-mini-app-revert,
 	&.is-published:not(.has-changes) .lp-mini-app-publish {
 		display: none;
 	}
 
-	&__state {
-		padding: 4px 12px;
-		border-radius: 20px;
-		background: #f1f2f8;
+	&__title {
+		flex: 1 1 200px;
+		min-width: 0;
+
+		label {
+			display: flex;
+			align-items: center;
+			gap: 6px;
+			margin: 0;
+			padding: 0;
+		}
+
+		i {
+			flex: none;
+			color: #646970;
+			font-size: 14px;
+		}
+
+		// Text until it is changed, the padding keeps it in line with the info below.
+		input[name="title"] {
+			box-sizing: border-box;
+			field-sizing: content; // Other browsers use the width.
+			flex: 0 1 auto;
+			width: 420px;
+			min-width: 60px;
+			max-width: 100%;
+			min-height: 36px;
+			margin: 0 0 0 -9px;
+			padding: 4px 8px;
+			border: 1px solid transparent;
+			border-radius: 5px;
+			background: transparent;
+			box-shadow: none;
+			font-size: 18px;
+			font-weight: 600;
+			text-overflow: ellipsis;
+
+			@supports (field-sizing: content) {
+				width: auto;
+			}
+
+			&:hover {
+				border-color: $border-color;
+			}
+
+			&:focus {
+				border-color: var(--lp-mini-app-accent);
+				outline: none;
+				box-shadow: 0 0 0 1px var(--lp-mini-app-accent);
+			}
+		}
+	}
+
+	&__info {
 		color: #50575e;
 		font-size: 13px;
-		font-weight: 600;
-		white-space: nowrap;
+		line-height: 1.5;
 	}
 
-	&.is-published &__state {
-		background: #f5effc;
-		color: var(--lp-mini-app-accent);
+	&__access-label {
+		padding: 0;
+		border: 0;
+		background: transparent;
+		color: inherit;
+		font: inherit;
+		text-align: start;
+		text-decoration: underline;
+		text-decoration-style: dotted;
+		text-underline-offset: 3px;
+		cursor: pointer;
+
+		&:hover,
+		&:focus {
+			background: transparent;
+			color: var(--lp-mini-app-accent);
+		}
 	}
 
-	&.has-changes &__state {
-		background: #fef8e1;
-		color: #7a5300;
+	&__actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		gap: 8px;
 	}
 
+	&__form:not(.is-changed) &__save {
+		display: none;
+	}
+
+	&__access,
 	&__menu {
 		position: relative;
 
@@ -663,7 +763,50 @@
 				display: none;
 			}
 		}
+	}
 
+	&__access summary::after {
+		content: "";
+		display: inline-block;
+		width: 5px;
+		height: 5px;
+		margin-inline-start: 8px;
+		border: solid currentcolor;
+		border-width: 0 1.5px 1.5px 0;
+		transform: translateY(-3px) rotate(45deg);
+	}
+
+	&__access-panel {
+		position: absolute;
+		z-index: 10;
+		top: calc(100% + 4px);
+		inset-inline-end: 0;
+		display: grid;
+		box-sizing: border-box;
+		gap: 12px;
+		width: 360px;
+		padding: 16px;
+		border: 1px solid $border-color;
+		border-radius: 8px;
+		background: #fff;
+		box-shadow: 0 4px 16px #0000001a;
+		font-size: 13px;
+
+		.lp-mini-app-detail__audience > label {
+			display: block;
+			margin-bottom: 6px;
+			padding: 0;
+			font-weight: 600;
+		}
+
+		.description {
+			margin: 0;
+			color: #646970;
+			font-size: 12px;
+		}
+	}
+
+	&__menu {
 		&-items {
 			position: absolute;
 			z-index: 10;
@@ -694,7 +837,8 @@
 			}
 		}
 
-		&-items .lp-mini-app-unpublish {
+		&-items .lp-mini-app-unpublish,
+		&-items .lp-mini-app-delete {
 			color: #b32d2e;
 
 			&:hover {
@@ -704,35 +848,18 @@
 		}
 	}
 
-	&__save.lp-button {
-		align-self: flex-end;
-	}
+	&__save.lp-button,
+	&__access summary.lp-button {
+		border: 1px solid $border-color;
+		background: #fff;
 
-	&__options {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: flex-start;
-		gap: 12px 24px;
-		margin-top: 12px;
-
-		.lp-mini-app-detail__audience > label {
-			display: block;
-			margin-bottom: 6px;
-			padding: 0;
-			font-size: 13px;
-			font-weight: 600;
-		}
-
-		.description {
-			flex-basis: 100%;
-			margin: 0;
-			color: #50575e;
-			font-size: 13px;
+		&:hover {
+			background: #f5effc;
+			color: var(--lp-mini-app-accent);
 		}
 	}
 
 	&__audience {
-		flex: 1 1 220px;
 		min-width: 0;
 
 		.ts-wrapper,
@@ -741,7 +868,8 @@
 			max-width: none;
 		}
 
-		.ts-control {
+		// Stronger than _tomSelect.scss.
+		.ts-wrapper.ts-wrapper .ts-control.ts-control {
 			border-color: $border-color;
 			border-radius: 5px;
 		}

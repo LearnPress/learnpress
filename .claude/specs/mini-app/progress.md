@@ -3,13 +3,13 @@
 **Status:** 🟡 In progress
 **Branch:** `mini-app`
 **Started:** 2026-12-25
-**Last updated:** 2026-12-28
+**Last updated:** 2026-12-29
 
 ## Resume here
 <!-- Rewritten at the end of every session. Read this first. -->
 - **Next action:** Step 18, last criterion: delete Mini Apps 5, 6 and 7 in My Mini Apps on `lp.local`, then check that `learnpress_mini_apps` and `learnpress_mini_app_messages` have no rows of them and their images are gone. Then tick it and set Status to Done
 - **Half-done work:** none
-- **Unverified:** Mini Apps is committed on the branch `mini-app` (2026-12-28), not pushed. Real deletion from the list was not run in the browser (request simulated, service unit-tested). The microphone was tested with a fake `SpeechRecognition`
+- **Unverified:** the label "Restore vN", the state line and the new header of the detail were not checked in the browser (2026-12-29). Mini Apps is committed on the branch `mini-app` (2026-12-28), not pushed. Real deletion from the list was not run in the browser (request simulated, service unit-tested). The microphone was tested with a fake `SpeechRecognition`
 - **To look at:** new style of all tabs, Save in Settings, and Save in the detail without "Show in", logged in, in wp-admin and the Course Builder
 - **Test data left on `lp.local`:** Mini Apps 5, 6 and 7 (drafts), to delete in My Mini Apps
 
@@ -31,6 +31,16 @@
 
 ## Log
 <!-- Newest first. One entry per session or step: what was done + how it was verified. Keep each entry ≤ 5 lines. -->
+- 2026-12-29 — Header of the detail in two lines: title and buttons, then state and who can open the app (`get_access_label()`). Roles and users are in the panel of the Access button. Save is only shown when something changed. Delete is in the "⋯" menu and goes back to the list.
+  PHPUnit of Mini Apps pass, phpcs and ESLint clean. The real JS was run in Chrome with the form printed by PHP and simulated AJAX. Not checked logged in.
+- 2026-12-29 — Detail: title, state, roles and users are in a white bar as wide as the frame, with a border below. Chat and preview stay on grey. Shorter hint below the settings.
+  phpcs clean, layout checked in Chromium with a sample page and the compiled CSS, not logged in.
+- 2026-12-29 — Published Mini Apps uses the list of My Mini Apps, `html_list( $args, $tab )`: title filter and state line too. No status filter and no Delete there. The list of viewers is unchanged.
+  PHPUnit of Mini Apps pass, phpcs and ESLint clean. Not checked in the browser.
+- 2026-12-29 — State line "Live v1 · Draft v2 · Published {date}" (or "Last Modified {date}" when users cannot open the app) below the title in the list and the detail (`html_state()`), one color for each status. The list now also knows changes that are not published.
+  PHPUnit of Mini Apps pass and phpcs clean, run in a temporary copy with dev packages. Not checked in the browser.
+- 2026-12-29 — Label "Revert to vN" is now "Restore vN". Only the draft changes, as the confirmation says. Code names (`revert`, `mini_app_revert`) are unchanged.
+  `languages/learnpress.pot` still has the old text.
 - 2026-12-28 — Full screen did nothing in wp-admin when an add-on (SCORM) also called its copy of `fullScreenView()`: two toggles. The click is now handled in the capture phase and stopped. Buttons of the frame have the same size in wp-admin and the Course Builder.
   Reproduced and checked in Chromium with the real script of SCORM, simulated AJAX, not logged in.
 - 2026-12-28 — "View full screen" on the preview of the detail, with `lpUtils.fullScreenView()`. The target is a frame around the preview, because an answer of AI replaces the content of the preview. Esc closes it, also when the focus is in the app (message `lp-mini-app-escape`).

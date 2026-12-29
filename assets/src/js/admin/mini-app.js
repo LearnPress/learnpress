@@ -48,6 +48,8 @@ export class MiniApps {
 		elPreview: '.lp-mini-app-detail__preview',
 		elState: '.lp-mini-app-detail__state',
 		elMenu: '.lp-mini-app-detail__menu[open]',
+		elAccess: '.lp-mini-app-detail__access',
+		elAccessLabel: '.lp-mini-app-detail__access-label',
 		elPublish: '.lp-mini-app-publish',
 		elUnpublish: '.lp-mini-app-unpublish',
 		elRevert: '.lp-mini-app-revert',
@@ -88,10 +90,16 @@ export class MiniApps {
 		} );
 		window.addEventListener( 'resize', () => this.fitDetail() );
 		// A menu does not close by itself.
-		document.addEventListener( 'click', ( { target } ) => {
+		document.addEventListener( 'click', ( e ) => {
+			const { target } = e;
 			const elMenu = this.elWrap.querySelector( selectors.elMenu );
 			if ( elMenu && ! target.closest( `${ selectors.elMenu } summary` ) ) {
 				elMenu.open = false;
+			}
+			// Not closest(): Tom Select already removed the item that was clicked.
+			const elAccess = this.elWrap.querySelector( `${ selectors.elAccess }[open]` );
+			if ( elAccess && ! e.composedPath().includes( elAccess ) && ! target.closest( selectors.elAccessLabel ) ) {
+				elAccess.open = false;
 			}
 		} );
 		lpUtils.eventHandlers( 'click', [
@@ -99,12 +107,17 @@ export class MiniApps {
 			on( selectors.elSuggestion, this.useSuggestion ),
 			on( selectors.elChatUpload, ( btn ) => btn.closest( selectors.elChat ).querySelector( 'input[type="file"]' ).click() ),
 			on( selectors.elChatVoice, this.toggleVoice ),
+			on( selectors.elAccessLabel, this.toggleAccess ),
 			on( selectors.elPublish, this.publish ),
 			on( selectors.elUnpublish, this.unpublish ),
 			on( selectors.elRevert, this.revert ),
 			on( selectors.elDelete, this.delete ),
 		] );
-		lpUtils.eventHandlers( 'change', [ on( selectors.elChatFile, this.addImages ) ] );
+		lpUtils.eventHandlers( 'change', [
+			on( selectors.elChatFile, this.addImages ),
+			on( selectors.elDetailForm, this.showSave ),
+		] );
+		lpUtils.eventHandlers( 'input', [ on( selectors.elDetailForm, this.showSave ) ] );
 		lpUtils.eventHandlers( 'keydown', [ on( `${ selectors.elChat } textarea`, this.sendOnEnter ) ] );
 		lpUtils.eventHandlers( 'submit', [
 			on( selectors.elFilter, this.filter ),
@@ -260,6 +273,10 @@ export class MiniApps {
 		}
 
 		elTarget.innerHTML = content;
+		const elForm = elTarget.querySelector( MiniApps.selectors.elDetailForm );
+		if ( elForm ) {
+			this.savedSettings = this.getSettings( elForm );
+		}
 		window.lpFindTomSelect?.();
 		this.fitDetail();
 		this.scrollMessages();
@@ -269,7 +286,7 @@ export class MiniApps {
 		e.preventDefault();
 		const { title, status } = form.elements;
 		this.run( form.querySelector( '[type="submit"]' ), () =>
-			this.load( form.closest( MiniApps.selectors.elTarget ), { title: title.value.trim(), status: status.value, paged: 1 } )
+			this.load( form.closest( MiniApps.selectors.elTarget ), { title: title.value.trim(), status: status?.value || '', paged: 1 } )
 		);
 	}
 
@@ -519,31 +536,66 @@ export class MiniApps {
 	showState( elDetail, data ) {
 		elDetail.classList.toggle( 'is-published', 'publish' === data.status );
 		elDetail.classList.toggle( 'has-changes', data.has_unpublished_changes );
-		elDetail.querySelector( MiniApps.selectors.elState ).textContent = data.state_label;
+		elDetail.querySelector( MiniApps.selectors.elState ).innerHTML = data.state_html;
+		elDetail.querySelector( MiniApps.selectors.elAccessLabel ).textContent = data.access_label;
 		elDetail.classList.toggle( 'can-revert', !! data.revert_label );
 		elDetail.querySelector( MiniApps.selectors.elPublish ).textContent = data.publish_label;
 		elDetail.querySelector( MiniApps.selectors.elRevert ).textContent = data.revert_label;
 	}
 
-	clickSave( form, e ) {
-		e.preventDefault();
-		this.run( form.querySelector( '[type="submit"]' ), async () => {
-			lpToastify.show( ( await this.save( form ) ).message );
-		} );
+	toggleAccess( btn ) {
+		const elAccess = btn.closest( MiniApps.selectors.elDetail ).querySelector( MiniApps.selectors.elAccess );
+		elAccess.open = ! elAccess.open;
 	}
 
-	save( form ) {
+	/**
+	 * @param {HTMLFormElement} form
+	 * @return {Object} title, roles and user_ids in the form
+	 */
+	getSettings( form ) {
 		const { title, roles, user_ids: users } = form.elements;
 		const values = ( el ) => [ ...el.selectedOptions ].map( ( option ) => option.value );
 		// Users that Tom Select could not load must not be removed.
 		const notLoaded = JSON.parse( users.dataset.saved ).filter( ( id ) => ! users.tomSelectInstance?.options[ id ] );
 
-		return this.request( 'mini_app_save', {
-			app_id: parseInt( form.closest( MiniApps.selectors.elDetail ).dataset.appId, 10 ),
+		return {
 			title: title.value,
-			roles: values( roles ),
-			user_ids: [ ...values( users ), ...notLoaded ],
+			roles: values( roles ).sort(),
+			user_ids: [ ...values( users ), ...notLoaded ].map( Number ).sort( ( a, b ) => a - b ),
+		};
+	}
+
+	// Save is only shown when there is something to save.
+	showSave( form ) {
+		form.classList.toggle( 'is-changed', JSON.stringify( this.getSettings( form ) ) !== JSON.stringify( this.savedSettings ) );
+	}
+
+	clickSave( form, e ) {
+		e.preventDefault();
+		// Enter in the title also comes here.
+		if ( ! form.classList.contains( 'is-changed' ) ) {
+			return;
+		}
+		this.run( form.querySelector( '[type="submit"]' ), async () => {
+			const { message, data } = await this.save( form );
+			this.showState( form.closest( MiniApps.selectors.elDetail ), data );
+			lpToastify.show( message );
 		} );
+	}
+
+	async save( form ) {
+		const settings = this.getSettings( form );
+		const response = await this.request( 'mini_app_save', {
+			app_id: parseInt( form.closest( MiniApps.selectors.elDetail ).dataset.appId, 10 ),
+			...settings,
+		} );
+		// Another app was opened meanwhile.
+		if ( form.isConnected ) {
+			this.savedSettings = settings;
+			this.showSave( form );
+		}
+
+		return response;
 	}
 
 	/**
@@ -651,6 +703,10 @@ export class MiniApps {
 		const { selectors } = MiniApps;
 		lpToastify.show( message );
 		const elDetail = btn.closest( selectors.elDetail );
+		if ( elDetail && btn.matches( selectors.elDelete ) ) {
+			window.location.hash = 'my';
+			return;
+		}
 		if ( elDetail ) {
 			this.showState( elDetail, data );
 			return;

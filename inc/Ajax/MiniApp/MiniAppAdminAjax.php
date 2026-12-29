@@ -302,7 +302,8 @@ class MiniAppAdminAjax extends AbstractAjax {
 			'title'                   => $app->title,
 			'status'                  => $app->status,
 			'has_unpublished_changes' => $app->has_unpublished_changes(),
-			'state_label'             => AdminMiniAppMyTemplate::get_state_label( $app ),
+			'state_html'              => AdminMiniAppMyTemplate::html_state( $app ),
+			'access_label'            => AdminMiniAppMyTemplate::get_access_label( $app ),
 			'publish_label'           => AdminMiniAppMyTemplate::get_publish_label( $app ),
 			'revert_label'            => AdminMiniAppMyTemplate::get_revert_label( $app ),
 		);

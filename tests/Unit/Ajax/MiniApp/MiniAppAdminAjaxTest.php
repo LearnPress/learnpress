@@ -213,6 +213,8 @@ class MiniAppAdminAjaxTest extends BrainMonkeyTestCase {
 			}
 		);
 		Functions\when( 'user_can' )->justReturn( true );
+		Functions\when( 'get_option' )->justReturn( 0 );
+		Functions\when( 'date_i18n' )->justReturn( '' );
 
 		$message_db = Mockery::mock( MiniAppMessageDB::class );
 		$message_db->shouldReceive( 'insert_message' )->times( 2 )->andReturn( 1 );

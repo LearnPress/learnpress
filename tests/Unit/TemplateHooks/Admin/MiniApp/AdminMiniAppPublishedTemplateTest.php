@@ -147,23 +147,103 @@ class AdminMiniAppPublishedTemplateTest extends BrainMonkeyTestCase {
 		$this->assertStringContainsString( 'lp-mini-apps__open', AdminMiniAppPublishedTemplate::render_viewer_html( $args )->content );
 	}
 
+	public function test_both_tabs_use_the_same_list(): void {
+		Functions\when( 'selected' )->justReturn( '' );
+		Functions\when( 'sanitize_text_field' )->returnArg();
+		Functions\when( 'wp_kses_post' )->returnArg();
+		$filters = array();
+		$db      = Mockery::mock( MiniAppDB::class );
+		$db->shouldReceive( 'get_apps' )->andReturnUsing(
+			static function ( $filter ) use ( &$filters ) {
+				$filters[] = $filter;
+
+				return array(
+					(object) array(
+						'app_id'            => 5,
+						'title'             => 'App',
+						'status'            => 'publish',
+						'published_version' => 1,
+					),
+				);
+			}
+		);
+		$instance = new ReflectionProperty( MiniAppDB::class, '_instance' );
+		$instance->setAccessible( true );
+		$instance->setValue( null, $db );
+
+		$my        = AdminMiniAppMyTemplate::html_list( array( 'status' => 'draft' ) );
+		$published = AdminMiniAppMyTemplate::html_list( array( 'status' => 'draft' ), AdminMiniAppTemplate::TAB_PUBLISHED );
+
+		foreach ( array( $my, $published ) as $html ) {
+			$this->assertStringContainsString( 'lp-mini-app-state--live', $html );
+			$this->assertStringContainsString( 'name="title"', $html );
+			$this->assertStringContainsString( 'lp-mini-app-unpublish', $html );
+		}
+		$this->assertSame( 'draft', $filters[0]->status );
+		$this->assertSame( 'publish', $filters[1]->status, 'drafts are never in the tab Published' );
+		$this->assertStringContainsString( 'lp-mini-app-delete', $my );
+		$this->assertStringNotContainsString( 'lp-mini-app-delete', $published );
+		$this->assertStringContainsString( '#published/5', $published );
+	}
+
 	public function test_labels_of_versions(): void {
 		$app          = new MiniAppModel();
 		$app->payload = array( 'title' => 'One' );
-		$this->assertSame( 'Draft', AdminMiniAppMyTemplate::get_state_label( $app ) );
+		$this->assertSame( '<span class="lp-mini-app-state lp-mini-app-state--draft">Draft v1</span>', AdminMiniAppMyTemplate::html_state( $app ) );
 		$this->assertSame( 'Publish v1', AdminMiniAppMyTemplate::get_publish_label( $app ) );
 
 		$app->status            = MiniAppModel::STATUS_PUBLISH;
 		$app->published_payload = $app->payload;
 		$app->published_version = 1;
-		$this->assertSame( 'v1 live', AdminMiniAppMyTemplate::get_state_label( $app ) );
+		$this->assertSame( '<span class="lp-mini-app-state lp-mini-app-state--live">Live v1</span>', AdminMiniAppMyTemplate::html_state( $app ) );
 
 		$app->payload = array( 'title' => 'Two' );
-		$this->assertSame( 'v1 live · v2 draft', AdminMiniAppMyTemplate::get_state_label( $app ) );
+		$this->assertSame( '<span class="lp-mini-app-state lp-mini-app-state--live">Live v1</span> · <span class="lp-mini-app-state lp-mini-app-state--draft">Draft v2</span>', AdminMiniAppMyTemplate::html_state( $app ) );
 		$this->assertSame( 'Publish v2', AdminMiniAppMyTemplate::get_publish_label( $app ) );
 
 		$app->status = MiniAppModel::STATUS_DRAFT;
-		$this->assertSame( 'Unpublished · last v1', AdminMiniAppMyTemplate::get_state_label( $app ) );
+		$this->assertSame( '<span class="lp-mini-app-state lp-mini-app-state--unpublished">Unpublished v1</span>', AdminMiniAppMyTemplate::html_state( $app ) );
+	}
+
+	public function test_state_label_has_the_date_of_publishing_or_of_the_last_change(): void {
+		Functions\when( 'get_option' )->alias( static fn( $name ) => array( 'date_format' => 'Y-m-d', 'time_format' => 'H:i', 'gmt_offset' => 7 )[ $name ] ?? '' );
+		Functions\when( 'date_i18n' )->alias( 'gmdate' );
+		Functions\when( 'wp_timezone' )->justReturn( new \DateTimeZone( 'UTC' ) );
+
+		$app                    = new MiniAppModel();
+		$app->published_version = 1;
+		$app->status            = MiniAppModel::STATUS_PUBLISH;
+		$app->published_at      = '2026-12-18 09:40:08';
+		$app->updated_at        = '2026-12-20 01:00:00';
+		$this->assertStringEndsWith( ' · Published 2026-12-18 16:40', AdminMiniAppMyTemplate::html_state( $app ) );
+
+		$app->status = MiniAppModel::STATUS_DRAFT;
+		$this->assertStringEndsWith( ' · Last Modified 2026-12-20 08:00', AdminMiniAppMyTemplate::html_state( $app ) );
+	}
+
+	public function test_access_label_names_roles_and_counts_users(): void {
+		$roles = Mockery::mock();
+		$roles->shouldReceive( 'get_names' )->andReturn(
+			array(
+				'lp_teacher' => 'Instructor',
+				'subscriber' => 'Subscriber',
+			)
+		);
+		Functions\when( 'wp_roles' )->justReturn( $roles );
+		Functions\when( 'translate_user_role' )->returnArg();
+		Functions\when( '_n' )->alias( static fn( $single, $plural, $number ) => 1 === $number ? $single : $plural );
+
+		$app = new MiniAppModel();
+		$this->assertSame( 'Administrators only', AdminMiniAppMyTemplate::get_access_label( $app ) );
+
+		$app->access = array(
+			'roles'    => array( 'lp_teacher', 'deleted_role' ),
+			'user_ids' => array( 3, 4, 5 ),
+		);
+		$this->assertSame( 'Instructor, 3 users', AdminMiniAppMyTemplate::get_access_label( $app ) );
+
+		$app->access = array( 'user_ids' => array( 3 ) );
+		$this->assertSame( '1 user', AdminMiniAppMyTemplate::get_access_label( $app ) );
 	}
 
 	public function test_manager_list_is_refused(): void {

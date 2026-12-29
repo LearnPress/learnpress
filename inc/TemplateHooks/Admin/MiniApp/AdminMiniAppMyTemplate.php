@@ -10,6 +10,7 @@ use LearnPress\Models\MiniApp\MiniAppModel;
 use LearnPress\Services\MiniApp\MiniAppAiService;
 use LearnPress\TemplateHooks\Admin\AdminTemplate;
 use LearnPress\TemplateHooks\Table\TableListTemplate;
+use LP_Datetime;
 use stdClass;
 
 defined( 'ABSPATH' ) || exit;
@@ -35,32 +36,40 @@ class AdminMiniAppMyTemplate {
 	}
 
 	/**
-	 * @param array $args
+	 * List of administrators, for the tabs My Mini Apps and Published Mini Apps.
+	 *
+	 * @param array  $args [ title, status: only in My Mini Apps, paged ]
+	 * @param string $tab  AdminMiniAppTemplate::TAB_MY or TAB_PUBLISHED
 	 *
 	 * @return string
 	 * @throws Exception
 	 */
-	private static function html_list( array $args ): string {
+	public static function html_list( array $args, string $tab = AdminMiniAppTemplate::TAB_MY ): string {
+		// With both codes: the number of the draft depends on them.
 		$filter           = new MiniAppFilter();
 		$filter->order_by = MiniAppFilter::COL_APP_ID;
 		$filter->order    = 'DESC';
-		$filter->fields   = MiniAppFilter::LIST_FIELDS;
+		$filter->fields   = array_merge( MiniAppFilter::LIST_FIELDS, array( MiniAppFilter::COL_PAYLOAD, MiniAppFilter::COL_PUBLISHED_PAYLOAD ) );
 		$filter->title    = is_string( $args['title'] ?? '' ) ? trim( sanitize_text_field( $args['title'] ?? '' ) ) : '';
 		$filter->status   = in_array( $args['status'] ?? '', array( MiniAppModel::STATUS_DRAFT, MiniAppModel::STATUS_PUBLISH ), true ) ? $args['status'] : '';
 		$filter->limit    = self::PER_PAGE;
 		$filter->page     = max( 1, absint( $args['paged'] ?? 1 ) );
+		if ( AdminMiniAppTemplate::TAB_PUBLISHED === $tab ) {
+			$filter->order_by = MiniAppFilter::COL_PUBLISHED_AT;
+			$filter->status   = MiniAppModel::STATUS_PUBLISH;
+		}
 
 		$total = 0;
 		$apps  = MiniAppModel::query( $filter, $total );
 		$rows  = '';
 		foreach ( $apps as $app ) {
-			$rows .= self::html_row( $app );
+			$rows .= self::html_row( $app, $tab );
 		}
 
 		return Template::combine_components(
 			array(
 				'wrapper'     => '<div class="lp-max-width-768">',
-				'filter'      => self::html_filter( $filter ),
+				'filter'      => self::html_filter( $filter, $tab ),
 				'table'       => $apps
 					? self::html_table( $rows )
 					: Template::print_message( __( 'No Mini Apps found.', 'learnpress' ), 'info', false ),
@@ -76,7 +85,7 @@ class AdminMiniAppMyTemplate {
 	}
 
 	/**
-	 * Table with the columns title and action, also for the tab Published.
+	 * Table with the columns title and action, also for the list of viewers.
 	 *
 	 * @param string $rows
 	 *
@@ -100,30 +109,41 @@ class AdminMiniAppMyTemplate {
 
 	/**
 	 * @param MiniAppFilter $filter
+	 * @param string        $tab
 	 *
 	 * @return string
 	 */
-	private static function html_filter( MiniAppFilter $filter ): string {
+	private static function html_filter( MiniAppFilter $filter, string $tab ): string {
+		// Both tabs can be in the page, so the IDs need the tab.
+		$id     = 'lp-mini-app-filter-' . $tab;
+		$fields = sprintf(
+			'<div class="filter-field"><label for="%1$s-title">%2$s</label><input type="text" id="%1$s-title" name="title" value="%3$s"></div>',
+			esc_attr( $id ),
+			esc_html__( 'Title', 'learnpress' ),
+			esc_attr( $filter->title )
+		);
+		if ( AdminMiniAppTemplate::TAB_PUBLISHED !== $tab ) {
+			$fields .= sprintf(
+				'<div class="filter-field"><label for="%1$s-status">%2$s</label>%3$s</div>',
+				esc_attr( $id ),
+				esc_html__( 'Status', 'learnpress' ),
+				AdminMiniAppTemplate::html_select(
+					'status',
+					array(
+						''                           => __( 'All', 'learnpress' ),
+						MiniAppModel::STATUS_DRAFT   => __( 'Draft', 'learnpress' ),
+						MiniAppModel::STATUS_PUBLISH => __( 'Published', 'learnpress' ),
+					),
+					$filter->status,
+					$id . '-status'
+				)
+			);
+		}
+
 		return AdminTemplate::html_form_filter(
 			array(
 				'form_classes' => 'lp-mini-apps__filter',
-				'fields'       => sprintf(
-					'<div class="filter-field"><label for="lp-mini-app-filter-title">%1$s</label><input type="text" id="lp-mini-app-filter-title" name="title" value="%2$s"></div>
-					<div class="filter-field"><label for="lp-mini-app-filter-status">%3$s</label>%4$s</div>',
-					esc_html__( 'Title', 'learnpress' ),
-					esc_attr( $filter->title ),
-					esc_html__( 'Status', 'learnpress' ),
-					AdminMiniAppTemplate::html_select(
-						'status',
-						array(
-							''                           => __( 'All', 'learnpress' ),
-							MiniAppModel::STATUS_DRAFT   => __( 'Draft', 'learnpress' ),
-							MiniAppModel::STATUS_PUBLISH => __( 'Published', 'learnpress' ),
-						),
-						$filter->status,
-						'lp-mini-app-filter-status'
-					)
-				),
+				'fields'       => $fields,
 				'btn_actions'  => sprintf(
 					'<button type="submit" class="lp-button lp-btn-filter">%1$s</button><button type="button" class="lp-button lp-btn-reset">%2$s</button>',
 					esc_html__( 'Filter', 'learnpress' ),
@@ -135,20 +155,26 @@ class AdminMiniAppMyTemplate {
 
 	/**
 	 * @param MiniAppModel $app
+	 * @param string       $tab
 	 *
 	 * @return string
 	 */
-	private static function html_row( MiniAppModel $app ): string {
+	private static function html_row( MiniAppModel $app, string $tab ): string {
+		$in_published = AdminMiniAppTemplate::TAB_PUBLISHED === $tab;
+		$url          = sprintf( '#%s/%d', $tab, $app->get_id() );
+
 		return sprintf(
-			'<tr data-app-id="%1$d"><td><a href="#my/%1$d"><strong>%2$s</strong></a> <span class="lp-mini-apps__status">%3$s</span></td><td class="lp-mini-apps__actions">%4$s%5$s%6$s</td></tr>',
+			'<tr data-app-id="%1$d"><td><a href="%2$s"><strong>%3$s</strong></a><div class="lp-mini-apps__status">%4$s</div></td><td class="lp-mini-apps__actions">%5$s%6$s%7$s%8$s</td></tr>',
 			$app->get_id(),
+			esc_url( $url ),
 			esc_html( $app->title ),
-			esc_html( self::get_state_label( $app ) ),
+			self::html_state( $app ),
+			$in_published ? sprintf( '<a href="%1$s" class="lp-button">%2$s</a>', esc_url( $url ), esc_html__( 'Open', 'learnpress' ) ) : '',
 			sprintf( '<a href="#my/%1$d" class="lp-button lp-mini-app-edit">%2$s</a>', $app->get_id(), esc_html__( 'Edit', 'learnpress' ) ),
 			$app->is_published()
 				? sprintf( '<button type="button" class="lp-button lp-mini-app-unpublish">%s</button>', esc_html__( 'Unpublish', 'learnpress' ) )
 				: sprintf( '<button type="button" class="lp-button lp-mini-app-publish">%s</button>', esc_html__( 'Publish', 'learnpress' ) ),
-			sprintf( '<button type="button" class="lp-button lp-mini-app-delete">%s</button>', esc_html__( 'Delete', 'learnpress' ) )
+			$in_published ? '' : sprintf( '<button type="button" class="lp-button lp-mini-app-delete">%s</button>', esc_html__( 'Delete', 'learnpress' ) )
 		);
 	}
 
@@ -236,21 +262,25 @@ class AdminMiniAppMyTemplate {
 				'form'          => '<form class="lp-mini-app-detail__form">',
 				'head'          => '<div class="lp-mini-app-detail__head">',
 				'title'         => sprintf(
-					'<input type="text" name="title" value="%1$s" maxlength="%2$d" required aria-label="%3$s">',
+					'<div class="lp-mini-app-detail__title"><label><input type="text" name="title" value="%1$s" maxlength="%2$d" required aria-label="%3$s"><i class="lp-icon-edit" aria-hidden="true"></i></label>',
 					esc_attr( $app->title ),
 					MiniAppModel::TITLE_MAX_LENGTH,
 					esc_attr__( 'Title', 'learnpress' )
 				),
-				'state'         => sprintf( '<span class="lp-mini-app-detail__state" role="status">%s</span>', esc_html( self::get_state_label( $app ) ) ),
-				'menu'          => sprintf(
-					'<details class="lp-mini-app-detail__menu"><summary class="lp-button" title="%1$s" aria-label="%1$s">⋯</summary><div class="lp-mini-app-detail__menu-items"><button type="button" class="lp-button lp-mini-app-revert">%2$s</button><button type="button" class="lp-button lp-mini-app-unpublish">%3$s</button></div></details>',
-					esc_attr__( 'More actions', 'learnpress' ),
-					esc_html( self::get_revert_label( $app ) ),
-					esc_html__( 'Unpublish', 'learnpress' )
+				'info'          => sprintf(
+					'<div class="lp-mini-app-detail__info"><span class="lp-mini-app-detail__state" role="status">%1$s</span> · <button type="button" class="lp-mini-app-detail__access-label" title="%2$s">%3$s</button></div></div>',
+					self::html_state( $app ),
+					esc_attr__( 'Who can open this app', 'learnpress' ),
+					esc_html( self::get_access_label( $app ) )
 				),
-				'publish'       => sprintf( '<button type="button" class="lp-button lp-mini-apps__primary lp-mini-app-publish">%s</button>', esc_html( self::get_publish_label( $app ) ) ),
-				'head_end'      => '</div>',
-				'options'       => '<div class="lp-mini-app-detail__options">',
+				'actions'       => '<div class="lp-mini-app-detail__actions">',
+				// Before Access: an open panel must not move when Save is shown.
+				'save'          => sprintf( '<button type="submit" class="lp-button lp-mini-app-detail__save">%s</button>', esc_html__( 'Save', 'learnpress' ) ),
+				'access'        => sprintf(
+					'<details class="lp-mini-app-detail__access"><summary class="lp-button">%1$s</summary><div class="lp-mini-app-detail__access-panel"><strong>%2$s</strong>',
+					esc_html__( 'Access', 'learnpress' ),
+					esc_html__( 'Who can open this app', 'learnpress' )
+				),
 				'roles'         => self::html_audience(
 					__( 'Roles', 'learnpress' ),
 					array(
@@ -283,12 +313,21 @@ class AdminMiniAppMyTemplate {
 						),
 					)
 				),
-				'save'          => sprintf( '<button type="submit" class="lp-button lp-mini-app-detail__save">%s</button>', esc_html__( 'Save settings', 'learnpress' ) ),
 				'hint'          => sprintf(
 					'<p class="description">%s</p>',
-					esc_html__( 'Saving applies the title, roles and users right away. It does not change the version that users run.', 'learnpress' )
+					esc_html__( 'Applies when you save. Does not change the live version.', 'learnpress' )
 				),
-				'options_end'   => '</div>',
+				'access_end'    => '</div></details>',
+				'publish'       => sprintf( '<button type="button" class="lp-button lp-mini-apps__primary lp-mini-app-publish">%s</button>', esc_html( self::get_publish_label( $app ) ) ),
+				'menu'          => sprintf(
+					'<details class="lp-mini-app-detail__menu"><summary class="lp-button" title="%1$s" aria-label="%1$s">⋯</summary><div class="lp-mini-app-detail__menu-items"><button type="button" class="lp-button lp-mini-app-revert">%2$s</button><button type="button" class="lp-button lp-mini-app-unpublish">%3$s</button><button type="button" class="lp-button lp-mini-app-delete">%4$s</button></div></details>',
+					esc_attr__( 'More actions', 'learnpress' ),
+					esc_html( self::get_revert_label( $app ) ),
+					esc_html__( 'Unpublish', 'learnpress' ),
+					esc_html__( 'Delete', 'learnpress' )
+				),
+				'actions_end'   => '</div>',
+				'head_end'      => '</div>',
 				'error'         => '<p class="lp-mini-apps__error lp-hidden" role="alert"></p>',
 				'form_end'      => '</form>',
 			)
@@ -296,29 +335,65 @@ class AdminMiniAppMyTemplate {
 	}
 
 	/**
-	 * Which version users run, and which one is being changed. Not escaped.
+	 * Who can open the app when it is published, besides administrators.
 	 *
-	 * @param MiniAppModel $app Without its payload in lists: changes that are not published are not known there.
+	 * @param MiniAppModel $app
+	 *
+	 * @return string Not escaped.
+	 */
+	public static function get_access_label( MiniAppModel $app ): string {
+		$parts = array();
+		if ( ! empty( $app->access['roles'] ) ) {
+			$names = array_intersect_key( wp_roles()->get_names(), array_flip( $app->access['roles'] ) );
+			$parts = array_map( 'translate_user_role', array_values( $names ) );
+		}
+
+		$total = count( $app->access['user_ids'] ?? array() );
+		if ( $total ) {
+			/* translators: %d: number of users */
+			$parts[] = sprintf( _n( '%d user', '%d users', $total, 'learnpress' ), $total );
+		}
+
+		return $parts ? implode( ', ', $parts ) : __( 'Administrators only', 'learnpress' );
+	}
+
+	/**
+	 * Which version users run, which one is being changed, and a date.
+	 * The date is of publishing, or of the last change when users cannot open the app.
+	 *
+	 * @param MiniAppModel $app With its payload and published payload.
 	 *
 	 * @return string
 	 */
-	public static function get_state_label( MiniAppModel $app ): string {
-		if ( ! $app->published_version ) {
-			return __( 'Draft', 'learnpress' );
-		}
+	public static function html_state( MiniAppModel $app ): string {
+		$date   = $app->updated_at ? $app->updated_at : $app->created_at;
+		$states = array();
 
-		if ( ! $app->is_published() ) {
+		if ( $app->is_published() ) {
+			$date = $app->published_at;
 			/* translators: %d: number of a version */
-			return sprintf( __( 'Unpublished · last v%d', 'learnpress' ), $app->published_version );
+			$states['live'] = sprintf( __( 'Live v%d', 'learnpress' ), $app->published_version );
+		} elseif ( $app->published_version ) {
+			/* translators: %d: number of a version */
+			$states['unpublished'] = sprintf( __( 'Unpublished v%d', 'learnpress' ), $app->published_version );
 		}
 
-		if ( $app->has_unpublished_changes() ) {
-			/* translators: 1: number of the version users run, 2: number of the next version */
-			return sprintf( __( 'v%1$d live · v%2$d draft', 'learnpress' ), $app->published_version, $app->get_next_version() );
+		if ( ! $states || $app->has_unpublished_changes() ) {
+			/* translators: %d: number of a version */
+			$states['draft'] = sprintf( __( 'Draft v%d', 'learnpress' ), $app->get_next_version() );
 		}
 
-		/* translators: %d: number of a version */
-		return sprintf( __( 'v%d live', 'learnpress' ), $app->published_version );
+		$parts = array();
+		foreach ( $states as $state => $label ) {
+			$parts[] = sprintf( '<span class="lp-mini-app-state lp-mini-app-state--%1$s">%2$s</span>', esc_attr( $state ), esc_html( $label ) );
+		}
+		if ( $date ) {
+			$date = ( new LP_Datetime( $date ) )->format( LP_Datetime::I18N_FORMAT_HAS_TIME );
+			/* translators: %s: date and time */
+			$parts[] = esc_html( sprintf( $app->is_published() ? __( 'Published %s', 'learnpress' ) : __( 'Last Modified %s', 'learnpress' ), $date ) );
+		}
+
+		return implode( ' · ', $parts );
 	}
 
 	/**
@@ -340,7 +415,7 @@ class AdminMiniAppMyTemplate {
 		$version = $app->get_revert_version();
 
 		/* translators: %d: number of a version */
-		return $version ? sprintf( __( 'Revert to v%d', 'learnpress' ), $version ) : '';
+		return $version ? sprintf( __( 'Restore v%d', 'learnpress' ), $version ) : '';
 	}
 
 	/**
