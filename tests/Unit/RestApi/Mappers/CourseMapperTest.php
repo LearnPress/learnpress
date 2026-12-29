@@ -49,8 +49,9 @@ class CourseMapperTest extends BrainMonkeyTestCase {
 	 * Build a CourseModel mock with sensible defaults; override per test.
 	 *
 	 * @param array $overrides method => return value
+	 * @param bool $is_blocked course needs a password the caller has not supplied
 	 */
-	private function make_course( array $overrides = array() ): CourseModel {
+	private function make_course( array $overrides = array(), bool $is_blocked = false ): CourseModel {
 		$defaults = array(
 			'get_id'                => 101,
 			'get_title'             => 'PHP Basics',
@@ -88,6 +89,7 @@ class CourseMapperTest extends BrainMonkeyTestCase {
 				$course->shouldReceive( $method )->withNoArgs()->andReturn( $return );
 			}
 		}
+		$course->shouldReceive( 'is_item_blocked_by_password' )->with( LP_COURSE_CPT, false )->andReturn( $is_blocked );
 		$course->post_name = 'php-basics';
 
 		return $course;
@@ -225,6 +227,53 @@ class CourseMapperTest extends BrainMonkeyTestCase {
 
 		// Guest → user_course null.
 		$this->assertNull( $detail['user_course'] );
+	}
+
+	/**
+	 * Regression: GET /lp/v2/course/{id} returned meta and curriculum of a password-protected course.
+	 */
+	public function test_detail_hides_content_of_password_protected_course(): void {
+		$section        = new \stdClass();
+		$section->id    = 1;
+		$section->items = array(
+			(object) array(
+				'id'    => 201,
+				'type'  => 'lp_lesson',
+				'title' => 'Secret lesson',
+			),
+		);
+
+		$course = $this->make_course(
+			array(
+				// CourseModel returns empty texts itself, see CourseModelTest.
+				'get_short_description' => '',
+				'get_description'       => '',
+				'get_section_items'     => array( $section ),
+				'get_meta_value_by_key' => array(
+					CoursePostModel::META_KEY_REQUIREMENTS => array( 'Secret requirement' ),
+					CoursePostModel::META_KEY_TARGET       => array( 'Secret target' ),
+					CoursePostModel::META_KEY_FEATURES     => array( 'Secret feature' ),
+					CoursePostModel::META_KEY_FAQS         => array( array( 'q' => 'Secret faq' ) ),
+				),
+			),
+			true
+		);
+
+		$detail = CourseMapper::detail( $course, null );
+
+		$this->assertStringNotContainsString( 'Secret', json_encode( $detail ) );
+		$this->assertSame( '', $detail['requirements'] );
+		$this->assertSame( '', $detail['target_audiences'] );
+		$this->assertSame( '', $detail['key_features'] );
+		$this->assertSame( '', $detail['faqs'] );
+		$this->assertSame(
+			array(
+				'sections'    => array(),
+				'items_count' => 8,
+			),
+			$detail['curriculum']
+		);
+		$this->assertSame( 'PHP Basics', $detail['title'] );
 	}
 
 	public function test_user_course_is_null_for_guest(): void {

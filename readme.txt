@@ -306,6 +306,7 @@ https://translate.wordpress.org/projects/wp-plugins/learnpress/
 
 = 4.5.3 (unreleased) =
 * Add: hook 'learn-press/user-items/completed-statuses' - item types can declare more statuses counted as completed.
+* Fix: REST API, app use questions given to user (addon Random Quiz) when check answer, view quiz, count questions and calculate result.
 * Fix: security.
 
 = 4.5.2 (2026-12-23) =

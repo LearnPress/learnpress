@@ -6,16 +6,17 @@
  *
  * @author  ThimPress
  * @package  Learnpress/Templates
- * @version  4.1.5.1
+ * @version  4.1.5.2
  */
+
+use LearnPress\Helpers\Template;
 
 defined( 'ABSPATH' ) || exit();
 
-$user        = learn_press_get_current_user();
-$bat_name    = LP_Helper::sanitize_params_submitted( $_POST['bat_name'] ?? $user->get_display_name() );
-$bat_email   = LP_Helper::sanitize_params_submitted( $_POST['bat_email'] ?? $user->get_email() );
-$bat_phone   = LP_Helper::sanitize_params_submitted( $_POST['bat_phone'] ?? '' );
-$bat_message = LP_Helper::sanitize_params_submitted( $_POST['bat_message'] ?? '' );
+$user = learn_press_get_current_user();
+// Security: do not refill from $_POST, and neutralize shortcode brackets: Elementor output passes through do_shortcode().
+$bat_name  = Template::neutralize_shortcode_brackets( esc_attr( $user->get_display_name() ) );
+$bat_email = Template::neutralize_shortcode_brackets( esc_attr( $user->get_email() ) );
 ?>
 
 <div id="learn-press-become-teacher-form" class="become-teacher-form learn-press-form">
@@ -33,19 +34,19 @@ $bat_message = LP_Helper::sanitize_params_submitted( $_POST['bat_message'] ?? ''
 
 				<li class="form-field">
 					<label for="bat_name"><?php esc_html_e( 'Name', 'learnpress' ); ?></label>
-					<input type="text" name="bat_name" required placeholder="<?php esc_attr_e( 'Your name', 'learnpress' ); ?>" value="<?php echo esc_attr( $bat_name ); ?>">
+					<input type="text" name="bat_name" required placeholder="<?php esc_attr_e( 'Your name', 'learnpress' ); ?>" value="<?php echo $bat_name; ?>">
 				</li>
 				<li class="form-field">
 					<label for="bat_email"><?php esc_html_e( 'Email', 'learnpress' ); ?></label>
-					<input type="email" name="bat_email" required placeholder="<?php esc_attr_e( 'Your email address', 'learnpress' ); ?>" value="<?php echo esc_attr( $bat_email ); ?>">
+					<input type="email" name="bat_email" required placeholder="<?php esc_attr_e( 'Your email address', 'learnpress' ); ?>" value="<?php echo $bat_email; ?>">
 				</li>
 				<li class="form-field">
 					<label for="bat_phone"><?php esc_html_e( 'Phone', 'learnpress' ); ?></label>
-					<input type="text" name="bat_phone" placeholder="<?php esc_attr_e( 'Your phone number', 'learnpress' ); ?>" value="<?php echo esc_attr( $bat_phone ); ?>">
+					<input type="text" name="bat_phone" placeholder="<?php esc_attr_e( 'Your phone number', 'learnpress' ); ?>">
 				</li>
 				<li class="form-field">
 					<label for="bat_message"><?php esc_html_e( 'Message', 'learnpress' ); ?></label>
-					<textarea name="bat_message" placeholder="<?php esc_attr_e( 'Your message', 'learnpress' ); ?>"><?php echo esc_attr( $bat_message ); ?></textarea>
+					<textarea name="bat_message" placeholder="<?php esc_attr_e( 'Your message', 'learnpress' ); ?>"></textarea>
 				</li>
 
 			<?php do_action( 'learnpress/become-a-teacher/after-form' ); ?>

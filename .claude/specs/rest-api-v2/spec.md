@@ -110,6 +110,7 @@ Web (same-site JS) and external apps (mobile/SPA/integrations) can call one clea
 
 ## Changes
 <!-- Added by /spec-plan when requirements change after the spec was approved: YYYY-MM-DD — what changed and why -->
+- 2026-12-29 — Password-protected courses: content is hidden in list and detail; `GET /course/{id}` accepts `password` (same as v1), wrong password is 403
 - 2026-12-04 — Review follow-up: removed `status` from `CourseMapper::summary()` (always `publish` in this read-only API, so it carried no information)
 - 2026-12-03 — Review fixes:
   - **Read-only scope:** the API only returns published courses. Removed the `status` param, the edit-permission helper and `get_section_items_for_edit`

@@ -4,7 +4,6 @@ use LearnPress\Filters\UserItemsFilter;
 use LearnPress\Helpers\Response;
 use LearnPress\Models\CourseModel;
 use LearnPress\Models\Question\QuestionPostModel;
-use LearnPress\Models\Quiz\QuizQuestionModel;
 use LearnPress\Models\QuizPostModel;
 use LearnPress\Models\UserItemMeta\UserQuizMetaModel;
 use LearnPress\Models\UserItems\UserCourseModel;
@@ -466,9 +465,8 @@ class LP_REST_Users_Controller extends LP_Abstract_REST_Controller {
 				throw new Exception( esc_html__( 'The question is invalid', 'learnpress' ) );
 			}
 
-			// Check question has in quiz
-			$quizQuestionModel = QuizQuestionModel::find( $quiz_id, $question_id );
-			if ( ! $quizQuestionModel ) {
+			// Check question has in quiz, by questions given to user (ex: addon Random Quiz)
+			if ( ! in_array( $question_id, array_map( 'absint', $quizPostModel->get_question_ids() ), true ) ) {
 				throw new Exception( esc_html__( 'The quiz question is invalid', 'learnpress' ) );
 			}
 

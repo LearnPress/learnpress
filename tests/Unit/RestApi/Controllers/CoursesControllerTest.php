@@ -388,7 +388,7 @@ class CoursesControllerTest extends BrainMonkeyTestCase {
 	 *
 	 * @return object the course mock for further configuration
 	 */
-	private function mock_course_find( string $status = 'publish', bool $exists = true ) {
+	private function mock_course_find( string $status = 'publish', bool $exists = true, ?callable $is_blocked = null ) {
 		$course_mock = Mockery::mock( 'overload:LearnPress\Models\CourseModel' );
 		$course_mock->shouldReceive( 'find' )->andReturn( $exists ? $course_mock : false );
 		$course_mock->shouldReceive( 'get_id' )->andReturn( 101 );
@@ -409,8 +409,9 @@ class CoursesControllerTest extends BrainMonkeyTestCase {
 		$course_mock->shouldReceive( 'get_categories' )->andReturn( array() );
 		$course_mock->shouldReceive( 'get_tags' )->andReturn( array() );
 		$course_mock->shouldReceive( 'get_author_model' )->andReturn( null );
-		$course_mock->shouldReceive( 'get_meta_value_by_key' )->andReturn( '' );
+		$course_mock->shouldReceive( 'get_meta_value_by_key' )->andReturn( $is_blocked ? 'Secret' : '' );
 		$course_mock->shouldReceive( 'get_section_items' )->andReturn( array() );
+		$course_mock->shouldReceive( 'is_item_blocked_by_password' )->andReturnUsing( $is_blocked ?? static function () { return false; } );
 		$course_mock->post_name = 'detail-course';
 
 		// UserCourseModel::find → no record, so user_course is the empty shape.
@@ -450,6 +451,78 @@ class CoursesControllerTest extends BrainMonkeyTestCase {
 		$response   = $controller->get_course_detail( $this->make_request( array( 'id' => 101 ) ) );
 
 		$this->assertNull( $response->get_data()->data['course']['user_course'] );
+	}
+
+	/**
+	 * Course is blocked while core filter 'post_password_required' says a password is required.
+	 */
+	private function get_detail_of_protected_course( ?string $password ): \WP_REST_Response {
+		$filters = array();
+		Functions\when( 'add_filter' )->alias(
+			static function ( $hook, $callback ) use ( &$filters ) {
+				$filters[ $hook ] = $callback;
+			}
+		);
+		Functions\when( 'remove_filter' )->alias(
+			static function ( $hook ) use ( &$filters ) {
+				unset( $filters[ $hook ] );
+			}
+		);
+		Functions\when( 'get_post_field' )->justReturn( 'pass <1>' );
+		Functions\when( 'get_current_user_id' )->justReturn( 0 );
+
+		$is_required = static function ( int $post_id ) use ( &$filters ) {
+			$callback = $filters['post_password_required'] ?? null;
+
+			return $callback ? $callback( true, (object) array( 'ID' => $post_id ) ) : true;
+		};
+
+		$other_post_required = true;
+		$course              = $this->mock_course_find(
+			'publish',
+			true,
+			static function () use ( $is_required, &$other_post_required ) {
+				$other_post_required = $is_required( 102 );
+
+				return $is_required( 101 );
+			}
+		);
+
+		$response = ( new CoursesController() )->get_course_detail(
+			$this->make_request(
+				array(
+					'id'       => 101,
+					'password' => $password,
+				)
+			)
+		);
+
+		$this->assertTrue( $other_post_required, 'Other posts must stay locked.' );
+		$this->assertSame( array(), $filters, 'Course must be locked again.' );
+
+		return $response;
+	}
+
+	public function test_get_item_protected_without_password_hides_content(): void {
+		$response = $this->get_detail_of_protected_course( null );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( '', $response->get_data()->data['course']['requirements'] );
+	}
+
+	public function test_get_item_protected_with_password_shows_content(): void {
+		$response = $this->get_detail_of_protected_course( 'pass <1>' );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( 'Secret', $response->get_data()->data['course']['requirements'] );
+	}
+
+	public function test_get_item_protected_with_wrong_password_returns_403(): void {
+		$response = $this->get_detail_of_protected_course( 'wrong' );
+
+		$this->assertSame( 403, $response->get_status() );
+		$this->assertSame( 'rest_course_incorrect_password', $response->get_data()->data['code'] );
+		$this->assertArrayNotHasKey( 'course', $response->get_data()->data );
 	}
 
 	public function test_get_item_non_existent_returns_404(): void {

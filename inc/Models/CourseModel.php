@@ -879,10 +879,15 @@ class CourseModel {
 
 	/**
 	 * Get description of Course
+	 * Empty when the course needs a password: this model has no post_password, so WP core can not check it.
 	 *
 	 * @return string
 	 */
 	public function get_description(): string {
+		if ( $this->is_item_blocked_by_password( LP_COURSE_CPT, false ) ) {
+			return '';
+		}
+
 		$course_post = new CoursePostModel( $this );
 
 		return $course_post->get_the_content();
@@ -890,10 +895,15 @@ class CourseModel {
 
 	/**
 	 * Get short description of Course
+	 * Empty when the course needs a password: this model has no post_password, so WP core can not check it.
 	 *
 	 * @return string
 	 */
 	public function get_short_description(): string {
+		if ( $this->is_item_blocked_by_password( LP_COURSE_CPT, false ) ) {
+			return '';
+		}
+
 		$course_post = new CoursePostModel( $this );
 
 		return $course_post->get_the_excerpt();

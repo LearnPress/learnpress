@@ -40,6 +40,9 @@ class TemplateAJAXTest extends BrainMonkeyTestCase {
 		$this->assertSame( 1, preg_match( '/data-send="([^"]*)"/', $output, $matches ) );
 		$this->assertStringNotContainsString( '[', $matches[1] );
 		$this->assertStringNotContainsString( ']', $matches[1] );
+		// Must not use &#91; / &#93;, which unescape_invalid_shortcodes() converts back to [ ].
+		$this->assertStringNotContainsString( '&#91;', $matches[1] );
+		$this->assertStringNotContainsString( '&#93;', $matches[1] );
 
 		// Browser decodes entities, JS still reads the same data.
 		$data = json_decode( html_entity_decode( $matches[1], ENT_QUOTES | ENT_HTML5 ), true );

@@ -5,6 +5,7 @@ use LearnPress\Models\CourseModel;
 use LearnPress\Models\CoursePostModel;
 use LearnPress\Models\Courses;
 use LearnPress\Models\PostModel;
+use LearnPress\Models\QuizPostModel;
 use LearnPress\Models\UserItems\UserCourseModel;
 use LearnPress\Models\UserModel;
 use LearnPress\Services\UserCourseService;
@@ -536,7 +537,8 @@ class LP_Jwt_Courses_V1_Controller extends LP_REST_Jwt_Posts_Controller {
 				$filter->post_name = is_array( $params['slug'] ) ? reset( $params['slug'] ) : $params['slug'];
 			}
 
-			$key_cache             = 'api/' . md5( json_encode( $params ) );
+			// 'api/4.5.3/': lists cached before 4.5.3 can have content of courses have password.
+			$key_cache             = 'api/4.5.3/' . md5( json_encode( $params ) );
 			$key_cache_total       = $key_cache . '_total';
 			$key_cache_total_pages = $key_cache . '_total_pages';
 			$lp_courses_cache      = new LP_Courses_Cache( true );
@@ -625,8 +627,9 @@ class LP_Jwt_Courses_V1_Controller extends LP_REST_Jwt_Posts_Controller {
 			$courseObjPrepare->name              = html_entity_decode( $course->get_title() );
 			$courseObjPrepare->slug              = $courseObj->post_name ?? get_post_field( 'post_name', $courseObj->ID );
 			$courseObjPrepare->permalink         = get_permalink( $courseObj->ID );
-			$courseObjPrepare->excerpt           = $courseObj->post_excerpt ?? '';
 			$courseObjPrepare->password_required = ! empty( get_post_field( 'post_password', $courseObj->ID ) );
+			// Security: this list is cached for all users, so content of a course has password is hidden from everyone.
+			$courseObjPrepare->excerpt        = $courseObjPrepare->password_required ? '' : ( $courseObj->post_excerpt ?? '' );
 			$courseObjPrepare->count_students    = method_exists( $course, 'count_students' ) ? (int) $course->count_students() : 0;
 			$courseObjPrepare->image             = $course->get_image_url();
 			$author                              = $course->get_author_model();
@@ -662,7 +665,7 @@ class LP_Jwt_Courses_V1_Controller extends LP_REST_Jwt_Posts_Controller {
 			// When release Addon Course Review v4.1.3 a long time, we will remove this code.
 			$courseObjPrepare->rating = $this->get_course_rating( $courseObj->ID );
 			// All settings of the course metabox, same as the single course response.
-			$courseObjPrepare->meta_data = (object) $this->get_course_meta( $courseObj->ID );
+			$courseObjPrepare->meta_data = (object) ( $courseObjPrepare->password_required ? array() : $this->get_course_meta( $courseObj->ID ) );
 
 			if ( ! empty( $params['c_author'] ) ) {
 				$courseObjPrepare->level        = (string) $course->get_meta_value_by_key( CoursePostModel::META_KEY_LEVEL, '' );
@@ -1339,9 +1342,9 @@ class LP_Jwt_Courses_V1_Controller extends LP_REST_Jwt_Posts_Controller {
 								'locked'     => ! isset( $can_view_item->flag ) || ! $can_view_item->flag,
 							);
 							if ( LP_QUIZ_CPT === $item->get_item_type() ) {
-								$quiz = learn_press_get_quiz( $item->get_id() );
-								if ( $quiz instanceof LP_Quiz ) {
-									$item_data['question_count'] = count( $quiz->get_question_ids() );
+								$quizPostModel = QuizPostModel::find( $item->get_id(), true );
+								if ( $quizPostModel instanceof QuizPostModel ) {
+									$item_data['question_count'] = $quizPostModel->count_questions();
 								}
 							}
 							$data_item[] = $item_data;

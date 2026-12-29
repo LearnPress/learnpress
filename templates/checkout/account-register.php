@@ -6,10 +6,13 @@
  *
  * @author   ThimPress
  * @package  Learnpress/Templates
- * @version  4.0.0
+ * @version  4.0.1
  */
 
+use LearnPress\Helpers\Template;
+
 defined( 'ABSPATH' ) || exit();
+// Security: values refilled from $_POST must neutralize shortcode brackets: Elementor output passes through do_shortcode().
 ?>
 
 <div id="checkout-account-register" class="lp-checkout-block left">
@@ -21,11 +24,11 @@ defined( 'ABSPATH' ) || exit();
 
 		<li class="form-field">
 			<label for="reg_email"><?php esc_html_e( 'Email address', 'learnpress' ); ?>&nbsp;<span class="required">*</span></label>
-			<input id ="reg_email" name="reg_email" type="text" placeholder="<?php esc_attr_e( 'Email', 'learnpress' ); ?>" autocomplete="email" value="<?php echo esc_attr( LP_Helper::sanitize_params_submitted( $_POST['reg_email'] ?? '' ) ); ?>">
+			<input id ="reg_email" name="reg_email" type="text" placeholder="<?php esc_attr_e( 'Email', 'learnpress' ); ?>" autocomplete="email" value="<?php echo Template::neutralize_shortcode_brackets( esc_attr( LP_Helper::sanitize_params_submitted( $_POST['reg_email'] ?? '' ) ) ); ?>">
 		</li>
 		<li class="form-field">
 			<label for="reg_username"><?php esc_html_e( 'Username', 'learnpress' ); ?>&nbsp;<span class="required">*</span></label>
-			<input id ="reg_username" name="reg_username" type="text" placeholder="<?php esc_attr_e( 'Username', 'learnpress' ); ?>" autocomplete="username" value="<?php echo esc_attr( LP_Helper::sanitize_params_submitted( $_POST['reg_username'] ?? '' ) ); ?>">
+			<input id ="reg_username" name="reg_username" type="text" placeholder="<?php esc_attr_e( 'Username', 'learnpress' ); ?>" autocomplete="username" value="<?php echo Template::neutralize_shortcode_brackets( esc_attr( LP_Helper::sanitize_params_submitted( $_POST['reg_username'] ?? '' ) ) ); ?>">
 		</li>
 		<li class="form-field">
 			<label for="reg_password"><?php esc_html_e( 'Password', 'learnpress' ); ?>&nbsp;<span class="required">*</span></label>

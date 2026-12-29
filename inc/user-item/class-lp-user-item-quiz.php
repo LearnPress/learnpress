@@ -1,5 +1,7 @@
 <?php
 
+use LearnPress\Models\QuizPostModel;
+
 /**
  * Class LP_User_Item_Quiz
  */
@@ -356,21 +358,30 @@ class LP_User_Item_Quiz extends LP_User_Item {
 	 *
 	 * @return array
 	 * @throws Exception
-	 * @version 4.0.0
+	 * @version 4.0.1
 	 */
 	public function calculate_results(): array {
-		$quiz         = learn_press_get_quiz( $this->get_item_id() );
-		$last_results = LP_User_Items_Result_DB::instance()->get_result( $this->get_user_item_id() );
+		$quiz = learn_press_get_quiz( $this->get_item_id() );
+		// Has filter of question ids (ex: addon Random Quiz), LP_Quiz does not have.
+		$quizPostModel = QuizPostModel::find( $this->get_item_id(), true );
+		$last_results  = LP_User_Items_Result_DB::instance()->get_result( $this->get_user_item_id() );
 
 		if ( ! $last_results ) {
 			$last_results = array();
 		}
 
-		$questions = $last_results['questions'] ?? array_fill_keys( $quiz->get_question_ids(), array() );
+		// Completed: keep result saved, quiz can be edited after user did it.
+		if ( LP_ITEM_COMPLETED === $this->get_status() && isset( $last_results['mark'] ) ) {
+			$last_results['status'] = $this->get_status();
+
+			return $last_results;
+		}
+
+		$questions = $last_results['questions'] ?? array_fill_keys( $quizPostModel->get_question_ids(), array() );
 
 		$result = array(
 			'questions'         => array(),
-			'mark'              => $quiz->get_mark(),
+			'mark'              => $quizPostModel->get_mark(),
 			'user_mark'         => 0,
 			'question_count'    => 0,
 			'question_empty'    => 0,

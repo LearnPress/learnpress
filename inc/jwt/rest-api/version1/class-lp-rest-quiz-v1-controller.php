@@ -2,6 +2,7 @@
 
 use LearnPress\Models\Question\QuestionAnswerModel;
 use LearnPress\Models\Question\QuestionPostFIBModel;
+use LearnPress\Models\QuizPostModel;
 use LearnPress\Models\UserItems\UserQuizModel;
 
 class LP_Jwt_Quiz_V1_Controller extends LP_REST_Jwt_Posts_Controller {
@@ -473,7 +474,13 @@ class LP_Jwt_Quiz_V1_Controller extends LP_REST_Jwt_Posts_Controller {
 		$answered            = array();
 		$status              = '';
 		$checked_questions   = array();
-		$question_ids        = $quiz->get_question_ids();
+		$quizPostModel       = QuizPostModel::find( $id, true );
+		$question_ids        = $quizPostModel instanceof QuizPostModel ? $quizPostModel->get_question_ids() : array();
+
+		// Not attempted: only as many questions as a user does (addon Random Quiz can have a bank of questions).
+		if ( ! $user_quiz && $question_ids ) {
+			$question_ids = array_slice( $question_ids, 0, $quizPostModel->count_questions() );
+		}
 
 		if ( $user_quiz ) {
 			$status            = $user_quiz->get_status();
@@ -497,7 +504,10 @@ class LP_Jwt_Quiz_V1_Controller extends LP_REST_Jwt_Posts_Controller {
 				$answered          = UserQuizModel::remove_questions_snapshot(
 					array( 'questions' => (array) $quiz_results->getQuestions() )
 				)['questions'];
-				$question_ids      = $quiz_results->getQuestions( 'ids' );
+				// Result of quiz in progress can have only questions checked.
+				if ( LP_ITEM_COMPLETED === $status ) {
+					$question_ids = $quiz_results->getQuestions( 'ids' );
+				}
 			}
 
 			$output['answered']     = ! empty( $answered ) ? (object) $answered : new stdClass();

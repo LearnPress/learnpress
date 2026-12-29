@@ -93,7 +93,7 @@ class TemplateAJAX {
 				)
 			);
 			// Security: encode square brackets so do_shortcode() cannot run shortcodes from request params inside the attribute.
-			$data_send = str_replace( [ '[', ']' ], [ '&#91;', '&#93;' ], $data_send );
+			$data_send = Template::neutralize_shortcode_brackets( $data_send );
 			// End encode data_send
 
 			ob_start();

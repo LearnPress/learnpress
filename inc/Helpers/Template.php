@@ -328,7 +328,7 @@ class Template {
 	 *
 	 * @return void|string
 	 * @since 4.2.6.9.3
-	 * @version 1.0.4
+	 * @version 1.0.5
 	 */
 	public static function print_message(
 		string $message,
@@ -354,7 +354,8 @@ class Template {
 			),
 			'content'     => sprintf(
 				'<div>%s</div>',
-				wp_kses_post( $message )
+				// Security: message can contain user input, Elementor output passes through do_shortcode().
+				self::neutralize_shortcode_brackets( wp_kses_post( $message ) )
 			),
 			'wrapper_end' => '</div>',
 		];

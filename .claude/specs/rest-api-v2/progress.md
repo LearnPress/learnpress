@@ -1,15 +1,15 @@
 # Progress — rest-api-v2
 
-**Status:** 🟢 Done — all 10 steps complete
+**Status:** 🟢 Done — all 12 steps complete
 **Branch:** `rest`
 **Started:** 2026-12-03
-**Last updated:** 2026-12-23
+**Last updated:** 2026-12-29
 
 ## Resume here
 <!-- Rewritten at the end of every session. Read this first. -->
-- **Next action:** review and commit the 2026-12-29 JWT secret fix (see Log); open items from the 2026-12-04 review: JWT scope (all REST routes vs only `lp/v2`, decide + note in spec), Polylang/WPML check (g), possible N+1 queries in list/curriculum
+- **Next action:** review and commit the 2026-12-29 password-protected course fixes for v1 and v2 (see Log), check them with a real password-protected course, then submit the patch to Patchstack; open items from the 2026-12-04 review: JWT scope (all REST routes vs only `lp/v2`, decide + note in spec), Polylang/WPML check (g), possible N+1 queries in list/curriculum
 - **Half-done work:** none
-- **Uncommitted / unverified:** 2026-12-29 fix in `inc/RestApi/Auth/JwtManager.php`, `inc/jwt/includes/class-jwt-public.php`, `tests/Unit/Jwt/LPJwtPublicTest.php` (unit-tested, not checked on a live site)
+- **Uncommitted / unverified:** 2026-12-29 password fix in `inc/Models/CourseModel.php`, `inc/RestApi/Mappers/CourseMapper.php`, `inc/RestApi/Controllers/CoursesController.php`, `inc/jwt/rest-api/version1/class-lp-rest-courses-v1-controller.php` and their tests (unit-tested; the `password` param and the v1 list are not checked live, the rest was checked on lp.local with a forced `post_password_required` filter). The JWT secret fix is committed (`433f31737`), not checked on a live site
 
 ## Decisions
 - Read-only API: always `publish`, no `status` param, no editor branch (see spec Changes 2026-12-03)
@@ -26,6 +26,8 @@
 
 ## Log
 <!-- Newest first. One entry per session or step: what was done + how it was verified. Keep each entry ≤ 5 lines. -->
+- 2026-12-29 — `GET /lp/v2/course/{id}` accepts `password`: it unlocks only that course through the core `post_password_required` filter while the detail is built; wrong password is 403 `rest_course_incorrect_password`. The public v1 course list no longer returns `excerpt` and `meta_data` of courses that have a password; its cache key changed to `api/4.5.3/` so lists cached earlier are not served. New tests pass, phpcs clean on changed lines. Not verified live
+- 2026-12-29 — Security (Patchstack, <= 4.5.2): password-protected courses were returned in full to guests. `CourseModel::get_description()` / `get_short_description()` now return '' when `is_item_blocked_by_password( LP_COURSE_CPT, false )`; `CourseMapper::detail()` also empties requirements, target_audiences, key_features, faqs and curriculum sections. Title, price and counts stay public. New tests fail on the old code and pass now. Checked on lp.local by forcing the `post_password_required` filter, not with a real password-protected course
 - 2026-12-29 — Security (PARASYTE-2026-LEARNPRESS-1): v1 accepted tokens signed with the wp-config-sample.php phrase. v1 now takes its key from `JwtManager::get_secret_key()` (public), read per request; the method also refuses `SECURE_AUTH_KEY` equal to `AUTH_KEY` (sample phrase in any language). 142 tests in `tests/Unit/Jwt` + `tests/Unit/RestApi` pass, phpcs clean. Not verified live
 - 2026-12-23 — Token revocation fixes: `_lp_password_reset_at` was read but never written, now saved on `wp_set_password` and `profile_update` (only when the hash changes); v1 token reloads the user so a password rehash at login does not revoke it; `lp_jwt_user_not_found` restored for deleted users (check moved into `JwtManager::decode()`). 98/98 tests in `tests/Unit/RestApi` pass, phpcs clean. Not verified live
 - 2026-12-04 — Review fixes: `JwtAuthenticator` reads `rest_route` via `LP_Request::get_param()` (no raw `$_GET`); `@since 4.5.2` on all `inc/REST/` files; new `JwtManager::issue()` returns token + `expires_at` so `AuthController::create_token` no longer re-decodes; `CoursesController::get_items` drops the duplicate `per_page` check (schema min/max does it) and clamps for direct calls; `status` removed from course summary. 81/81 REST tests pass, phpcs clean. Not re-verified live

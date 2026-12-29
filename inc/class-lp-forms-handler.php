@@ -209,7 +209,7 @@ class LP_Forms_Handler {
 			wp_set_current_user( $new_customer );
 			wp_set_auth_cookie( $new_customer, true );
 
-			$message_success = $username . __( ' was successfully created!', 'learnpress' );
+			$message_success = esc_html( $username ) . __( ' was successfully created!', 'learnpress' );
 
 			if ( $is_become_a_teacher ) {
 				$message_success .= '<br/>' . __( 'Your request to become an instructor has been sent. We will get back to you soon!', 'learnpress' );

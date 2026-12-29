@@ -46,7 +46,7 @@ class CourseMapper {
 			'slug'            => (string) ( $course->post_name ?? '' ),
 			'permalink'       => (string) $course->get_permalink(),
 			'image'           => (string) $course->get_image_url(),
-			'excerpt'         => (string) $course->get_short_description(),
+			'excerpt'         => (string) $course->get_short_description(), // Empty when the course needs a password.
 			// Prices are formatted text (currency symbol, position, separators), not HTML.
 			'price'           => self::format_price( $course->get_price() ),
 			'regular_price'   => self::format_price( $course->get_regular_price() ),
@@ -82,6 +82,7 @@ class CourseMapper {
 
 	/**
 	 * Full course detail: summary + content meta + curriculum + user_course.
+	 * Content, meta and curriculum are empty when the course needs a password the caller has not supplied.
 	 *
 	 * @param CourseModel $course
 	 * @param UserModel|null $user null for guests
@@ -91,12 +92,22 @@ class CourseMapper {
 	public static function detail( CourseModel $course, ?UserModel $user = null ): array {
 		$detail = self::summary( $course );
 
+		$is_blocked = $course->is_item_blocked_by_password( LP_COURSE_CPT, false );
+		$get_meta   = static function ( string $key ) use ( $course, $is_blocked ) {
+			return $is_blocked ? '' : $course->get_meta_value_by_key( $key, '' );
+		};
+
 		$detail['description']      = (string) $course->get_description();
-		$detail['requirements']     = $course->get_meta_value_by_key( CoursePostModel::META_KEY_REQUIREMENTS, '' );
-		$detail['target_audiences'] = $course->get_meta_value_by_key( CoursePostModel::META_KEY_TARGET, '' );
-		$detail['key_features']     = $course->get_meta_value_by_key( CoursePostModel::META_KEY_FEATURES, '' );
-		$detail['faqs']             = $course->get_meta_value_by_key( CoursePostModel::META_KEY_FAQS, '' );
-		$detail['curriculum']       = self::map_curriculum( $course, $user );
+		$detail['requirements']     = $get_meta( CoursePostModel::META_KEY_REQUIREMENTS );
+		$detail['target_audiences'] = $get_meta( CoursePostModel::META_KEY_TARGET );
+		$detail['key_features']     = $get_meta( CoursePostModel::META_KEY_FEATURES );
+		$detail['faqs']             = $get_meta( CoursePostModel::META_KEY_FAQS );
+		$detail['curriculum']       = $is_blocked
+			? array(
+				'sections'    => array(),
+				'items_count' => $detail['count_items'] ?? 0,
+			)
+			: self::map_curriculum( $course, $user );
 		$detail['user_course']      = self::user_course( $course, $user );
 
 		return $detail;

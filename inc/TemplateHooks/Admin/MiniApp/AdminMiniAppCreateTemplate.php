@@ -84,7 +84,9 @@ class AdminMiniAppCreateTemplate {
 
 		return Template::print_message(
 			sprintf(
-				'<strong>%1$s</strong><ol><li>%2$s</li><li>%3$s</li><li>%4$s</li></ol><a href="%5$s">%6$s</a>',
+				'<strong>%1$s</strong>
+					<ol><li>%2$s</li><li>%3$s</li><li>%4$s</li></ol>
+					<a href="%5$s">%6$s</a>',
 				esc_html__( 'Connect an AI provider to create Mini Apps', 'learnpress' ),
 				esc_html__( 'Open Settings > Connectors.', 'learnpress' ),
 				esc_html__( 'Choose a provider, install it when asked, and enter its API key.', 'learnpress' ),
@@ -93,7 +95,8 @@ class AdminMiniAppCreateTemplate {
 				esc_html__( 'Open Connectors', 'learnpress' )
 			),
 			'warning',
-			false
+			false,
+			[ 'classes' => 'hidden-icon' ]
 		);
 	}
 

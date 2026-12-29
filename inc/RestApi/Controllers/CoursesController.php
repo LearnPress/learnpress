@@ -56,11 +56,16 @@ class CoursesController extends AbstractRestController {
 				'callback'            => $this->safe_callback( array( $this, 'get_course_detail' ) ),
 				'permission_callback' => array( $this, 'permission_public' ),
 				'args'                => array(
-					'id' => array(
+					'id'       => array(
 						'description'       => esc_html__( 'Course ID.', 'learnpress' ),
 						'type'              => 'integer',
 						'required'          => true,
 						'sanitize_callback' => 'absint',
+					),
+					// Not sanitized: compared with the password as it is saved.
+					'password' => array(
+						'description' => esc_html__( 'Password of the course, if it is password protected.', 'learnpress' ),
+						'type'        => 'string',
 					),
 				),
 			)
@@ -184,6 +189,7 @@ class CoursesController extends AbstractRestController {
 	/**
 	 * GET /course/{id} — single published course detail.
 	 * Draft/non-existent courses are 404 for everyone, including admins.
+	 * Course has password: without param password its content is empty, wrong password is 403.
 	 *
 	 * @param WP_REST_Request $request
 	 *
@@ -210,9 +216,34 @@ class CoursesController extends AbstractRestController {
 			}
 		}
 
-		return $this->response_success(
-			array( 'course' => CourseMapper::detail( $course, $user ) )
-		);
+		$password = (string) $request->get_param( 'password' );
+		if ( '' === $password ) {
+			return $this->response_success(
+				array( 'course' => CourseMapper::detail( $course, $user ) )
+			);
+		}
+
+		$post_password = (string) get_post_field( 'post_password', $id, 'raw' );
+		if ( '' !== $post_password && ! hash_equals( $post_password, $password ) ) {
+			return $this->response_error(
+				'rest_course_incorrect_password',
+				esc_html__( 'Incorrect course password.', 'learnpress' ),
+				403
+			);
+		}
+
+		// Unlock only this course, only while its detail is built.
+		$unlock = static function ( $required, $post ) use ( $id ) {
+			return $required && absint( $post->ID ?? 0 ) !== $id;
+		};
+		add_filter( 'post_password_required', $unlock, 10, 2 );
+		try {
+			$detail = CourseMapper::detail( $course, $user );
+		} finally {
+			remove_filter( 'post_password_required', $unlock );
+		}
+
+		return $this->response_success( array( 'course' => $detail ) );
 	}
 
 	/**

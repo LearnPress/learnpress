@@ -493,4 +493,36 @@ class CourseModelTest extends BrainMonkeyTestCase {
 
 		$this->assertSame( 55, $course->get_first_item_id() );
 	}
+
+	// -------------------------------------------------------------------------
+	// get_description / get_short_description of password-protected course
+	// -------------------------------------------------------------------------
+
+	public static function password_protected_provider(): array {
+		return [
+			// password required, can edit course, content is visible.
+			'guest without password' => [ true, false, false ],
+			'editor of course'       => [ true, true, true ],
+			'password not required'  => [ false, false, true ],
+		];
+	}
+
+	/**
+	 * Regression: content and excerpt of a password-protected course were returned without password.
+	 *
+	 * @dataProvider password_protected_provider
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'password_protected_provider' )]
+	public function test_descriptions_need_password( bool $password_required, bool $can_edit, bool $visible ): void {
+		Functions\when( 'post_password_required' )->justReturn( $password_required );
+		Functions\when( 'current_user_can' )->justReturn( $can_edit );
+		Functions\when( 'get_post' )->justReturn( null );
+		Functions\when( 'get_the_content' )->justReturn( 'Secret content' );
+		Functions\when( 'get_the_excerpt' )->justReturn( 'Secret excerpt' );
+
+		$course = $this->make_course();
+
+		$this->assertSame( $visible ? 'Secret content' : '', $course->get_description() );
+		$this->assertSame( $visible ? 'Secret excerpt' : '', $course->get_short_description() );
+	}
 }
