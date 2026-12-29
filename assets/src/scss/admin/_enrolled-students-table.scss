@@ -263,6 +263,12 @@
 }
 
 
+// Same buttons as the filter of the Students page: SweetAlert2 has a bigger text.
+#lp-modal-enrolled-form .lp-button {
+	border-radius: 5px;
+	font-size: 13px;
+}
+
 #lp-modal-enrolled-wrap {
 	position: relative;
 

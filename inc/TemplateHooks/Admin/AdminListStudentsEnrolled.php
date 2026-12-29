@@ -367,8 +367,8 @@ class AdminListStudentsEnrolled {
 			<button type="button" class="lp-button lp-enrolled-btn-clear
 				lp-btn-reset">%s
 			</button>',
-			esc_html__( 'Search', 'learnpress' ),
-			esc_html__( 'Clear Filter', 'learnpress' )
+			esc_html__( 'Filter', 'learnpress' ),
+			esc_html__( 'Reset', 'learnpress' )
 		);
 
 		$html_toolbar = AdminTemplate::html_form_filter(
@@ -405,16 +405,14 @@ class AdminListStudentsEnrolled {
 		);
 
 		$html_btn_actions = sprintf(
-			'<button type="button" class="lp-button lp-enrolled-btn-search-modal
-				lp-be-btn lp-be-btn--outline">%s
+			'<button type="button" class="lp-button lp-enrolled-btn-search-modal lp-btn-filter">%s
 			</button>
-			<button type="button" class="lp-button lp-enrolled-btn-clear-modal
-				lp-be-btn lp-be-btn--outline">%s
+			<button type="button" class="lp-button lp-enrolled-btn-clear-modal lp-btn-reset">%s
 			</button>
 			<a href="%s" class="lp-button lp-btn-view-students-detail
 				lp-be-btn lp-be-btn--primary">%s</a>',
-			esc_html__( 'Search', 'learnpress' ),
-			esc_html__( 'Clear Filter', 'learnpress' ),
+			esc_html__( 'Filter', 'learnpress' ),
+			esc_html__( 'Reset', 'learnpress' ),
 			esc_url_raw( admin_url( 'admin.php?page=learn-press-students-enrolled' ) ),
 			esc_html__( 'View Details', 'learnpress' )
 		);
