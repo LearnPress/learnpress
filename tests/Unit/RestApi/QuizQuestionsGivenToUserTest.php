@@ -156,6 +156,61 @@ class QuizQuestionsGivenToUserTest extends BrainMonkeyTestCase {
 	}
 
 	/**
+	 * Regression: guest got questions, answer key of draft/private/scheduled course has option no enroll requirement.
+	 *
+	 * @dataProvider guest_endpoints
+	 */
+	public function test_guest_blocked_when_course_not_public( string $endpoint ): void {
+		require_once LP_INC_PATH . 'rest-api/v1/frontend/class-lp-rest-users-controller.php';
+		eval(
+			'class LP_Helper { public static function get_link_no_cache( $link ) { return $link; } }
+			class WP_REST_Response extends ArrayObject {}'
+		);
+		\Patchwork\redefine( UserModel::class . '::find', static fn() => false );
+		\Patchwork\redefine( UserCourseModel::class . '::find', static fn() => false );
+		Functions\when( 'rest_ensure_response' )->alias( static fn( $data ) => new \WP_REST_Response( $data ) );
+
+		Functions\when( 'get_current_user_id' )->justReturn( 0 );
+		Functions\expect( 'learn_press_rest_prepare_user_questions' )->never();
+		Functions\expect( 'learn_press_get_question_options_for_js' )->never();
+		$course = Mockery::mock( CourseModel::class );
+		$course->shouldReceive( 'get_item_model' )->andReturn( $this->quiz );
+		$course->shouldReceive( 'get_item_link' )->andReturn( '' );
+		$course->shouldReceive( 'is_item_blocked_by_password' )->andReturn( false );
+		$course->shouldReceive( 'has_no_enroll_requirement' )->andReturn( true );
+		$course->shouldReceive( 'can_guest_learn' )->once()->andReturn( false );
+		$this->cache[ 'courseModel/find/id/' . self::COURSE_ID ] = $course;
+		$this->cache['questionPostModel/find/2']                 = Mockery::mock( QuestionPostModel::class );
+
+		$response = ( new LP_REST_Users_Controller() )->$endpoint(
+			new WP_REST_Request(
+				[
+					'course_id'   => self::COURSE_ID,
+					'item_id'     => self::QUIZ_ID,
+					'question_id' => 2,
+					'answered'    => 'a',
+				]
+			)
+		)->getArrayCopy();
+
+		$this->assertSame( 'error', $response['status'] );
+		$this->assertArrayNotHasKey( 'results', $response );
+		$this->assertArrayNotHasKey( 'options', $response );
+		$this->assertContains(
+			$response['message'],
+			[ 'You have to log in to start the quiz.', 'User not enrolled course!' ]
+		);
+	}
+
+	public static function guest_endpoints(): array {
+		return [
+			'start-quiz'   => [ 'start_quiz' ],
+			'submit-quiz'  => [ 'submit_quiz' ],
+			'check-answer' => [ 'check_answer' ],
+		];
+	}
+
+	/**
 	 * @dataProvider attempts
 	 */
 	public function test_app_quiz_questions( string $status, array $result_ids, array $expected ): void {

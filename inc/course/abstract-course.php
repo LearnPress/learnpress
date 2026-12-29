@@ -354,14 +354,17 @@ if ( ! function_exists( 'LP_Abstract_Course' ) ) {
 
 		/**
 		 * Check if this course is required enroll or not.
+		 * Only for guest, course must be published (option is kept when course is unpublished).
 		 *
 		 * @author hungkv
 		 * @since 4.0.5
 		 * @return bool
-		 * @version 1.0.1
+		 * @version 1.0.2
 		 */
 		public function is_no_required_enroll(): bool {
-			return $this->get_data( 'no_required_enroll', 'no' ) === 'yes' && ! is_user_logged_in();
+			return $this->get_data( 'no_required_enroll', 'no' ) === 'yes'
+				&& ! is_user_logged_in()
+				&& $this->is_publish();
 		}
 
 		/**

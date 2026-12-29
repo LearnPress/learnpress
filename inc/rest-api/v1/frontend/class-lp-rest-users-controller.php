@@ -182,7 +182,7 @@ class LP_REST_Users_Controller extends LP_Abstract_REST_Controller {
 			$link = LP_Helper::get_link_no_cache( $courseModel->get_item_link( $quiz_id, LP_QUIZ_CPT ) );
 
 			// For no required enroll course (no need login)
-			if ( ! $userModel && $courseModel->has_no_enroll_requirement() ) {
+			if ( ! $userModel && $courseModel->can_guest_learn() ) {
 				$duration                 = new LP_Duration( $quizPostModel->get_duration() );
 				$question_ids             = $quizPostModel->get_question_ids();
 				$results['question_ids']  = $question_ids;
@@ -334,7 +334,7 @@ class LP_REST_Users_Controller extends LP_Abstract_REST_Controller {
 			}
 
 			// Course is no required enroll (no need login)
-			if ( ! $userModel && $courseModel->has_no_enroll_requirement() ) {
+			if ( ! $userModel && $courseModel->can_guest_learn() ) {
 				$userQuizModelFake            = new UserQuizModel();
 				$userQuizModelFake->item_id   = $quiz_id;
 				$userQuizModelFake->item_type = LP_QUIZ_CPT;
@@ -471,7 +471,7 @@ class LP_REST_Users_Controller extends LP_Abstract_REST_Controller {
 			}
 
 			// For case user not login
-			if ( ! $userModel && $courseModel->has_no_enroll_requirement() ) {
+			if ( ! $userModel && $courseModel->can_guest_learn() ) {
 				$question            = QuestionPostModel::find( $question_id, true );
 				$checked             = $question->check( $answered );
 				$checked['answered'] = $answered;

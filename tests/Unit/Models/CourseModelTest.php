@@ -207,6 +207,32 @@ class CourseModelTest extends BrainMonkeyTestCase {
 		$this->assertSame( $expected, $course->has_no_enroll_requirement() );
 	}
 
+	/** @dataProvider guestLearnProvider */
+	public function test_can_guest_learn( string $no_enroll, string $status, bool $expected ): void {
+		Functions\when( 'get_post_status_object' )->alias(
+			static fn( $status ) => (object) [ 'public' => 'publish' === $status ]
+		);
+		Functions\when( 'current_user_can' )->justReturn( false );
+		$course = $this->make_course(
+			[ CoursePostModel::META_KEY_NO_REQUIRED_ENROLL => $no_enroll ],
+			[ 'post_status' => $status ]
+		);
+
+		$this->assertSame( $expected, $course->can_guest_learn() );
+	}
+
+	public static function guestLearnProvider(): array {
+		return [
+			'publish, no enroll'       => [ 'yes', 'publish', true ],
+			'publish, enroll required' => [ 'no', 'publish', false ],
+			'draft, no enroll'         => [ 'yes', 'draft', false ],
+			'private, no enroll'       => [ 'yes', 'private', false ],
+			'scheduled, no enroll'     => [ 'yes', 'future', false ],
+			'pending, no enroll'       => [ 'yes', 'pending', false ],
+			'trash, no enroll'         => [ 'yes', 'trash', false ],
+		];
+	}
+
 	/** @dataProvider yesNoProvider */
 	public function test_enable_allow_repurchase( string $value, bool $expected ): void {
 		$course = $this->make_course( [ CoursePostModel::META_KEY_ALLOW_COURSE_REPURCHASE => $value ] );

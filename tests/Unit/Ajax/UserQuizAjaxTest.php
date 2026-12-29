@@ -106,7 +106,7 @@ class UserQuizAjaxTest extends BrainMonkeyTestCase {
 
 	/**
 	 * @param QuizPostModel|false|null $quiz null to create quiz mock
-	 * @param bool $no_enroll
+	 * @param bool $no_enroll guest can learn: no enroll requirement and course is public
 	 * @param bool $blocked blocked by password of course
 	 *
 	 * @return CourseModel|Mockery\MockInterface
@@ -119,7 +119,7 @@ class UserQuizAjaxTest extends BrainMonkeyTestCase {
 		$course = Mockery::mock( CourseModel::class );
 		$course->shouldReceive( 'get_id' )->andReturn( 30 );
 		$course->shouldReceive( 'get_item_model' )->with( 20, LP_QUIZ_CPT )->andReturn( $quiz );
-		$course->shouldReceive( 'has_no_enroll_requirement' )->andReturn( $no_enroll );
+		$course->shouldReceive( 'can_guest_learn' )->andReturn( $no_enroll );
 		$course->shouldReceive( 'is_item_blocked_by_password' )->with( LP_QUIZ_CPT, Mockery::any() )->andReturn( $blocked );
 
 		return $course;

@@ -919,6 +919,18 @@ class CourseModel {
 	}
 
 	/**
+	 * Check guest can learn course without login: no enroll requirement and course is public.
+	 * The option is kept when course is changed to draft, private or scheduled.
+	 *
+	 * @return bool
+	 * @since 4.5.3
+	 * @version 1.0.0
+	 */
+	public function can_guest_learn(): bool {
+		return $this->has_no_enroll_requirement() && $this->get_post_model()->check_capabilities_read();
+	}
+
+	/**
 	 * Get value from meta data by key
 	 *
 	 * @param string $key

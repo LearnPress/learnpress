@@ -484,7 +484,7 @@ class UserQuizAjax extends AbstractAjax {
 
 		// Course no required enroll, guest can do quiz, not save to database.
 		if ( ! $userModel instanceof UserModel ) {
-			if ( ! $courseModel->has_no_enroll_requirement() ) {
+			if ( ! $courseModel->can_guest_learn() ) {
 				throw new Exception( esc_html__( 'You have to log in to start the quiz.', 'learnpress' ) );
 			}
 
