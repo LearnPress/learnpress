@@ -21,18 +21,10 @@ class LP_Jwt_Public {
 
 	private $jwt_error;
 
-	private $secret_key;
-
 	public function __construct( $name, $version ) {
 		$this->name      = $name;
 		$this->version   = $version;
 		$this->namespace = $this->name . '/' . $this->version;
-
-		if ( ! defined( 'SECURE_AUTH_KEY' ) && ! defined( 'LP_SECURE_AUTH_KEY' ) ) {
-			return;
-		}
-
-		$this->secret_key = defined( 'LP_SECURE_AUTH_KEY' ) ? LP_SECURE_AUTH_KEY : SECURE_AUTH_KEY;
 	}
 
 	public function register_routes() {
@@ -148,11 +140,11 @@ class LP_Jwt_Public {
 	}
 
 	public function generate_token( WP_REST_Request $request ) {
-		$secret_key = $this->secret_key;
+		$secret_key = ( new JwtManager() )->get_secret_key();
 		$username   = $request->get_param( 'username' );
 		$password   = $request->get_param( 'password' );
 
-		if ( ! $secret_key ) {
+		if ( is_wp_error( $secret_key ) ) {
 			return new WP_Error(
 				'lp_jwt_auth_bad_config',
 				esc_html__( 'LearnPress JWT is not configurated properly, please contact the admin', 'learnpress' ),
@@ -307,9 +299,9 @@ class LP_Jwt_Public {
 		}
 
 		/** Get the Secret Key */
-		$secret_key = $this->secret_key;
+		$secret_key = ( new JwtManager() )->get_secret_key();
 
-		if ( ! $secret_key ) {
+		if ( is_wp_error( $secret_key ) ) {
 			return new WP_Error(
 				'lp_jwt_auth_bad_config',
 				esc_html__( 'LearnPress JWT is not configurated properly, please contact the admin', 'learnpress' ),

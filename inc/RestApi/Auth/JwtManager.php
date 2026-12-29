@@ -28,15 +28,18 @@ class JwtManager {
 	const MIN_KEY_BYTES = 32;
 
 	/**
-	 * Get the secret key used to sign tokens.
+	 * Get the secret key used to sign tokens. Used by v1 too.
+	 * Call it when handling a request, not at plugin load: translations are not loaded yet.
 	 *
 	 * @return string|WP_Error
 	 */
-	private function get_secret_key() {
+	public function get_secret_key() {
 		$secret = '';
 		if ( defined( 'LP_SECURE_AUTH_KEY' ) && LP_SECURE_AUTH_KEY ) {
 			$secret = LP_SECURE_AUTH_KEY;
-		} elseif ( defined( 'SECURE_AUTH_KEY' ) && SECURE_AUTH_KEY ) {
+		} elseif ( defined( 'SECURE_AUTH_KEY' ) && SECURE_AUTH_KEY
+			// Same value as AUTH_KEY: sample phrase in any language. WP core rejects duplicated keys too.
+			&& ! ( defined( 'AUTH_KEY' ) && AUTH_KEY === SECURE_AUTH_KEY ) ) {
 			$secret = SECURE_AUTH_KEY;
 		}
 
