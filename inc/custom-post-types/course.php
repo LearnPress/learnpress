@@ -36,6 +36,7 @@ if ( ! class_exists( 'LP_Course_Post_Type' ) ) {
 
 			add_action( 'init', array( $this, 'register_taxonomy' ) );
 			add_action( 'posts_pre_query', array( $this, 'posts_pre_query' ), 999, 2 );
+			add_action( 'transition_post_status', array( $this, 'sync_status_without_save_post' ), 10, 3 );
 		}
 
 		/**
@@ -386,6 +387,40 @@ if ( ! class_exists( 'LP_Course_Post_Type' ) ) {
 						'data'        => $_POST ?? [],
 					)
 				)->dispatch();
+			} catch ( Throwable $e ) {
+				LP_Debug::error_log( $e );
+			}
+		}
+
+		/**
+		 * Course changes status when save_post() is not called: sync status to table learnpress_courses.
+		 * Ex: WP-Cron publishes scheduled course, it runs without user so check_post() fails.
+		 *
+		 * @param string $new_status
+		 * @param string $old_status
+		 * @param WP_Post $post
+		 *
+		 * @return void
+		 * @since 4.5.3
+		 * @version 1.0.0
+		 */
+		public function sync_status_without_save_post( $new_status, $old_status, $post ) {
+			if ( LP_COURSE_CPT !== $post->post_type
+				|| $new_status === $old_status
+				|| in_array( $old_status, array( 'new', 'auto-draft' ), true )
+				|| $this->check_post( $post->ID ) ) {
+				return;
+			}
+
+			try {
+				$courseModel = CourseModel::find( $post->ID );
+				if ( ! $courseModel instanceof CourseModel ) {
+					return;
+				}
+
+				$courseModel->post_status = $new_status;
+				$courseModel->save( true );
+				LP_Background_Single_Course::clean_cache_courses();
 			} catch ( Throwable $e ) {
 				LP_Debug::error_log( $e );
 			}

@@ -152,7 +152,7 @@ if ( ! class_exists( 'LP_Background_Single_Course' ) ) {
 		 *
 		 * @author tungnx
 		 * @since 4.1.4.1
-		 * @version 1.0.0
+		 * @version 1.0.1
 		 */
 		protected function review_post_author() {
 			$lp_course = $this->lp_course;
@@ -160,7 +160,10 @@ if ( ! class_exists( 'LP_Background_Single_Course' ) ) {
 			$user            = learn_press_get_current_user();
 			$required_review = LP_Settings::get_option( 'required_review', 'yes' ) === 'yes';
 
-			if ( $user->is_instructor() && $required_review && $lp_course->post_status === 'publish' ) {
+			// Scheduled course is published by WP-Cron without review, so it needs review too.
+			$status_need_review = in_array( $lp_course->post_status, array( 'publish', 'future' ), true );
+
+			if ( $user->is_instructor() && $required_review && $status_need_review ) {
 				wp_update_post(
 					array(
 						'ID'          => $lp_course->get_id(),
