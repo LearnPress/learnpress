@@ -20,7 +20,7 @@ import { UserQuizGuest } from './user-quiz/guest.js';
 /**
  * Get answer of a question from its inputs.
  * Single choice, true or false: string. Multi choice, sorting: array. Fill in blanks: { blank_id: fill }.
- * Add-on question types use filter 'lp-user-quiz/question-answer'.
+ * Add-on question types use filter 'lp-user-quiz-question-answer'.
  *
  * @param {Element} elQuestion .question[data-id]
  * @return {*} answer, null when not answered
@@ -56,7 +56,7 @@ const getQuestionAnswer = ( elQuestion ) => {
 	}
 
 	if ( window.wp?.hooks ) {
-		answer = window.wp.hooks.applyFilters( 'lp-user-quiz/question-answer', answer, elQuestion );
+		answer = window.wp.hooks.applyFilters( 'lp-user-quiz-question-answer', answer, elQuestion );
 	}
 
 	return answer;
@@ -98,7 +98,7 @@ const setQuestionAnswer = ( elQuestion, answer ) => {
 	}
 
 	if ( window.wp?.hooks ) {
-		window.wp.hooks.doAction( 'lp-user-quiz/question-answer-restored', elQuestion, answer );
+		window.wp.hooks.doAction( 'lp-user-quiz-question-answer-restored', elQuestion, answer );
 	}
 };
 
@@ -320,7 +320,7 @@ export class UserQuiz {
 				this.guest.saveChecked( elQuestionNew.dataset.id || elQuestion.dataset.id, answer, data );
 
 				if ( window.wp?.hooks ) {
-					window.wp.hooks.doAction( 'lp-user-quiz/question-checked', elQuestionNew, data, this.quizId );
+					window.wp.hooks.doAction( 'lp-user-quiz-question-checked', elQuestionNew, data, this.quizId );
 				}
 			},
 			{ answered: answer }
@@ -568,7 +568,7 @@ export class UserQuiz {
 
 			let remaining = Math.max( 0, remainingStart - elapsed );
 			if ( window.wp?.hooks ) {
-				remaining = window.wp.hooks.applyFilters( 'lp-user-quiz/remaining-time', remaining, this.elWrap );
+				remaining = window.wp.hooks.applyFilters( 'lp-user-quiz-remaining-time', remaining, this.elWrap );
 			}
 			elTime.textContent = formatTimer( remaining, duration );
 
@@ -701,7 +701,7 @@ export class UserQuiz {
 		window.onbeforeunload = null;
 
 		if ( window.wp?.hooks ) {
-			window.wp.hooks.doAction( 'lp-user-quiz/submitted', data, this.quizId );
+			window.wp.hooks.doAction( 'lp-user-quiz-submitted', data, this.quizId );
 		}
 	}
 

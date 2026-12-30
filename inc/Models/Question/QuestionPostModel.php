@@ -106,12 +106,17 @@ class QuestionPostModel extends PostModel {
 	/**
 	 * Get answers config (new table) as stored, not map keys.
 	 * Use for all types, new types read their JSON by this method.
+	 * Answers set on the model (e.g. snapshot of an attempt) are used first, not read from database.
 	 *
 	 * @return array
 	 * @since 4.5.0
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	public function get_answers_config(): array {
+		if ( ! empty( $this->answer_options_config ) ) {
+			return $this->answer_options_config;
+		}
+
 		try {
 			$answerConfigModel = QuestionAnswerConfigModel::find_by_question_id(
 				$this->get_id(),
@@ -547,6 +552,9 @@ class QuestionPostModel extends PostModel {
 
 		$answerConfigModel->set_answers( $answers );
 		$answerConfigModel->save();
+
+		// Next read must return the answers just saved.
+		$this->answer_options_config = [];
 	}
 
 	/**

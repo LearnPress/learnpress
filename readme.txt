@@ -307,6 +307,8 @@ https://translate.wordpress.org/projects/wp-plugins/learnpress/
 = 4.5.3 (unreleased) =
 * Add: hook 'learn-press/user-items/completed-statuses' - item types can declare more statuses counted as completed.
 * Fix: REST API, app use questions given to user (addon Random Quiz) when check answer, view quiz, count questions and calculate result.
+* Fix: add-ons of question types can not register JS hooks of quiz, renamed 'lp-user-quiz/...' to 'lp-user-quiz-...' (question-answer, question-answer-restored, question-checked, remaining-time, submitted).
+* Fix: get_answers_config() of question ignores answers set on the model.
 * Fix: scheduled courses not shown in list courses after being published by WP-Cron.
 * Fix: courses scheduled by instructors are published without review when "Review courses" is enabled.
 * Fix: security.

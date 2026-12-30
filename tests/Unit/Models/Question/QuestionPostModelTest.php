@@ -12,6 +12,7 @@ use LearnPress\Models\Question\QuestionAnswerModel;
 use LearnPress\Models\Question\QuestionPostModel;
 use LearnPress\Tests\Helpers\BrainMonkeyTestCase;
 use LP_Debug;
+use Mockery;
 use stdClass;
 use Throwable;
 
@@ -174,6 +175,39 @@ class QuestionPostModelTest extends BrainMonkeyTestCase {
 			],
 			$this->make_question_read_config( 'image_map' )->get_answers_config()
 		);
+	}
+
+	public function test_get_answers_config_uses_answers_set_on_model(): void {
+		Functions\when( 'wp_cache_get' )->justReturn( $this->make_config( '{"pick":"current"}' ) );
+
+		$snapshot = new QuestionPostModel(
+			[
+				'ID'                    => 15,
+				'question_type'         => 'new_type',
+				'answer_options_config' => [ 'pick' => 'snapshot' ],
+			]
+		);
+
+		$this->assertSame( [ 'pick' => 'snapshot' ], $snapshot->get_answers_config() );
+		$this->assertSame( [ 'pick' => 'current' ], $this->make_question_read_config( 'new_type' )->get_answers_config() );
+	}
+
+	public function test_save_answers_config_drops_answers_set_on_model(): void {
+		$saved = Mockery::mock( QuestionAnswerConfigModel::class )->makePartial();
+		$saved->shouldReceive( 'save' )->once();
+		Functions\when( 'wp_cache_get' )->justReturn( $saved );
+		Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
+
+		$question = new QuestionPostModel(
+			[
+				'ID'                    => 15,
+				'question_type'         => 'new_type',
+				'answer_options_config' => [ 'pick' => 'old' ],
+			]
+		);
+		$question->save_answers_config( [ 'pick' => 'new' ] );
+
+		$this->assertSame( [ 'pick' => 'new' ], $question->get_answers_config() );
 	}
 
 	public function test_get_answers_config_error_logs_and_returns_empty(): void {

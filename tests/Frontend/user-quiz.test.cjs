@@ -249,9 +249,19 @@ test( 'getQuestionAnswer returns answer by question type', ( t ) => {
 
 test( 'getQuestionAnswer lets add-on change answer via wp.hooks', ( t ) => {
 	const { context, dom, $ } = setup( t );
-	dom.window.wp = { hooks: { applyFilters: ( name, answer, el ) => ( name === 'lp-user-quiz/question-answer' ? `addon-${ el.dataset.id }` : answer ) } };
+	const names = [];
+	dom.window.wp = {
+		hooks: {
+			applyFilters: ( name, answer, el ) => names.push( name ) && `addon-${ el.dataset.id }`,
+			doAction: ( name ) => names.push( name ),
+		},
+	};
 
 	assert.equal( context.getQuestionAnswer( $( '.question[data-id="101"]' ) ), 'addon-101' );
+	context.setQuestionAnswer( $( '.question[data-id="101"]' ), 'a' );
+	assert.deepEqual( names, [ 'lp-user-quiz-question-answer', 'lp-user-quiz-question-answer-restored' ] );
+	// @wordpress/hooks refuses to register a hook name with other characters, such as "/".
+	names.forEach( ( name ) => assert.match( name, /^[a-zA-Z][a-zA-Z0-9_.-]*$/ ) );
 } );
 
 test( 'setQuestionAnswer restores inputs and sorting order', ( t ) => {
@@ -583,7 +593,7 @@ test( 'submit quiz sends answers and time spend after confirm, updates curriculu
 	assert.equal( $( '.popup-header__inner form.form-button-finish-course' ).dataset.userQuizLoaded, '1' );
 	assert.ok( $( '.popup-header__inner' ).classList.contains( 'can-finish-course' ) );
 
-	const submitted = actions.find( ( action ) => action.name === 'lp-user-quiz/submitted' );
+	const submitted = actions.find( ( action ) => action.name === 'lp-user-quiz-submitted' );
 	assert.equal( submitted.args[ 1 ], 20 );
 	const answerHook = actions.filter( ( action ) => action.name === 'lp-js-quiz-answer' ).pop();
 	assert.equal( answerHook.args[ 1 ], 'completed' );
