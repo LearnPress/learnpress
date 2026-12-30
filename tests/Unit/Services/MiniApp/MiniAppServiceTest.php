@@ -182,6 +182,7 @@ class MiniAppServiceTest extends BrainMonkeyTestCase {
 			array(
 				'roles'      => array( 'subscriber', 'x' ),
 				'user_ids'   => array( '7', 'x', 7 ),
+				'menus'      => array( 'x', 'course_builder' ),
 			)
 		);
 
@@ -189,6 +190,7 @@ class MiniAppServiceTest extends BrainMonkeyTestCase {
 			array(
 				'roles'    => array( 'subscriber' ),
 				'user_ids' => array( 7 ),
+				'menus'    => array( 'course_builder' ),
 			),
 			$app->access
 		);

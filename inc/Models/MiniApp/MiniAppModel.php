@@ -21,6 +21,12 @@ class MiniAppModel {
 	const TITLE_MAX_LENGTH = 200;
 
 	/**
+	 * Menus that can have an item for the app.
+	 */
+	const MENU_ADMIN          = 'admin';
+	const MENU_COURSE_BUILDER = 'course_builder';
+
+	/**
 	 * Columns stored as JSON.
 	 */
 	const JSON_FIELDS = array( 'payload', 'published_payload', 'previous_payload', 'access' );
@@ -74,7 +80,7 @@ class MiniAppModel {
 	public $published_version = 0;
 
 	/**
-	 * [ 'roles' => string[], 'user_ids' => int[] ]
+	 * [ 'roles' => string[], 'user_ids' => int[], 'menus' => self::MENU_*[] ]
 	 *
 	 * @var array
 	 */

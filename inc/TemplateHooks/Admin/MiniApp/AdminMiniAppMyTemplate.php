@@ -7,6 +7,7 @@ use LearnPress\Filters\MiniApp\MiniAppFilter;
 use LearnPress\Helpers\Template;
 use LearnPress\Models\MiniApp\MiniAppMessageModel;
 use LearnPress\Models\MiniApp\MiniAppModel;
+use LearnPress\Services\MiniApp\MiniAppReviewService;
 use LearnPress\Services\MiniApp\MiniAppAiService;
 use LearnPress\TemplateHooks\Admin\AdminTemplate;
 use LearnPress\TemplateHooks\Table\TableListTemplate;
@@ -36,15 +37,14 @@ class AdminMiniAppMyTemplate {
 	}
 
 	/**
-	 * List of administrators, for the tabs My Mini Apps and Published Mini Apps.
+	 * List of all apps, for administrators.
 	 *
-	 * @param array  $args [ title, status: only in My Mini Apps, paged ]
-	 * @param string $tab  AdminMiniAppTemplate::TAB_MY or TAB_PUBLISHED
+	 * @param array $args [ title, status, paged, place: AdminMiniAppPublishedTemplate::PLACE_* ]
 	 *
 	 * @return string
 	 * @throws Exception
 	 */
-	public static function html_list( array $args, string $tab = AdminMiniAppTemplate::TAB_MY ): string {
+	public static function html_list( array $args ): string {
 		// With both codes: the number of the draft depends on them.
 		$filter           = new MiniAppFilter();
 		$filter->order_by = MiniAppFilter::COL_APP_ID;
@@ -54,22 +54,19 @@ class AdminMiniAppMyTemplate {
 		$filter->status   = in_array( $args['status'] ?? '', array( MiniAppModel::STATUS_DRAFT, MiniAppModel::STATUS_PUBLISH ), true ) ? $args['status'] : '';
 		$filter->limit    = self::PER_PAGE;
 		$filter->page     = max( 1, absint( $args['paged'] ?? 1 ) );
-		if ( AdminMiniAppTemplate::TAB_PUBLISHED === $tab ) {
-			$filter->order_by = MiniAppFilter::COL_PUBLISHED_AT;
-			$filter->status   = MiniAppModel::STATUS_PUBLISH;
-		}
 
+		$place = (string) ( $args['place'] ?? AdminMiniAppPublishedTemplate::PLACE_ADMIN );
 		$total = 0;
 		$apps  = MiniAppModel::query( $filter, $total );
 		$rows  = '';
 		foreach ( $apps as $app ) {
-			$rows .= self::html_row( $app, $tab );
+			$rows .= self::html_row( $app, $place );
 		}
 
 		return Template::combine_components(
 			array(
 				'wrapper'     => '<div class="lp-max-width-768">',
-				'filter'      => self::html_filter( $filter, $tab ),
+				'filter'      => self::html_filter( $filter ),
 				'table'       => $apps
 					? self::html_table( $rows )
 					: Template::print_message( __( 'No Mini Apps found.', 'learnpress' ), 'info', false ),
@@ -109,36 +106,27 @@ class AdminMiniAppMyTemplate {
 
 	/**
 	 * @param MiniAppFilter $filter
-	 * @param string        $tab
 	 *
 	 * @return string
 	 */
-	private static function html_filter( MiniAppFilter $filter, string $tab ): string {
-		// Both tabs can be in the page, so the IDs need the tab.
-		$id     = 'lp-mini-app-filter-' . $tab;
+	private static function html_filter( MiniAppFilter $filter ): string {
 		$fields = sprintf(
-			'<div class="filter-field"><label for="%1$s-title">%2$s</label><input type="text" id="%1$s-title" name="title" value="%3$s"></div>',
-			esc_attr( $id ),
+			'<div class="filter-field"><label for="lp-mini-app-filter-title">%1$s</label><input type="text" id="lp-mini-app-filter-title" name="title" value="%2$s"></div>
+			<div class="filter-field"><label for="lp-mini-app-filter-status">%3$s</label>%4$s</div>',
 			esc_html__( 'Title', 'learnpress' ),
-			esc_attr( $filter->title )
+			esc_attr( $filter->title ),
+			esc_html__( 'Status', 'learnpress' ),
+			AdminMiniAppTemplate::html_select(
+				'status',
+				array(
+					''                           => __( 'All', 'learnpress' ),
+					MiniAppModel::STATUS_DRAFT   => __( 'Draft', 'learnpress' ),
+					MiniAppModel::STATUS_PUBLISH => __( 'Published', 'learnpress' ),
+				),
+				$filter->status,
+				'lp-mini-app-filter-status'
+			)
 		);
-		if ( AdminMiniAppTemplate::TAB_PUBLISHED !== $tab ) {
-			$fields .= sprintf(
-				'<div class="filter-field"><label for="%1$s-status">%2$s</label>%3$s</div>',
-				esc_attr( $id ),
-				esc_html__( 'Status', 'learnpress' ),
-				AdminMiniAppTemplate::html_select(
-					'status',
-					array(
-						''                           => __( 'All', 'learnpress' ),
-						MiniAppModel::STATUS_DRAFT   => __( 'Draft', 'learnpress' ),
-						MiniAppModel::STATUS_PUBLISH => __( 'Published', 'learnpress' ),
-					),
-					$filter->status,
-					$id . '-status'
-				)
-			);
-		}
 
 		return AdminTemplate::html_form_filter(
 			array(
@@ -155,26 +143,26 @@ class AdminMiniAppMyTemplate {
 
 	/**
 	 * @param MiniAppModel $app
-	 * @param string       $tab
+	 * @param string       $place
 	 *
 	 * @return string
 	 */
-	private static function html_row( MiniAppModel $app, string $tab ): string {
-		$in_published = AdminMiniAppTemplate::TAB_PUBLISHED === $tab;
-		$url          = sprintf( '#%s/%d', $tab, $app->get_id() );
-
+	private static function html_row( MiniAppModel $app, string $place ): string {
 		return sprintf(
-			'<tr data-app-id="%1$d"><td><a href="%2$s"><strong>%3$s</strong></a><div class="lp-mini-apps__status">%4$s</div></td><td class="lp-mini-apps__actions">%5$s%6$s%7$s%8$s</td></tr>',
+			'<tr data-app-id="%1$d"><td><a href="#my/%1$d"><strong>%2$s</strong></a><div class="lp-mini-apps__status">%3$s</div></td><td class="lp-mini-apps__actions"><a href="#my/%1$d" class="lp-button lp-mini-app-edit">%4$s</a>%5$s<button type="button" class="lp-button lp-mini-app-delete">%6$s</button></td></tr>',
 			$app->get_id(),
-			esc_url( $url ),
 			esc_html( $app->title ),
 			self::html_state( $app ),
-			$in_published ? sprintf( '<a href="%1$s" class="lp-button">%2$s</a>', esc_url( $url ), esc_html__( 'Open', 'learnpress' ) ) : '',
-			sprintf( '<a href="#my/%1$d" class="lp-button lp-mini-app-edit">%2$s</a>', $app->get_id(), esc_html__( 'Edit', 'learnpress' ) ),
+			esc_html__( 'Edit', 'learnpress' ),
 			$app->is_published()
-				? sprintf( '<button type="button" class="lp-button lp-mini-app-unpublish">%s</button>', esc_html__( 'Unpublish', 'learnpress' ) )
+				? sprintf(
+					'<a href="%1$s" class="lp-button lp-mini-app-open">%2$s</a><button type="button" class="lp-button lp-mini-app-unpublish">%3$s</button>',
+					esc_url( AdminMiniAppPublishedTemplate::get_open_url( $app->get_id(), $place ) ),
+					esc_html__( 'Open', 'learnpress' ),
+					esc_html__( 'Unpublish', 'learnpress' )
+				)
 				: sprintf( '<button type="button" class="lp-button lp-mini-app-publish">%s</button>', esc_html__( 'Publish', 'learnpress' ) ),
-			$in_published ? '' : sprintf( '<button type="button" class="lp-button lp-mini-app-delete">%s</button>', esc_html__( 'Delete', 'learnpress' ) )
+			esc_html__( 'Delete', 'learnpress' )
 		);
 	}
 
@@ -313,6 +301,11 @@ class AdminMiniAppMyTemplate {
 						),
 					)
 				),
+				'data_notice'   => sprintf(
+					'<p class="description">%s</p>',
+					esc_html__( 'They see the same data as you, from the whole site.', 'learnpress' )
+				),
+				'menus'         => self::html_menus( $app ),
 				'hint'          => sprintf(
 					'<p class="description">%s</p>',
 					esc_html__( 'Applies when you save. Does not change the live version.', 'learnpress' )
@@ -320,7 +313,7 @@ class AdminMiniAppMyTemplate {
 				'access_end'    => '</div></details>',
 				'publish'       => sprintf( '<button type="button" class="lp-button lp-mini-apps__primary lp-mini-app-publish">%s</button>', esc_html( self::get_publish_label( $app ) ) ),
 				'menu'          => sprintf(
-					'<details class="lp-mini-app-detail__menu"><summary class="lp-button" title="%1$s" aria-label="%1$s">⋯</summary><div class="lp-mini-app-detail__menu-items"><button type="button" class="lp-button lp-mini-app-revert">%2$s</button><button type="button" class="lp-button lp-mini-app-unpublish">%3$s</button><button type="button" class="lp-button lp-mini-app-delete">%4$s</button></div></details>',
+					'<details class="lp-mini-app-detail__menu"><summary class="lp-button" title="%1$s" aria-label="%1$s"><i class="lp-icon-ellipsis-h" aria-hidden="true"></i></summary><div class="lp-mini-app-detail__menu-items"><button type="button" class="lp-button lp-mini-app-revert">%2$s</button><button type="button" class="lp-button lp-mini-app-unpublish">%3$s</button><button type="button" class="lp-button lp-mini-app-delete">%4$s</button></div></details>',
 					esc_attr__( 'More actions', 'learnpress' ),
 					esc_html( self::get_revert_label( $app ) ),
 					esc_html__( 'Unpublish', 'learnpress' ),
@@ -331,6 +324,36 @@ class AdminMiniAppMyTemplate {
 				'error'         => '<p class="lp-mini-apps__error lp-hidden" role="alert"></p>',
 				'form_end'      => '</form>',
 			)
+		);
+	}
+
+	/**
+	 * Menus that have an item for the app.
+	 *
+	 * @param MiniAppModel $app
+	 *
+	 * @return string
+	 */
+	private static function html_menus( MiniAppModel $app ): string {
+		$menus  = array(
+			MiniAppModel::MENU_ADMIN          => __( 'WordPress menu', 'learnpress' ),
+			MiniAppModel::MENU_COURSE_BUILDER => __( 'Course Builder menu', 'learnpress' ),
+		);
+		$inputs = '';
+		foreach ( $menus as $menu => $label ) {
+			$inputs .= sprintf(
+				'<label><input type="checkbox" name="menus" value="%1$s"%2$s> %3$s</label>',
+				esc_attr( $menu ),
+				in_array( $menu, $app->access['menus'] ?? array(), true ) ? ' checked' : '',
+				esc_html( $label )
+			);
+		}
+
+		return sprintf(
+			'<fieldset class="lp-mini-app-detail__menus"><legend>%1$s</legend>%2$s<p class="description">%3$s</p></fieldset>',
+			esc_html__( 'Show in', 'learnpress' ),
+			$inputs,
+			esc_html__( 'The title of the app is a menu item for users who can open it, once it is published. Reload the page to see a change.', 'learnpress' )
 		);
 	}
 
@@ -355,6 +378,27 @@ class AdminMiniAppMyTemplate {
 		}
 
 		return $parts ? implode( ', ', $parts ) : __( 'Administrators only', 'learnpress' );
+	}
+
+	/**
+	 * Tell the administrator that other users will see personal data or revenue. It does not stop publishing.
+	 *
+	 * @param MiniAppModel $app Its working copy is checked.
+	 *
+	 * @return string Not escaped. Empty when there is nothing to tell.
+	 */
+	public static function get_sensitive_notice( MiniAppModel $app ): string {
+		$data = MiniAppReviewService::instance()->get_sensitive_data( $app->payload );
+		if ( ! $data || ( empty( $app->access['roles'] ) && empty( $app->access['user_ids'] ) ) ) {
+			return '';
+		}
+
+		return sprintf(
+			/* translators: 1: list of data, for example "student emails, revenue", 2: roles and number of users. */
+			__( 'This app shows %1$s of the whole site to: %2$s.', 'learnpress' ),
+			implode( ', ', $data ),
+			self::get_access_label( $app )
+		);
 	}
 
 	/**

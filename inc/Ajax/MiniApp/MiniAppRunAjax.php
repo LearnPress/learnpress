@@ -8,7 +8,7 @@ use LearnPress\Models\MiniApp\MiniAppModel;
 use LearnPress\Services\MiniApp\MiniAppQueryService;
 use LearnPress\Services\MiniApp\MiniAppService;
 use LP_Request;
-use LP_REST_Response;
+use LearnPress\Helpers\Response;
 use Throwable;
 
 defined( 'ABSPATH' ) || exit;
@@ -33,7 +33,7 @@ class MiniAppRunAjax extends AbstractAjax {
 	 * @return void
 	 */
 	public function mini_app_query() {
-		$response = new LP_REST_Response();
+		$response = new Response();
 
 		try {
 			$params  = json_decode( (string) LP_Request::get_param( 'data', '', 'trim', 'post' ), true );
@@ -61,8 +61,7 @@ class MiniAppRunAjax extends AbstractAjax {
 				'rows' => MiniAppQueryService::instance()->run(
 					$draft ? $app->payload : $app->published_payload,
 					$query_id,
-					$filters,
-					$user_id
+					$filters
 				),
 			);
 			$response->status = 'success';

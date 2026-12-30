@@ -91,6 +91,51 @@ class AdminMiniAppPublishedTemplateTest extends BrainMonkeyTestCase {
 		$this->assertSame( 'manage_options', AdminMiniAppTemplate::get_menu_capability() );
 	}
 
+	public function test_app_has_its_own_item_only_in_the_chosen_menus(): void {
+		eval( 'class LP_Request { public static $get = array(); public static function get_param( $key, $default = "" ) { return self::$get[ $key ] ?? $default; } }' );
+		eval( 'class LP_Settings { public static function get_option( $name, $default = false ) { return $default; } }' );
+		Functions\when( 'home_url' )->alias( static fn( $path ) => 'https://example.com/' . $path );
+		$app = static fn( int $id, string $access ) => new MiniAppModel(
+			(object) array(
+				'app_id' => $id,
+				'title'  => "<b>App $id</b>",
+				'access' => $access,
+			)
+		);
+		$this->service->shouldReceive( 'get_visible_apps' )->andReturn(
+			array( $app( 9, '{"menus":["admin","course_builder"]}' ), $app( 7, '{"menus":["admin"]}' ), $app( 5, '' ) )
+		);
+		$template = $this->template( AdminMiniAppTemplate::class );
+		$slug     = 'admin.php?page=learn-press-mini-apps&mini_app=9';
+
+		$items = $template->admin_menu( array( 'tools' => array() ) );
+		$this->assertSame( array( 'tools', 'mini_app_7', 'mini_app_9' ), array_keys( $items ) );
+		$this->assertSame( $slug, $items['mini_app_9']['id'] );
+		$this->assertSame( '&lt;b&gt;App 9&lt;/b&gt;', $items['mini_app_9']['menu_title'], 'WordPress does not escape it' );
+		$this->assertSame( 'edit_lp_courses', $items['mini_app_9']['capability'] );
+
+		$groups = $template->admin_menu_group( array( 'operations' => array( 'a' => 'x', 'mini_apps' => 'learn-press-mini-apps', 'b' => 'y' ) ) );
+		$this->assertSame( array( 'x', 'learn-press-mini-apps', 'admin.php?page=learn-press-mini-apps&mini_app=7', $slug, 'y' ), array_values( $groups['operations'] ) );
+
+		$menus = array( array( 'slug' => 'courses' ), array( 'slug' => 'mini-app', 'icon' => 'icon', 'priority' => 46 ) );
+		$items = $template->course_builder_menu( $menus );
+		$this->assertCount( 3, $items );
+		$this->assertSame( '<b>App 9</b>', $items[2]['title'], 'escaped by the sidebar' );
+		$this->assertStringContainsString( 'mini_app=9', $items[2]['link'] );
+		$this->assertFalse( $items[2]['is_active'] );
+		$this->assertArrayNotHasKey( 'is_active', $items[1] );
+		$this->assertNull( $template->admin_menu_current( null ) );
+
+		\LP_Request::$get = array( 'page' => 'learn-press-mini-apps', 'mini_app' => '9' );
+		$items             = $template->course_builder_menu( $menus );
+		$this->assertTrue( $items[2]['is_active'] );
+		$this->assertFalse( $items[1]['is_active'] );
+		$this->assertSame( $slug, $template->admin_menu_current( null ) );
+
+		\LP_Request::$get['mini_app'] = '5';
+		$this->assertNull( $template->admin_menu_current( null ), 'not in the menu' );
+	}
+
 	public function test_profile_tab_is_only_for_the_owner_with_an_app(): void {
 		$this->service->shouldReceive( 'get_visible_apps' )->with( 36 )->andReturn( array( $this->app() ) );
 		$this->service->shouldReceive( 'get_visible_apps' )->with( 37 )->andReturn( array() );
@@ -147,21 +192,22 @@ class AdminMiniAppPublishedTemplateTest extends BrainMonkeyTestCase {
 		$this->assertStringContainsString( 'lp-mini-apps__open', AdminMiniAppPublishedTemplate::render_viewer_html( $args )->content );
 	}
 
-	public function test_both_tabs_use_the_same_list(): void {
+	public function test_list_of_administrators(): void {
 		Functions\when( 'selected' )->justReturn( '' );
 		Functions\when( 'sanitize_text_field' )->returnArg();
 		Functions\when( 'wp_kses_post' )->returnArg();
 		$filters = array();
+		$status  = 'publish';
 		$db      = Mockery::mock( MiniAppDB::class );
 		$db->shouldReceive( 'get_apps' )->andReturnUsing(
-			static function ( $filter ) use ( &$filters ) {
+			static function ( $filter ) use ( &$filters, &$status ) {
 				$filters[] = $filter;
 
 				return array(
 					(object) array(
 						'app_id'            => 5,
 						'title'             => 'App',
-						'status'            => 'publish',
+						'status'            => $status,
 						'published_version' => 1,
 					),
 				);
@@ -171,19 +217,16 @@ class AdminMiniAppPublishedTemplateTest extends BrainMonkeyTestCase {
 		$instance->setAccessible( true );
 		$instance->setValue( null, $db );
 
-		$my        = AdminMiniAppMyTemplate::html_list( array( 'status' => 'draft' ) );
-		$published = AdminMiniAppMyTemplate::html_list( array( 'status' => 'draft' ), AdminMiniAppTemplate::TAB_PUBLISHED );
+		$html = AdminMiniAppMyTemplate::html_list( array( 'status' => 'publish' ) );
 
-		foreach ( array( $my, $published ) as $html ) {
-			$this->assertStringContainsString( 'lp-mini-app-state--live', $html );
-			$this->assertStringContainsString( 'name="title"', $html );
-			$this->assertStringContainsString( 'lp-mini-app-unpublish', $html );
+		$this->assertSame( 'publish', $filters[0]->status );
+		foreach ( array( 'lp-mini-app-state--live', 'name="title"', 'name="status"', 'lp-mini-app-unpublish', 'lp-mini-app-delete', 'href="#my/5"' ) as $part ) {
+			$this->assertStringContainsString( $part, $html );
 		}
-		$this->assertSame( 'draft', $filters[0]->status );
-		$this->assertSame( 'publish', $filters[1]->status, 'drafts are never in the tab Published' );
-		$this->assertStringContainsString( 'lp-mini-app-delete', $my );
-		$this->assertStringNotContainsString( 'lp-mini-app-delete', $published );
-		$this->assertStringContainsString( '#published/5', $published );
+		$this->assertStringContainsString( 'page=learn-press-mini-apps&mini_app=5" class="lp-button lp-mini-app-open"', $html );
+
+		$status = 'draft';
+		$this->assertStringNotContainsString( 'lp-mini-app-open', AdminMiniAppMyTemplate::html_list( array() ), 'only published apps can be opened' );
 	}
 
 	public function test_labels_of_versions(): void {
@@ -247,6 +290,6 @@ class AdminMiniAppPublishedTemplateTest extends BrainMonkeyTestCase {
 	}
 
 	public function test_manager_list_is_refused(): void {
-		$this->assertStringContainsString( 'do not have permission', AdminMiniAppPublishedTemplate::render_html( array() )->content );
+		$this->assertStringContainsString( 'do not have permission', AdminMiniAppMyTemplate::render_html( array() )->content );
 	}
 }

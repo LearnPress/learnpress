@@ -30,8 +30,7 @@
 		max-width: 768px;
 	}
 
-	&__panel[data-tab="my"] .lp-max-width-768,
-	&__panel[data-tab="published"] .lp-max-width-768 {
+	&__panel[data-tab="my"] .lp-max-width-768 {
 		margin-inline: auto;
 	}
 
@@ -99,14 +98,6 @@
 			padding: 8px 14px;
 			border-radius: 10px;
 			font: 550 14px/20px system-ui, sans-serif;
-		}
-
-		.lp-toggle-enable__input:checked ~ .lp-toggle-enable__track {
-			background: var(--lp-mini-app-accent);
-		}
-
-		.lp-toggle-enable__input:checked ~ .lp-toggle-enable__label {
-			color: var(--lp-mini-app-accent);
 		}
 	}
 
@@ -204,11 +195,6 @@
 	border-radius: 16px;
 	background: #f8f9f9; // Of the panels, which can be shorter than the frame.
 
-	// The detail already fills the height of the browser.
-	&:has(.lp-mini-app-detail) {
-		min-height: 0;
-	}
-
 	.lp-mini-apps__nav {
 		display: flex;
 		flex-wrap: wrap;
@@ -219,27 +205,9 @@
 		border-radius: 16px 16px 0 0;
 		background: #fff;
 
-		svg {
-			display: block;
+		i {
 			flex: none;
-		}
-	}
-
-	.lp-mini-apps__product {
-		display: flex;
-		align-items: center;
-		gap: 9px;
-		margin-inline-end: 16px;
-		color: #0d0d0d;
-		font: 700 15px/1.5 system-ui, sans-serif;
-		letter-spacing: -0.02em;
-
-		svg {
-			box-sizing: content-box;
-			padding: 7px;
-			border-radius: 10px;
-			background: #7f3cc4;
-			color: #fff;
+			font-size: 18px;
 		}
 	}
 
@@ -287,13 +255,6 @@
 		background: #fff;
 	}
 
-	@media screen and (max-width: 920px) {
-		.lp-mini-apps__product {
-			flex-basis: 100%;
-			margin: 0 0 5px;
-		}
-	}
-
 	@media screen and (max-width: 660px) {
 		.lp-mini-apps__nav,
 		> .lp-mini-apps__panel {
@@ -318,10 +279,6 @@
 		.lp-mini-apps__nav {
 			display: grid;
 			grid-template-columns: repeat(2, minmax(0, 1fr));
-		}
-
-		.lp-mini-apps__product {
-			grid-column: 1 / -1;
 		}
 
 		.lp-mini-apps__tab {
@@ -378,9 +335,8 @@
 		box-shadow: 0 5px 13px #712db320;
 		color: #fff;
 
-		svg {
-			width: 26px;
-			height: 26px;
+		i {
+			font-size: 26px;
 		}
 	}
 
@@ -438,9 +394,10 @@
 			}
 		}
 
-		svg {
+		i {
 			flex: none;
 			color: #8b45cf;
+			font-size: 18px;
 		}
 	}
 
@@ -532,6 +489,7 @@
 			border-radius: 50%;
 			background: #333;
 			color: #fff;
+			font-size: 10px;
 			line-height: 1;
 			cursor: pointer;
 		}
@@ -598,9 +556,8 @@
 			color: #fff;
 		}
 
-		svg {
-			width: 21px;
-			height: 21px;
+		i {
+			font-size: 18px;
 		}
 	}
 
@@ -636,7 +593,8 @@
 	display: flex;
 	flex-direction: column;
 	gap: 20px;
-	min-height: 0;
+	height: calc(100vh - 220px); // About what is above it, in wp-admin and the Course Builder.
+	min-height: 480px;
 
 	&__head {
 		display: flex;
@@ -859,6 +817,20 @@
 		}
 	}
 
+	&__menus {
+		display: grid;
+		gap: 6px;
+		margin: 0;
+		padding: 0;
+		border: 0;
+
+		legend {
+			margin-bottom: 6px;
+			padding: 0;
+			font-weight: 600;
+		}
+	}
+
 	&__audience {
 		min-width: 0;
 
@@ -956,7 +928,8 @@
 	}
 
 	@media screen and (max-width: 960px) {
-		height: auto !important; // Set by mini-app.js for a wide screen.
+		height: auto;
+		min-height: 0;
 
 		&__body {
 			grid-template-columns: minmax(0, 1fr);

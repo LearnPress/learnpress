@@ -11,6 +11,7 @@ use LearnPress\Services\MiniApp\MiniAppAiService;
 use LearnPress\Services\MiniApp\MiniAppService;
 use LearnPress\TemplateHooks\Admin\AdminTemplate;
 use LearnPress\TemplateHooks\TemplateAJAX;
+use LP_Request;
 use LP_Settings;
 use stdClass;
 use Throwable;
@@ -30,15 +31,17 @@ class AdminMiniAppTemplate {
 	const CB_SLUG   = 'mini-app';
 	const HANDLE    = 'lp-mini-app';
 
-	const TAB_CREATE    = 'create';
-	const TAB_MY        = 'my';
-	const TAB_PUBLISHED = 'published';
-	const TAB_SETTINGS  = 'settings';
+	const TAB_CREATE   = 'create';
+	const TAB_MY       = 'my';
+	const TAB_SETTINGS = 'settings';
 
 	public function init(): void {
 		add_filter( 'lp/rest/ajax/allow_callback', array( $this, 'allow_callback' ) );
 		add_action( 'learn-press/course-builder/' . self::CB_SLUG . '/layout', array( $this, 'course_builder_layout' ) );
 		add_filter( 'learn-press/course-builder/sidebar/menus', array( $this, 'course_builder_menu' ) );
+		add_filter( 'learn-press/wp-menus', array( $this, 'admin_menu' ) );
+		add_filter( 'learn-press/wp-admin/menu-group', array( $this, 'admin_menu_group' ) );
+		add_filter( 'submenu_file', array( $this, 'admin_menu_current' ) );
 	}
 
 	/**
@@ -54,7 +57,80 @@ class AdminMiniAppTemplate {
 	}
 
 	/**
-	 * Hide the menu of the Course Builder when the user has no app.
+	 * Add the apps that have their own item in the menu of wp-admin.
+	 *
+	 * @param array $menus
+	 *
+	 * @return array
+	 */
+	public function admin_menu( array $menus ): array {
+		foreach ( AdminMiniAppPublishedTemplate::get_menu_items( AdminMiniAppPublishedTemplate::PLACE_ADMIN ) as $app_id => $item ) {
+			// WordPress prints the title as HTML.
+			$title                       = esc_html( $item['title'] );
+			$menus[ "mini_app_$app_id" ] = array(
+				'id'         => self::get_admin_menu_slug( $app_id ),
+				'menu_title' => $title,
+				'page_title' => $title,
+				'capability' => self::get_menu_capability(),
+				'priority'   => 20,
+				'callback'   => false,
+			);
+		}
+
+		return $menus;
+	}
+
+	/**
+	 * Put the apps right after "Mini Apps".
+	 *
+	 * @param array $groups
+	 *
+	 * @return array
+	 */
+	public function admin_menu_group( array $groups ): array {
+		$slugs = array_map(
+			array( self::class, 'get_admin_menu_slug' ),
+			array_keys( AdminMiniAppPublishedTemplate::get_menu_items( AdminMiniAppPublishedTemplate::PLACE_ADMIN ) )
+		);
+		foreach ( $groups as $group => $menus ) {
+			$position = array_search( self::PAGE_SLUG, array_values( $menus ), true );
+			if ( false !== $position ) {
+				array_splice( $groups[ $group ], $position + 1, 0, $slugs );
+			}
+		}
+
+		return $groups;
+	}
+
+	/**
+	 * Highlight the item of the open app instead of "Mini Apps".
+	 *
+	 * @param string|null $submenu_file
+	 *
+	 * @return string|null
+	 */
+	public function admin_menu_current( $submenu_file ) {
+		if ( self::PAGE_SLUG !== LP_Request::get_param( 'page', '', 'key', 'get' ) ) {
+			return $submenu_file;
+		}
+
+		$app_id = AdminMiniAppPublishedTemplate::get_open_id();
+		$items  = AdminMiniAppPublishedTemplate::get_menu_items( AdminMiniAppPublishedTemplate::PLACE_ADMIN );
+
+		return isset( $items[ $app_id ] ) ? self::get_admin_menu_slug( $app_id ) : $submenu_file;
+	}
+
+	/**
+	 * @param int $app_id
+	 *
+	 * @return string A link, because the menu has no page of its own.
+	 */
+	private static function get_admin_menu_slug( int $app_id ): string {
+		return sprintf( 'admin.php?page=%1$s&%2$s=%3$d', self::PAGE_SLUG, AdminMiniAppPublishedTemplate::URL_ARG, $app_id );
+	}
+
+	/**
+	 * Hide the menu of the Course Builder when the user has no app, and add the apps that have their own item.
 	 *
 	 * @param array $menus
 	 *
@@ -64,6 +140,27 @@ class AdminMiniAppTemplate {
 		if ( ! MiniAppService::instance()->is_manager( get_current_user_id() )
 			&& ! AdminMiniAppPublishedTemplate::has_apps() ) {
 			$menus = array_filter( $menus, static fn( array $menu ) => self::CB_SLUG !== $menu['slug'] );
+		}
+
+		$items = AdminMiniAppPublishedTemplate::get_menu_items( AdminMiniAppPublishedTemplate::PLACE_COURSE_BUILDER );
+		foreach ( $menus as $key => $menu ) {
+			if ( self::CB_SLUG !== $menu['slug'] ) {
+				continue;
+			}
+
+			foreach ( $items as $app_id => $item ) {
+				$menus[] = array(
+					'title'     => $item['title'],
+					'slug'      => self::CB_SLUG . '-' . $app_id,
+					'icon'      => $menu['icon'] ?? '',
+					'priority'  => ( $menu['priority'] ?? 0 ) + 1,
+					'link'      => $item['url'],
+					'is_active' => $item['is_open'],
+				);
+				if ( $item['is_open'] ) {
+					$menus[ $key ]['is_active'] = false;
+				}
+			}
 		}
 
 		return $menus;
@@ -77,11 +174,9 @@ class AdminMiniAppTemplate {
 	public function allow_callback( array $callbacks ): array {
 		/**
 		 * @uses AdminMiniAppMyTemplate::render_html
-		 * @uses AdminMiniAppPublishedTemplate::render_html
 		 * @uses AdminMiniAppPublishedTemplate::render_viewer_html
 		 */
 		$callbacks[] = AdminMiniAppMyTemplate::class . ':render_html';
-		$callbacks[] = AdminMiniAppPublishedTemplate::class . ':render_html';
 		$callbacks[] = AdminMiniAppPublishedTemplate::class . ':render_viewer_html';
 
 		return $callbacks;
@@ -123,8 +218,9 @@ class AdminMiniAppTemplate {
 	}
 
 	/**
-	 * Tabs and their panels. Create and Settings are printed with the page, the lists are loaded when they are opened.
+	 * Tabs and their panels. Create and Settings are printed with the page, My Mini Apps is loaded when it is opened.
 	 * Users who cannot manage apps only get the list of apps published to them.
+	 * An app opened from a menu is shown without the tabs.
 	 *
 	 * @param string $place AdminMiniAppPublishedTemplate::PLACE_*.
 	 *
@@ -132,7 +228,7 @@ class AdminMiniAppTemplate {
 	 */
 	public function html_content( string $place ): string {
 		$service = MiniAppService::instance();
-		if ( ! $service->is_manager( get_current_user_id() ) ) {
+		if ( ! $service->is_manager( get_current_user_id() ) || AdminMiniAppPublishedTemplate::get_open_id() ) {
 			return AdminMiniAppPublishedTemplate::html_viewer( $place );
 		}
 
@@ -141,38 +237,32 @@ class AdminMiniAppTemplate {
 		wp_enqueue_script( 'lp-mini-app-run' );
 
 		$tabs = array(
-			self::TAB_CREATE    => __( 'Create', 'learnpress' ),
-			self::TAB_MY        => __( 'My Mini Apps', 'learnpress' ),
-			self::TAB_PUBLISHED => __( 'Published Mini Apps', 'learnpress' ),
-			self::TAB_SETTINGS  => __( 'Settings', 'learnpress' ),
+			self::TAB_CREATE   => __( 'Create', 'learnpress' ),
+			self::TAB_MY       => __( 'My Mini Apps', 'learnpress' ),
+			self::TAB_SETTINGS => __( 'Settings', 'learnpress' ),
 		);
 		if ( ! $service->is_enabled() ) {
 			$tabs = array( self::TAB_SETTINGS => $tabs[ self::TAB_SETTINGS ] );
 		}
 
-		$callbacks = array(
-			self::TAB_MY        => AdminMiniAppMyTemplate::class,
-			self::TAB_PUBLISHED => AdminMiniAppPublishedTemplate::class,
+		$icons  = array(
+			self::TAB_CREATE   => 'plus',
+			self::TAB_MY       => 'folder',
+			self::TAB_SETTINGS => 'cog',
 		);
-		$icons     = array(
-			self::TAB_CREATE    => 'plus',
-			self::TAB_MY        => 'folder',
-			self::TAB_PUBLISHED => 'grid',
-			self::TAB_SETTINGS  => 'settings',
-		);
-		$items     = '';
-		$panels    = '';
+		$items  = '';
+		$panels = '';
 		foreach ( $tabs as $tab => $label ) {
-			if ( isset( $callbacks[ $tab ] ) ) {
-				$content = self::html_panel( $callbacks[ $tab ] );
+			if ( self::TAB_MY === $tab ) {
+				$content = self::html_panel( AdminMiniAppMyTemplate::class, $place );
 			} else {
 				$content = self::TAB_SETTINGS === $tab ? self::html_setting() : AdminMiniAppCreateTemplate::instance()->html_content();
 			}
 
 			$items  .= sprintf(
-				'<a href="#%1$s" class="lp-mini-apps__tab" data-tab="%1$s">%2$s%3$s</a>',
+				'<a href="#%1$s" class="lp-mini-apps__tab" data-tab="%1$s"><i class="lp-icon-%2$s" aria-hidden="true"></i>%3$s</a>',
 				esc_attr( $tab ),
-				AdminMiniAppCreateTemplate::html_icon( $icons[ $tab ] ),
+				esc_attr( $icons[ $tab ] ),
 				esc_html( $label )
 			);
 			$panels .= sprintf(
@@ -190,9 +280,8 @@ class AdminMiniAppTemplate {
 					esc_attr( wp_json_encode( self::get_texts() ) )
 				),
 				'tabs'        => sprintf(
-					'<nav class="lp-mini-apps__nav" aria-label="%1$s"><strong class="lp-mini-apps__product">%2$s%1$s</strong>%3$s</nav>',
+					'<nav class="lp-mini-apps__nav" aria-label="%1$s">%2$s</nav>',
 					esc_attr__( 'Mini Apps', 'learnpress' ),
-					AdminMiniAppCreateTemplate::html_icon( 'grid' ),
 					$items
 				),
 				'panels'      => $panels,
@@ -329,13 +418,15 @@ class AdminMiniAppTemplate {
 	 * It only changes what this administrator sees.
 	 *
 	 * @param string $class_name
+	 * @param string $place AdminMiniAppPublishedTemplate::PLACE_*, for the links that open an app.
 	 *
 	 * @return string
 	 */
-	private static function html_panel( string $class_name ): string {
+	private static function html_panel( string $class_name, string $place ): string {
 		return TemplateAJAX::load_content_via_ajax(
 			array(
 				'id_url'                  => 'mini-apps',
+				'place'                   => $place,
 				'ai_status'               => MiniAppAiService::instance()->get_status(),
 				'paged'                   => 1,
 				'enableUpdateParamsUrl'   => false,

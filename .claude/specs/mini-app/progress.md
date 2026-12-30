@@ -3,14 +3,14 @@
 **Status:** 🟡 In progress
 **Branch:** `mini-app`
 **Started:** 2026-12-25
-**Last updated:** 2026-12-29
+**Last updated:** 2026-12-30
 
 ## Resume here
 <!-- Rewritten at the end of every session. Read this first. -->
 - **Next action:** Step 18, last criterion: delete Mini Apps 5, 6 and 7 in My Mini Apps on `lp.local`, then check that `learnpress_mini_apps` and `learnpress_mini_app_messages` have no rows of them and their images are gone. Then tick it and set Status to Done
-- **Half-done work:** none
-- **Unverified:** the label "Restore vN", the state line and the new header of the detail were not checked in the browser (2026-12-29). Mini Apps is committed on the branch `mini-app` (2026-12-28), not pushed. Real deletion from the list was not run in the browser (request simulated, service unit-tested). The microphone was tested with a fake `SpeechRecognition`
-- **To look at:** new style of all tabs, Save in Settings, and Save in the detail without "Show in", logged in, in wp-admin and the Course Builder
+- **Half-done work:** none.
+- **Unverified:** the new notices in the Access panel and the Publish popup, and an app opened by a student with the data of the whole site (2026-12-30). the label "Restore vN", the state line and the new header of the detail were not checked in the browser (2026-12-29). Mini Apps is committed on the branch `mini-app` (2026-12-28), not pushed. Real deletion from the list was not run in the browser (request simulated, service unit-tested). The microphone was tested with a fake `SpeechRecognition`
+- **To look at:** "Show in" of the Access panel: save, reload, open the app from both menus. Also new style of all tabs, Save in Settings, and Save in the detail without "Show in", logged in, in wp-admin and the Course Builder
 - **Test data left on `lp.local`:** Mini Apps 5, 6 and 7 (drafts), to delete in My Mini Apps
 
 ## Decisions
@@ -31,6 +31,17 @@
 
 ## Log
 <!-- Newest first. One entry per session or step: what was done + how it was verified. Keep each entry ≤ 5 lines. -->
+- 2026-12-30 — Tab Published Mini Apps removed: tab, its AJAX callback `render_html`, `$tab` of `html_list()`, CSS. Name and logo in the tab bar removed too. Open is next to Edit in My Mini Apps, for published apps. PHPUnit, phpcs and ESLint pass, not checked in the browser.
+- 2026-12-30 — Viewer scope removed: everyone who can open an app gets the data of the whole site. `get_scope()` and `SCOPE_*` are gone, the AI is told that "my ..." apps are not possible. PHPUnit of Mini Apps and phpcs pass, queries run on `lp.local`.
+  Notices: a line in the Access panel, and `get_sensitive_notice()` in the Publish popup (names, emails, revenue, and who sees them). Unit test and ESLint pass, not checked in the browser.
+- 2026-12-30 — "Mini Apps" has its own group `mini_apps` after `system` in the menu of wp-admin (`config/wp-menus.php`), no longer in `operations`. Apps with their own item follow it.
+  Menu printed on `lp.local` with WP-CLI, `AdminMiniAppPublishedTemplateTest` and phpcs pass. Not checked in the browser.
+- 2026-12-29 — "Show in" in the Access panel: item with the title of the app in the WordPress menu and the Course Builder menu (`access.menus`, `get_menu_items()`). Administrators also open `?mini_app=ID` without the tabs.
+  PHPUnit, phpcs and ESLint pass. Menus printed on `lp.local` with WP-CLI and a fake app. Saving the checkboxes was not checked logged in.
+- 2026-12-29 — Icons are `lp-icon-*` now, `html_icon()` removed. Only the microphone is still SVG: the font has no such icon. `MiniAppAdminAjax` and `MiniAppRunAjax` use `LearnPress\Helpers\Response`.
+  PHPUnit of Mini Apps, phpcs and ESLint run, sample page checked in Chrome, not logged in.
+- 2026-12-29 — `fitDetail()` removed: the height of the detail is only CSS now, it does not have to be exact.
+  ESLint clean, checked in Chrome with a sample page, not logged in.
 - 2026-12-29 — Header of the detail in two lines: title and buttons, then state and who can open the app (`get_access_label()`). Roles and users are in the panel of the Access button. Save is only shown when something changed. Delete is in the "⋯" menu and goes back to the list.
   PHPUnit of Mini Apps pass, phpcs and ESLint clean. The real JS was run in Chrome with the form printed by PHP and simulated AJAX. Not checked logged in.
 - 2026-12-29 — Detail: title, state, roles and users are in a white bar as wide as the frame, with a border below. Chat and preview stay on grey. Shorter hint below the settings.

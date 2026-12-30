@@ -1,7 +1,7 @@
 /**
  * Mini Apps screen of administrators, in wp-admin and the Course Builder.
  *
- * The hash of the URL is the open tab, and the open app: #create, #my, #my/12, #published/12, #settings.
+ * The hash of the URL is the open tab, and the open app: #create, #my, #my/12, #settings.
  * The code of an app is only run by ../frontend/mini-app-run.js, never here.
  *
  * @since 4.5.3
@@ -14,7 +14,6 @@ import SweetAlert from 'sweetalert2';
 const MAX_IMAGES = 4;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const IMAGE_TYPES = [ 'image/jpeg', 'image/png', 'image/webp' ];
-const MIN_DETAIL_HEIGHT = 360;
 
 const createEl = ( tag, className = '', text = '' ) => {
 	const el = document.createElement( tag );
@@ -88,7 +87,6 @@ export class MiniApps {
 				e.returnValue = true; // Older browsers.
 			}
 		} );
-		window.addEventListener( 'resize', () => this.fitDetail() );
 		// A menu does not close by itself.
 		document.addEventListener( 'click', ( e ) => {
 			const { target } = e;
@@ -278,7 +276,6 @@ export class MiniApps {
 			this.savedSettings = this.getSettings( elForm );
 		}
 		window.lpFindTomSelect?.();
-		this.fitDetail();
 		this.scrollMessages();
 	}
 
@@ -286,7 +283,7 @@ export class MiniApps {
 		e.preventDefault();
 		const { title, status } = form.elements;
 		this.run( form.querySelector( '[type="submit"]' ), () =>
-			this.load( form.closest( MiniApps.selectors.elTarget ), { title: title.value.trim(), status: status?.value || '', paged: 1 } )
+			this.load( form.closest( MiniApps.selectors.elTarget ), { title: title.value.trim(), status: status.value, paged: 1 } )
 		);
 	}
 
@@ -325,7 +322,10 @@ export class MiniApps {
 			img.alt = image.file.name;
 			img.src = URL.createObjectURL( image.file );
 			img.onload = () => URL.revokeObjectURL( img.src );
-			const btn = createEl( 'button', 'lp-button', '×' );
+			const btn = createEl( 'button', 'lp-button' );
+			const icon = createEl( 'i', 'lp-icon-close' );
+			icon.setAttribute( 'aria-hidden', 'true' );
+			btn.append( icon );
 			btn.type = 'button';
 			btn.setAttribute( 'aria-label', `${ this.i18n.removeImage }: ${ image.file.name }` );
 			btn.onclick = () => {
@@ -515,24 +515,6 @@ export class MiniApps {
 		el?.scrollTo( 0, el.scrollHeight );
 	}
 
-	/**
-	 * Fill the height of the browser without scrolling the page: chat and preview have their own scroll.
-	 */
-	fitDetail() {
-		const el = this.elWrap.querySelector( MiniApps.selectors.elDetail );
-		if ( ! el ) {
-			return;
-		}
-
-		let below = 0;
-		for ( let parent = el.parentElement; parent; parent = parent.parentElement ) {
-			const { paddingBottom, borderBottomWidth, marginBottom } = window.getComputedStyle( parent );
-			below += parseFloat( paddingBottom ) + parseFloat( borderBottomWidth ) + ( parseFloat( marginBottom ) || 0 );
-		}
-		const above = el.getBoundingClientRect().top + window.scrollY;
-		el.style.height = `${ Math.max( window.innerHeight - above - below, MIN_DETAIL_HEIGHT ) }px`;
-	}
-
 	showState( elDetail, data ) {
 		elDetail.classList.toggle( 'is-published', 'publish' === data.status );
 		elDetail.classList.toggle( 'has-changes', data.has_unpublished_changes );
@@ -550,10 +532,10 @@ export class MiniApps {
 
 	/**
 	 * @param {HTMLFormElement} form
-	 * @return {Object} title, roles and user_ids in the form
+	 * @return {Object} title, roles, user_ids and menus in the form
 	 */
 	getSettings( form ) {
-		const { title, roles, user_ids: users } = form.elements;
+		const { title, roles, user_ids: users, menus } = form.elements;
 		const values = ( el ) => [ ...el.selectedOptions ].map( ( option ) => option.value );
 		// Users that Tom Select could not load must not be removed.
 		const notLoaded = JSON.parse( users.dataset.saved ).filter( ( id ) => ! users.tomSelectInstance?.options[ id ] );
@@ -562,6 +544,7 @@ export class MiniApps {
 			title: title.value,
 			roles: values( roles ).sort(),
 			user_ids: [ ...values( users ), ...notLoaded ].map( Number ).sort( ( a, b ) => a - b ),
+			menus: [ ...menus ].filter( ( el ) => el.checked ).map( ( el ) => el.value ),
 		};
 	}
 
@@ -599,7 +582,7 @@ export class MiniApps {
 	}
 
 	/**
-	 * Ask first, with the problems found in the code, then publish.
+	 * Ask first, with the sensitive data and the problems found in the code, then publish.
 	 *
 	 * @param {Element} btn
 	 */
@@ -612,8 +595,10 @@ export class MiniApps {
 
 		const appId = parseInt( btn.closest( selectors.elApp ).dataset.appId, 10 );
 		this.run( btn, async () => {
-			const { rules, publish_label: publishLabel } = ( await this.request( 'mini_app_review', { app_id: appId } ) ).data;
-			const { isConfirmed } = await SweetAlert.fire( this.getPublishPopup( rules, publishLabel ) );
+			const { roles, user_ids: userIds } = form ? this.getSettings( form ) : {};
+			const { data } = await this.request( 'mini_app_review', { app_id: appId, roles, user_ids: userIds } );
+			const { rules } = data;
+			const { isConfirmed } = await SweetAlert.fire( this.getPublishPopup( data ) );
 			if ( isConfirmed ) {
 				// Not before: Cancel must not change who can open the app.
 				if ( form ) {
@@ -624,17 +609,21 @@ export class MiniApps {
 		} );
 	}
 
-	getPublishPopup( rules, publishLabel ) {
+	getPublishPopup( { rules, notice, publish_label: publishLabel } ) {
 		const popup = {
 			showCancelButton: true,
 			confirmButtonText: publishLabel,
 			cancelButtonText: this.i18n.cancel,
 		};
+		const html = createEl( 'div', 'lp-mini-app-review' );
+		if ( notice ) {
+			html.append( createEl( 'p', '', notice ) );
+		}
 		if ( ! rules.length ) {
-			return { ...popup, title: this.i18n.publishTitle, text: this.i18n.publishText, icon: 'question' };
+			html.prepend( createEl( 'p', '', this.i18n.publishText ) );
+			return { ...popup, title: this.i18n.publishTitle, icon: notice ? 'warning' : 'question', html };
 		}
 
-		const html = createEl( 'div', 'lp-mini-app-review' );
 		html.append( this.createList( rules ) );
 		return {
 			...popup,

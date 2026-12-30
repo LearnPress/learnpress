@@ -484,7 +484,7 @@ class CourseBuilderTemplate {
 				}
 			)
 		);
-		$is_active          = $slug === $tab_current || ! empty( $has_active_submenu );
+		$is_active          = $tab_data['is_active'] ?? ( $slug === $tab_current || ! empty( $has_active_submenu ) );
 		$classes            = [ 'lp-cb-sidebar__item', $slug ];
 
 		if ( $has_sub_menu ) {
@@ -501,7 +501,7 @@ class CourseBuilderTemplate {
 
 		$icon         = isset( $tab_data['icon'] ) ? $tab_data['icon'] : '';
 		$title        = $tab_data['title'];
-		$link         = CourseBuilder::get_tab_link( $slug );
+		$link         = $tab_data['link'] ?? CourseBuilder::get_tab_link( $slug );
 		$sub_menu_id  = 'lp-cb-sidebar-sub-menu-' . sanitize_html_class( $slug );
 		$aria_current = $is_active && empty( $has_active_submenu ) ? ' aria-current="page"' : '';
 

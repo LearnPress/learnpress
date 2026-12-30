@@ -10,7 +10,7 @@ use LearnPress\Services\MiniApp\MiniAppReviewService;
 use LearnPress\Services\MiniApp\MiniAppService;
 use LearnPress\TemplateHooks\Admin\MiniApp\AdminMiniAppMyTemplate;
 use LP_Request;
-use LP_REST_Response;
+use LearnPress\Helpers\Response;
 use LP_Settings;
 use Throwable;
 
@@ -87,9 +87,9 @@ class MiniAppAdminAjax extends AbstractAjax {
 	}
 
 	/**
-	 * Save title and audience.
+	 * Save title, audience and menus.
 	 *
-	 * data: { app_id, title?, roles?, user_ids? }
+	 * data: { app_id, title?, roles?, user_ids?, menus? }
 	 *
 	 * @return void
 	 */
@@ -109,16 +109,20 @@ class MiniAppAdminAjax extends AbstractAjax {
 	/**
 	 * Check the code of the working copy, for the popup that asks before publishing.
 	 *
-	 * data: { app_id }
+	 * data: { app_id, roles?, user_ids? } The audience of the form, it is not saved yet.
 	 *
 	 * @return void
 	 */
 	public function mini_app_review() {
 		$this->run(
 			function ( array $params ) {
-				$app = $this->get_app( $params );
+				$app = MiniAppService::instance()->apply_settings(
+					$this->get_app( $params ),
+					array_intersect_key( $params, array_flip( array( 'roles', 'user_ids' ) ) )
+				);
 
 				return array(
+					'notice'        => AdminMiniAppMyTemplate::get_sensitive_notice( $app ),
 					'rules'         => MiniAppReviewService::instance()->scan( $app->payload ),
 					'publish_label' => AdminMiniAppMyTemplate::get_publish_label( $app ),
 				);
@@ -235,7 +239,7 @@ class MiniAppAdminAjax extends AbstractAjax {
 	 * @return void
 	 */
 	private function run( callable $action, string $message = '', bool $need_enabled = true ): void {
-		$response = new LP_REST_Response();
+		$response = new Response();
 
 		try {
 			if ( ! MiniAppService::instance()->is_manager( get_current_user_id() ) ) {

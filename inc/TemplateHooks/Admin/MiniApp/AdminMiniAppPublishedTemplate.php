@@ -17,7 +17,7 @@ use Throwable;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Published Mini Apps: list, and one app to use it. Tab of administrators, and the whole screen of other users.
+ * Published Mini Apps for the users who can open them: list, and one app to use it. Administrators only open an app here.
  *
  * @since 4.5.3
  * @version 1.0.0
@@ -31,24 +31,24 @@ class AdminMiniAppPublishedTemplate {
 	/**
 	 * Screens where viewers use their apps, only to build the links of the screen.
 	 */
-	const PLACE_ADMIN          = 'admin';
-	const PLACE_COURSE_BUILDER = 'course_builder';
+	const PLACE_ADMIN          = MiniAppModel::MENU_ADMIN;
+	const PLACE_COURSE_BUILDER = MiniAppModel::MENU_COURSE_BUILDER;
 	const PLACE_PROFILE        = 'profile';
 
 	/**
-	 * Check the current user can open an app. Menus ask it several times in a request.
+	 * Apps the current user can open. Menus ask it several times in a request.
 	 *
-	 * @return bool
+	 * @return MiniAppModel[]
 	 */
-	public static function has_apps(): bool {
+	private static function get_apps(): array {
 		static $results = array();
 
 		$user_id = get_current_user_id();
 		if ( ! isset( $results[ $user_id ] ) ) {
 			try {
-				$results[ $user_id ] = (bool) MiniAppService::instance()->get_visible_apps( $user_id );
+				$results[ $user_id ] = MiniAppService::instance()->get_visible_apps( $user_id );
 			} catch ( Throwable $e ) {
-				$results[ $user_id ] = false;
+				$results[ $user_id ] = array();
 			}
 		}
 
@@ -56,7 +56,45 @@ class AdminMiniAppPublishedTemplate {
 	}
 
 	/**
-	 * Screen of users who cannot manage apps.
+	 * @return bool
+	 */
+	public static function has_apps(): bool {
+		return (bool) self::get_apps();
+	}
+
+	/**
+	 * Apps with their own item in a menu, for the current user.
+	 *
+	 * @param string $place self::PLACE_ADMIN or self::PLACE_COURSE_BUILDER
+	 *
+	 * @return array[] ID of the app => [ title => not escaped, url, is_open ]
+	 */
+	public static function get_menu_items( string $place ): array {
+		$items = array();
+		foreach ( self::get_apps() as $app ) {
+			if ( in_array( $place, $app->access['menus'] ?? array(), true ) ) {
+				$items[ $app->get_id() ] = array(
+					'title'   => $app->title,
+					'url'     => self::get_open_url( $app->get_id(), $place ),
+					'is_open' => self::get_open_id() === $app->get_id(),
+				);
+			}
+		}
+		// Publishing an app again must not move its item.
+		ksort( $items );
+
+		return $items;
+	}
+
+	/**
+	 * @return int ID of the app in the URL, 0 for none.
+	 */
+	public static function get_open_id(): int {
+		return absint( LP_Request::get_param( self::URL_ARG, 0, 'int', 'get' ) );
+	}
+
+	/**
+	 * Screen of users who cannot manage apps, and of an app opened from a menu.
 	 *
 	 * @param string $place self::PLACE_*
 	 *
@@ -72,7 +110,7 @@ class AdminMiniAppPublishedTemplate {
 				array(
 					'id_url'                => 'mini-apps-viewer',
 					'place'                 => $place,
-					'app_id'                => absint( LP_Request::get_param( self::URL_ARG, 0, 'int', 'get' ) ),
+					'app_id'                => self::get_open_id(),
 					'enableUpdateParamsUrl' => false,
 				),
 				array(
@@ -95,7 +133,8 @@ class AdminMiniAppPublishedTemplate {
 			$url               = self::get_viewer_url( (string) ( $args['place'] ?? '' ) );
 			$response->content = empty( $args['app_id'] )
 				? self::html_viewer_list( MiniAppService::instance()->get_visible_apps( get_current_user_id() ), $url )
-				: self::html_open( absint( $args['app_id'] ), $url );
+				// Administrators come from the tab My Mini Apps.
+				: self::html_open( absint( $args['app_id'] ), $url . ( MiniAppService::instance()->is_manager( get_current_user_id() ) ? '#my' : '' ) );
 		} catch ( Throwable $e ) {
 			$response->content = Template::print_message( $e->getMessage(), 'error', false );
 		}
@@ -111,7 +150,7 @@ class AdminMiniAppPublishedTemplate {
 	 */
 	private static function html_viewer_list( array $apps, string $url ): string {
 		if ( ! $apps ) {
-			return self::html_no_apps();
+			return Template::print_message( __( 'No Mini Apps are published yet.', 'learnpress' ), 'info', false );
 		}
 
 		$rows = '';
@@ -128,6 +167,16 @@ class AdminMiniAppPublishedTemplate {
 	}
 
 	/**
+	 * @param int    $app_id
+	 * @param string $place self::PLACE_*
+	 *
+	 * @return string URL that opens the published copy of an app.
+	 */
+	public static function get_open_url( int $app_id, string $place ): string {
+		return add_query_arg( self::URL_ARG, $app_id, self::get_viewer_url( $place ) );
+	}
+
+	/**
 	 * @param string $place
 	 *
 	 * @return string
@@ -141,24 +190,6 @@ class AdminMiniAppPublishedTemplate {
 			default:
 				return LP_Profile::instance( get_current_user_id() )->get_tab_link( ProfileMiniAppTemplate::TAB );
 		}
-	}
-
-	/**
-	 * @return string
-	 */
-	private static function html_no_apps(): string {
-		return Template::print_message( __( 'No Mini Apps are published yet.', 'learnpress' ), 'info', false );
-	}
-
-	/**
-	 * @param array $args [ app_id: open an app, or title, paged: list ]
-	 *
-	 * @return stdClass
-	 */
-	public static function render_html( array $args ): stdClass {
-		return AdminMiniAppTemplate::render(
-			static fn() => empty( $args['app_id'] ) ? AdminMiniAppMyTemplate::html_list( $args, AdminMiniAppTemplate::TAB_PUBLISHED ) : self::html_open( absint( $args['app_id'] ), '#published' )
-		);
 	}
 
 	/**

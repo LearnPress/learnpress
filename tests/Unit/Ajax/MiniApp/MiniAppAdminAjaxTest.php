@@ -36,7 +36,6 @@ class MiniAppAdminAjaxTest extends BrainMonkeyTestCase {
 		defined( 'MINUTE_IN_SECONDS' ) || define( 'MINUTE_IN_SECONDS', 60 );
 		if ( ! class_exists( 'LP_Request', false ) ) {
 			eval( 'class LP_Request { public static $data = "{}"; public static function get_param( $key, $default = null, $type = "", $method = "" ) { return self::$data; } }' );
-			eval( 'class LP_REST_Response { public $status = "error"; public $message = ""; public $data = null; }' );
 			eval(
 				'class LP_Settings {
 					public static $options = array();
@@ -272,6 +271,44 @@ class MiniAppAdminAjaxTest extends BrainMonkeyTestCase {
 			);
 			$this->assertSame( 'Invalid image.', $response->message );
 		}
+	}
+
+	public function test_review_tells_who_will_see_sensitive_data(): void {
+		$roles = Mockery::mock();
+		$roles->roles = array( 'subscriber' => array() );
+		$roles->shouldReceive( 'get_names' )->andReturn( array( 'subscriber' => 'Subscriber' ) );
+		Functions\when( 'wp_roles' )->justReturn( $roles );
+		Functions\when( 'translate_user_role' )->returnArg();
+		Functions\when( '_n' )->alias( static fn( $one, $many, $total ) => 1 === $total ? $one : $many );
+
+		$row = array(
+			'app_id'  => '5',
+			'payload' => '{"queries":[{"dimensions":["course","student_email"],"measures":[]},{"dimensions":[],"measures":["revenue"]}]}',
+			'access'  => '{"user_ids":[36]}',
+		);
+		// Saving is not expected: Cancel must not change who can open the app.
+		$this->db->shouldReceive( 'get_apps' )->andReturnUsing(
+			static function () use ( &$row ) {
+				return array( (object) $row );
+			}
+		);
+		$notice = fn( array $data = array() ) => $this->send( 'mini_app_review', array( 'app_id' => 5 ) + $data )->data['notice'];
+
+		$this->assertSame( 'This app shows student emails, revenue of the whole site to: 1 user.', $notice() );
+		$this->assertStringEndsWith(
+			'to: Subscriber, 2 users.',
+			$notice(
+				array(
+					'roles'    => array( 'subscriber' ),
+					'user_ids' => array( 36, 37 ),
+				)
+			),
+			'audience of the form'
+		);
+		$this->assertSame( '', $notice( array( 'user_ids' => array() ) ), 'administrators only' );
+
+		$row['payload'] = '{"queries":[{"dimensions":["course"],"measures":["count"]}]}';
+		$this->assertSame( '', $notice() );
 	}
 
 	public function test_unknown_app(): void {

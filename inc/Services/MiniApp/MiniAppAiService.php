@@ -82,7 +82,13 @@ class MiniAppAiService {
 	 *               [ 'answer' => array, 'problems' => string[] ].
 	 * @throws Exception
 	 */
-	public function generate( string $prompt, array $payload = array(), array $chat = array(), array $images = array(), array $rejected = array() ): array {
+	public function generate(
+		string $prompt,
+		array $payload = array(),
+		array $chat = array(),
+		array $images = array(),
+		array $rejected = array()
+	): array {
 		$input = array(
 			'chat'        => array_map(
 				static fn( MiniAppMessageModel $message ) => array(
@@ -274,7 +280,7 @@ UI
 - html is the content of body without script or style tags. css is plain CSS. js is plain modern JavaScript, it runs once when the HTML is ready.
 - The only way to get data: const rows = await lpApp.query( "query_id", { user_filter_name: "value", page: 1 } ). It returns a list of objects { column: value } or throws an Error. Leave out a filter to not use it.
 - Measures and progress are numbers. Other values are strings, and can be null.
-- Each viewer only gets rows they can see: administrators all, instructors their courses, students their own. Do not mention or calculate access in the app.
+- Every viewer gets the same rows, of the whole site. The app does not know who is viewing it: when the request needs data of the current user only ("my courses", "my progress"), explain in reply that it is not possible.
 - It runs in an isolated frame. These do not work, so never write them: script tags, inline handlers such as onclick (use addEventListener), eval, new Function, fetch, XMLHttpRequest, WebSocket, WebRTC, location, window.open, links to other pages, forms that submit, iframes, external URLs, fonts, images or libraries, link and object tags, document.write, DOMParser, custom elements, storage, cookies, alert.
 - Never ask the viewer for a password, a login or payment data.
 - Put values on the page with textContent or DOM methods, never in innerHTML. Create SVG elements with document.createElementNS and the namespace http://www.w3.org/2000/svg.

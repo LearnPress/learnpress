@@ -33,7 +33,6 @@ class MiniAppRunAjaxTest extends BrainMonkeyTestCase {
 
 		if ( ! class_exists( 'LP_Request', false ) ) {
 			eval( 'class LP_Request { public static $data = ""; public static function get_param( $key, $default = null, $type = "", $method = "" ) { return self::$data; } }' );
-			eval( 'class LP_REST_Response { public $status = "error"; public $message = ""; public $data = null; }' );
 			eval( 'class LP_Settings { public static function get_option( $name, $default = false ) { return $default; } }' );
 		}
 
@@ -85,9 +84,9 @@ class MiniAppRunAjaxTest extends BrainMonkeyTestCase {
 		);
 	}
 
-	public function test_viewer_runs_published_copy_as_current_user(): void {
+	public function test_viewer_runs_published_copy(): void {
 		$this->query_service->shouldReceive( 'run' )->once()
-			->with( array( 'title' => 'published' ), 'q', array( 'page' => 2 ), 36 )
+			->with( array( 'title' => 'published' ), 'q', array( 'page' => 2 ) )
 			->andReturn( array( array( 'count' => 1.0 ) ) );
 
 		// user_id and payload of the request are not used.
@@ -106,7 +105,7 @@ class MiniAppRunAjaxTest extends BrainMonkeyTestCase {
 	}
 
 	public function test_only_administrator_runs_working_copy(): void {
-		$this->query_service->shouldReceive( 'run' )->once()->with( array( 'title' => 'draft' ), 'q', array(), 1 )->andReturn( array() );
+		$this->query_service->shouldReceive( 'run' )->once()->with( array( 'title' => 'draft' ), 'q', array() )->andReturn( array() );
 
 		$this->assertSame( 'error', $this->send( $this->request( array( 'draft' => true ) ) )->status );
 
@@ -124,7 +123,7 @@ class MiniAppRunAjaxTest extends BrainMonkeyTestCase {
 		$guest                = $this->send( $this->request() );
 
 		$this->assertSame( 'error', $unknown->status );
-		$this->assertNull( $unknown->data );
+		$this->assertEquals( new \stdClass(), $unknown->data );
 		$this->assertEquals( $unknown, $removed );
 		$this->assertEquals( $unknown, $guest );
 	}

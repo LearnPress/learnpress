@@ -61,4 +61,25 @@ class MiniAppReviewService {
 
 		return $found;
 	}
+
+	/**
+	 * Personal data and revenue in the queries of an app: everyone who can open it sees them.
+	 *
+	 * @param array $payload
+	 *
+	 * @return string[] Descriptions, empty when nothing is found.
+	 */
+	public function get_sensitive_data( array $payload ): array {
+		$labels = array(
+			'student_name'  => __( 'student names', 'learnpress' ),
+			'student_email' => __( 'student emails', 'learnpress' ),
+			'revenue'       => __( 'revenue', 'learnpress' ),
+		);
+		$names  = array();
+		foreach ( $payload['queries'] ?? array() as $query ) {
+			$names = array_merge( $names, $query['dimensions'] ?? array(), $query['measures'] ?? array() );
+		}
+
+		return array_values( array_intersect_key( $labels, array_flip( $names ) ) );
+	}
 }

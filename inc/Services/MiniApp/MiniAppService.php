@@ -355,15 +355,27 @@ class MiniAppService {
 	}
 
 	/**
-	 * Title and audience.
+	 * Title, audience and menus.
 	 *
 	 * @param MiniAppModel $app
-	 * @param array        $data [ title, roles, user_ids ], only given keys are changed.
+	 * @param array        $data [ title, roles, user_ids, menus ], only given keys are changed.
 	 *
 	 * @return MiniAppModel
 	 * @throws Exception
 	 */
 	public function update_settings( MiniAppModel $app, array $data ): MiniAppModel {
+		return $this->apply_settings( $app, $data )->save();
+	}
+
+	/**
+	 * Same as update_settings() without saving, to check an audience before it is saved.
+	 *
+	 * @param MiniAppModel $app
+	 * @param array        $data
+	 *
+	 * @return MiniAppModel
+	 */
+	public function apply_settings( MiniAppModel $app, array $data ): MiniAppModel {
 		if ( isset( $data['title'] ) ) {
 			$app->title = (string) $data['title'];
 		}
@@ -376,7 +388,11 @@ class MiniAppService {
 			$app->access['user_ids'] = array_values( array_unique( array_filter( array_map( 'absint', (array) $data['user_ids'] ) ) ) );
 		}
 
-		return $app->save();
+		if ( isset( $data['menus'] ) ) {
+			$app->access['menus'] = array_values( array_intersect( array( MiniAppModel::MENU_ADMIN, MiniAppModel::MENU_COURSE_BUILDER ), (array) $data['menus'] ) );
+		}
+
+		return $app;
 	}
 
 	/**

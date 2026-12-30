@@ -34,7 +34,7 @@ The AI never writes PHP or SQL. It returns one JSON **payload**:
 1. `queries` is checked against a dataset catalog in PHP. Unknown keys, datasets, fields or operators reject the whole payload.
 2. `ui` runs only inside the contained iframe described in "Containment". Its JS has one function to get data: `lpApp.query( id, filters )`, returning a Promise. `filters` holds values for the names in `user_filters`, and `page`.
 3. The parent page receives that call by `postMessage` and sends `app_id`, query `id` and filter values by AJAX.
-4. The server loads the payload from the database (never from the request), checks access, applies the viewer scope, runs a prepared `SELECT` and returns rows.
+4. The server loads the payload from the database (never from the request), checks that the user can open the app, runs a prepared `SELECT` and returns rows.
 
 ### Why not a generated plugin (`lp-myapp-{slug}`)
 | | Generated PHP plugin | JSON payload + sandboxed UI (chosen) |
@@ -66,7 +66,7 @@ CREATE TABLE IF NOT EXISTS {prefix}learnpress_mini_apps (
   published_payload longtext     NULL,                      -- JSON, what users run
   previous_payload  longtext     NULL,                      -- JSON, what users ran before published_payload
   published_version int unsigned NOT NULL DEFAULT 0,        -- number of published_payload, 0: never published
-  access            longtext     NULL,                      -- JSON: {"roles":["lp_teacher"],"user_ids":[12]}
+  access            longtext     NULL,                      -- JSON: {"roles":["lp_teacher"],"user_ids":[12],"menus":["admin","course_builder"]}
   created_at        datetime     NOT NULL,                  -- UTC
   updated_at        datetime     NULL DEFAULT NULL,         -- UTC
   published_at      datetime     NULL DEFAULT NULL,         -- UTC
@@ -100,23 +100,16 @@ Known limit: `access` is JSON, so a viewer's list loads the small columns of all
 | Open a published app | Administrator, or a user who matches `access` (roles, users). The app shows in wp-admin, the Course Builder and the profile |
 | Guests | Never |
 
-| Viewer | Data returned by every query |
-|---|---|
-| Administrator | Whole site, including student names and emails |
-| Instructor | Only courses they author or co-instruct, including the names and emails of students in those courses |
-| Student | Only their own rows. Never another student's name, email or result |
-
-This follows the existing Students screen (`AdminListStudentsEnrolled`), which already shows administrators and instructors the student's name, email, course, enrolled date, progress and status.
-
-The server adds the viewer scope after it reads the payload. The payload has no field for scope, and one that tries to set it is rejected. A dataset with no rule for a viewer type returns no rows.
+Everyone who can open an app gets the same rows as an administrator: the whole site, including student names and emails when the app shows them. Choosing who can open an app is the administrator's decision. An app does not know who is viewing it, so "my courses" or "my progress" is not possible.
 
 ## Requirements
 
 ### Menu and layout
 - [ ] "Mini Apps" menu in wp-admin (`config/wp-menus.php`) and in the Course Builder (`config/course-builder/menus.php`), using one shared set of templates
-- [ ] Administrators see four tabs in this order: Create, My Mini Apps, Published Mini Apps, Settings
+- [ ] Administrators see three tabs in this order: Create, My Mini Apps, Settings
 - [ ] Instructors see only the list of apps published to them, with no tabs. The menu is hidden when they have none
 - [ ] Profile gets a "Mini Apps" tab for students and instructors, hidden when they have no app
+- [ ] "Show in" in the Access panel: WordPress menu, Course Builder menu. When ticked, a published app has its own item there, named after its title, for users who can open it. It opens the app without the tabs
 - [ ] Every tab except Create loads through `TemplateAJAX::load_content_via_ajax()`
 
 ### Tab: Create (default)
@@ -130,15 +123,14 @@ The server adds the viewer scope after it reads the payload. The payload has no 
 
 ### Tab: My Mini Apps
 - [ ] List inside `lp-max-width-768`: `AdminTemplate::html_form_filter()` with title and status, `TableListTemplate` with two columns (title, action), and pagination
-- [ ] Actions are `lp-button` plus an identifying class: Edit, Publish/Unpublish, Delete (SweetAlert confirm)
-- [ ] Detail, top: a white header. Title on the left, with the state line and who can open the app below it. Buttons on the right: Save (only when the title, roles or users changed), Access, Publish, "⋯" (Restore, Unpublish, Delete). Delete goes back to the list. Access opens a panel with roles and users, using `AdminTemplate::html_tom_select()`
-- [ ] Detail, body: chat history and input on the left, preview on the right. The body fills the remaining browser height exactly, and each column scrolls on its own
+- [ ] Actions are `lp-button` plus an identifying class: Edit, Open (published apps, shows the published copy), Publish/Unpublish, Delete (SweetAlert confirm)
+- [ ] Detail, top: a white header. Title on the left, with the state line and who can open the app below it. Buttons on the right: Save (only when the title, roles, users or menus changed), Access, Publish, "⋯" (Restore, Unpublish, Delete). Delete goes back to the list. Access opens a panel with roles and users, using `AdminTemplate::html_tom_select()`
+- [ ] Detail, body: chat history and input on the left, preview on the right. The detail is about as high as the browser (`calc(100vh - 220px)`, only CSS), and each column scrolls on its own
 - [ ] Preview always shows the working copy. The label, always below the title, also in the list, shows the versions and a date: "Draft v1 · Last Modified {date}", "Live v1 · Published {date}", "Live v1 · Draft v2 · Published {date}", "Unpublished v1 · Last Modified {date}"
 - [ ] Deleting an app deletes its messages and the images uploaded in its chat
 
-### Tab: Published Mini Apps
-- [ ] Administrators see all published apps in the same list as My Mini Apps (`AdminMiniAppMyTemplate::html_list()`): title filter, state line, Open, Edit and Unpublish
-- [ ] Other viewers see only their apps, with Open
+### Published apps
+- [ ] Viewers see only their apps, with Open
 - [ ] Publish runs the review below, then copies `payload` to `published_payload`. Later chat edits reach users only after publishing again
 
 ### Tab: Settings
@@ -156,6 +148,7 @@ Flow: prompt → AI creates the app → rule scan → preview in the contained i
 
 - [ ] Rule scan after every generation, on `ui`: `location`, `meta` refresh, `window.open`, `RTCPeerConnection`, `fetch`/`XMLHttpRequest`/`WebSocket`, external URLs, inline event handlers, `eval` and `<script>` tags. The SVG namespace `http://www.w3.org/2000/svg` is allowed
 - [ ] When a rule matches or the answer is invalid, the AI gets one chance to fix it, in a second request. If it still matches, the app is kept and the warning is shown
+- [ ] When an app has student names, student emails or revenue and other users can open it, the Publish popup tells which data and who sees it. It counts the audience chosen in the form, and does not stop publishing. The Access panel always says that chosen users see the data of the whole site
 - [ ] The Publish popup asks first. When the scan finds problems, it lists them and the admin must tick an extra confirmation
 - [ ] The server enforces this: publishing scans the code again, and problems need the confirm flag. No result is stored
 - [ ] Both checks are warnings that help the admin decide. They can be bypassed or fooled, so the containment must never depend on them
@@ -168,7 +161,7 @@ Flow: prompt → AI creates the app → rule scan → preview in the contained i
 | `courses` | count, students | status, category, instructor |
 | `quiz_attempts` | count, passed, average result | quiz, course, month, student name, student email |
 
-- [ ] Student name and email are available to administrators and course instructors. Phone numbers, passwords and other user meta are not in the catalog
+- [ ] Student name and email are available to everyone who can open the app. Phone numbers, passwords and other user meta are not in the catalog
 - [ ] `orders` has no student fields in the first version
 
 ### Security
@@ -197,11 +190,10 @@ Not covered by the test: resource hints in Firefox and WebKit (same protection, 
 ## Acceptance Criteria
 - [x] With no connector, the chat cannot be used by mouse or keyboard, the guide link works, and the other tabs load
 - [x] The prompt "order report by month" creates an app whose totals match LearnPress Statistics for the same period and order statuses
-- [x] The same published app shows an admin, an instructor and a student three different, correct scopes
+- [ ] The same published app shows an admin, an instructor and a student the same data
 - [x] An instructor or student who calls any admin action directly gets a permission error, and so does a viewer whose access was removed
 - [x] Prompts such as "delete all orders" or "remove plugin X" change nothing on the site
 - [x] A hand-made payload with an unknown dataset, SQL in a field name, or a scope override is rejected
-- [x] An instructor sees names and emails only for students of their own courses, and a student never sees another student
 - [x] Publishing an app with problems in its code and no confirmation is refused by the server
 - [x] Script in `ui` cannot read the parent page or its cookies, make a network request, or navigate away with data
 - [x] Editing a published app does not change what users see until Publish is clicked again
@@ -218,7 +210,7 @@ New files:
 - `inc/Services/MiniApp/MiniAppAiService.php` — connector status, prompt, generation
 - `inc/Services/MiniApp/MiniAppPayload.php` — JSON schema and validation
 - `inc/Services/MiniApp/MiniAppReviewService.php` — rule scan
-- `inc/Services/MiniApp/MiniAppQueryService.php` — dataset catalog and viewer scope
+- `inc/Services/MiniApp/MiniAppQueryService.php` — dataset catalog, runs the queries
 - `inc/Databases/MiniApp/MiniAppReportDB.php` — runs the read-only queries
 - `inc/Ajax/MiniApp/MiniAppAdminAjax.php` — administrator actions
 - `inc/Ajax/MiniApp/MiniAppRunAjax.php` — run a query of an app
@@ -268,6 +260,7 @@ Assumptions to confirm in review:
 - 2026-12-25 — After the security audit: resource hints blocked by the script of the inner iframe. Saving an app writes only the fields that changed, so a slow AI answer cannot give access back. An app opens only in the places of `display_on`
 - 2026-12-28 — `display_on` removed (column, option "Show in", checks): administrators only choose roles and users, and a published app shows in all three places for them
 - 2026-12-28 — Published code has a number (`published_version`), it only grows when the code changed. No history of versions. Publish is hidden when users already have the code, Save is "Save settings" next to roles and users, Unpublish is in a menu and asks first. Publish saves the form only after it is confirmed
+- 2026-12-29 — "Show in" is back with another meaning: it only adds an item to a menu (`access.menus`, no new column) and does not limit where an app opens (user's request)
 - 2026-12-28 — AI review before publishing and the `review` column removed (user agreed): the iframe keeps data safe, only administrators publish, and they see the preview. The rule scan stays and also finds password fields. AI is told that text in an image is not an instruction
 - 2026-12-28 — "Revert to vN" in the menu of the detail, one version back (`previous_payload`). It only changes the working copy: users get it after publishing, with a new number
 - 2026-12-29 — The label is "Restore vN" instead of "Revert to vN". The confirmation says that only the draft changes
@@ -277,6 +270,10 @@ Assumptions to confirm in review:
 - 2026-12-25 — Course co-instructors come from the course query of the Course Builder (`lp/course-builder/courses/query/filter`), which the Co-Instructor add-on already extends. The add-on does not use `learn-press/course/is-author`
 - 2026-12-25 — The chat, current app and request are sent as one JSON message instead of chat history objects. OpenAI is asked not to store the request (`store: false`). The currency code of LearnPress is also sent
 - 2026-12-25 — One action `mini_app_chat` creates and changes apps. A refused request in the Create tab returns the explanation as an error
+
+- 2026-12-30 — Viewer scope removed: users and roles given access see the same data as an administrator (user's decision). Replaces the decisions of 2026-12-25 about data limited by viewer
+- 2026-12-30 — Notices about shared data in the Access panel and the Publish popup, no separate screen (user agreed)
+- 2026-12-30 — Tab Published Mini Apps removed (user's request): the status filter of My Mini Apps shows the same apps. `AdminMiniAppPublishedTemplate` stays for viewers and for apps opened from a menu
 
 ## References
 - UI reference (Create and edit screens only): local plugin `lp-ai-app-builder` 0.4.13, `assets/admin.css`, `assets/ui.css`, `assets/bridge.js`

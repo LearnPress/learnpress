@@ -14,6 +14,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Reports of Mini Apps: the only data an app can get.
  *
+ * Everyone who can open an app gets the same rows, of the whole site. Callers check who can open it.
  * SQL is written only here, in DATASETS. A query of an app only chooses names of it, and its values are prepared.
  * There is no method to write data.
  *
@@ -21,10 +22,6 @@ defined( 'ABSPATH' ) || exit;
  * @version 1.0.0
  */
 class MiniAppReportDB extends DataBase {
-	const SCOPE_ALL     = 'all';
-	const SCOPE_COURSES = 'courses';
-	const SCOPE_USER    = 'user';
-
 	const MAX_LIMIT = 500;
 	/**
 	 * Progress is calculated by PHP for each row.
@@ -49,8 +46,6 @@ class MiniAppReportDB extends DataBase {
 
 	/**
 	 * - date: datetime column for the fields day, month, year. date_utc: it is stored in UTC, not in the site timezone.
-	 * - scope_course: column with the course ID, for instructors.
-	 * - scope_user: condition for students. A dataset without it returns nothing to them.
 	 * - order_item_fields: fields of the items of an order. Without them, a list has one row for each order.
 	 * - fields: name => [ type, sql, join (optional), values (type choice) ].
 	 */
@@ -66,8 +61,6 @@ class MiniAppReportDB extends DataBase {
 			'where'        => "AND ui.item_type = 'lp_course' AND ui.status IN ('enrolled', 'finished')",
 			'date'         => 'ui.start_time',
 			'date_utc'     => true,
-			'scope_course' => 'ui.item_id',
-			'scope_user'   => 'ui.user_id = {user_id}',
 			'measures'     => array(
 				'count'          => 'COUNT(ui.user_item_id)',
 				'finished'       => "SUM(ui.status = 'finished')",
@@ -115,9 +108,7 @@ class MiniAppReportDB extends DataBase {
 			'where'        => "AND p.post_type = 'lp_order' AND LEFT(p.post_status, 3) = 'lp-'",
 			'date'         => 'p.post_date',
 			'date_utc'     => false,
-			'scope_course' => 'oi.item_id',
 			'order_item_fields' => array( 'course_id', 'course' ),
-			'scope_user'   => "EXISTS ( SELECT 1 FROM {postmeta} AS opm WHERE opm.post_id = p.ID AND opm.meta_key = '_user_id' AND opm.meta_value = '{user_id}' )",
 			'measures'     => array(
 				'count'   => 'COUNT(DISTINCT p.ID)',
 				'revenue' => 'COALESCE(SUM(CAST(oim.meta_value AS DECIMAL(20,2))), 0)',
@@ -151,11 +142,9 @@ class MiniAppReportDB extends DataBase {
 			'where'        => "AND c.post_type = 'lp_course' AND c.post_status IN ('publish', 'draft', 'pending', 'private', 'future')",
 			'date'         => 'c.post_date',
 			'date_utc'     => false,
-			'scope_course' => 'c.ID',
-			'scope_user'   => "EXISTS ( SELECT 1 FROM {user_items} AS sui WHERE sui.item_id = c.ID AND sui.item_type = 'lp_course' AND sui.status IN ('enrolled', 'finished') AND sui.user_id = {user_id} )",
 			'measures'     => array(
 				'count'    => 'COUNT(DISTINCT c.ID)',
-				'students' => "SUM(( SELECT COUNT(DISTINCT cui.user_id) FROM {user_items} AS cui INNER JOIN {users} AS cu ON cu.ID = cui.user_id WHERE cui.item_id = c.ID AND cui.item_type = 'lp_course' AND cui.status IN ('enrolled', 'finished') AND ({user_id} = 0 OR cui.user_id = {user_id}) ))",
+				'students' => "SUM(( SELECT COUNT(DISTINCT cui.user_id) FROM {user_items} AS cui INNER JOIN {users} AS cu ON cu.ID = cui.user_id WHERE cui.item_id = c.ID AND cui.item_type = 'lp_course' AND cui.status IN ('enrolled', 'finished') ))",
 			),
 			'fields'       => array(
 				'course_id'  => array(
@@ -201,8 +190,6 @@ class MiniAppReportDB extends DataBase {
 			'where'        => "AND COALESCE(NULLIF(r.status, ''), ui.status) = 'completed'",
 			'date'         => 'COALESCE(r.end_time, ui.end_time)',
 			'date_utc'     => true,
-			'scope_course' => 'ui.ref_id',
-			'scope_user'   => 'ui.user_id = {user_id}',
 			'measures'     => array(
 				'count'          => 'COUNT(r.id)',
 				'passed'         => "SUM(COALESCE(NULLIF(r.graduation, ''), ui.graduation, '') = 'passed')",
@@ -289,14 +276,13 @@ class MiniAppReportDB extends DataBase {
 	 * Run a query of an app.
 	 *
 	 * @param array $query A query validated by MiniAppPayload.
-	 * @param array $scope [ 'type' => SCOPE_*, 'course_ids' => int[], 'user_id' => int ]
 	 * @param int   $page
 	 *
 	 * @return array Rows, each one is field => value.
 	 * @throws Exception
 	 */
-	public function get_rows( array $query, array $scope, int $page = 1 ): array {
-		$filter       = $this->build_filter( $query, $scope );
+	public function get_rows( array $query, int $page = 1 ): array {
+		$filter       = $this->build_filter( $query );
 		$filter->page = max( 1, $page );
 
 		try {
@@ -326,18 +312,16 @@ class MiniAppReportDB extends DataBase {
 	 * Build SQL of a query.
 	 *
 	 * @param array $query
-	 * @param array $scope
 	 *
 	 * @return FilterBase
 	 * @throws InvalidArgumentException A name is not in DATASETS.
 	 */
-	private function build_filter( array $query, array $scope ): FilterBase {
+	private function build_filter( array $query ): FilterBase {
 		$dataset = self::DATASETS[ $query['dataset'] ] ?? null;
 		if ( ! $dataset ) {
 			throw new InvalidArgumentException( 'Unknown dataset.' );
 		}
 
-		$user_id  = self::SCOPE_USER === ( $scope['type'] ?? '' ) ? absint( $scope['user_id'] ?? 0 ) : 0;
 		$filter   = new class() extends FilterBase {};
 		$select   = array();
 		$position = array();
@@ -370,13 +354,10 @@ class MiniAppReportDB extends DataBase {
 		}
 
 		// Names of tables are replaced before values are added, a value can have the same text.
-		$where = array_map(
-			fn( $sql ) => $this->replace_tables( $sql, $user_id ),
-			array( $dataset['where'], $this->get_scope_condition( $dataset, $scope ) )
-		);
+		$where = array( $this->replace_tables( $dataset['where'] ) );
 		foreach ( $query['filters'] as $condition ) {
 			$field        = $this->get_field( $query['dataset'], $condition['field'] );
-			$field['sql'] = $this->replace_tables( $field['sql'] ?? '', $user_id );
+			$field['sql'] = $this->replace_tables( $field['sql'] ?? '' );
 			$where[]      = $this->get_condition( $field, $condition['op'], $condition['value'] );
 			$join         = array_merge( $join, $field['join'] ?? array() );
 		}
@@ -397,10 +378,10 @@ class MiniAppReportDB extends DataBase {
 			$order[] = $dataset['alias'] . ( '{user_items}' === $dataset['table'] ? '.user_item_id ASC' : '.ID ASC' );
 		}
 
-		$filter->collection       = $this->replace_tables( $dataset['table'], $user_id );
+		$filter->collection       = $this->replace_tables( $dataset['table'] );
 		$filter->collection_alias = $dataset['alias'];
-		$filter->only_fields      = array_map( fn( $sql ) => $this->replace_tables( $sql, $user_id ), $select );
-		$filter->join             = array_map( fn( $sql ) => $this->replace_tables( $sql, $user_id ), array_values( array_unique( $join ) ) );
+		$filter->only_fields      = array_map( fn( $sql ) => $this->replace_tables( $sql ), $select );
+		$filter->join             = array_map( fn( $sql ) => $this->replace_tables( $sql ), array_values( array_unique( $join ) ) );
 		$filter->where            = $where;
 		$filter->group_by         = $query['measures'] && $total_dimensions ? implode( ', ', range( 1, $total_dimensions ) ) : '';
 		if ( isset( $dataset['order_item_fields'] ) && ! $query['measures'] && ! array_intersect( $query['dimensions'], $dataset['order_item_fields'] ) ) {
@@ -417,34 +398,6 @@ class MiniAppReportDB extends DataBase {
 		}
 
 		return $filter;
-	}
-
-	/**
-	 * Rows a viewer can see. Fail closed: an unknown scope is an error.
-	 *
-	 * @param array $dataset
-	 * @param array $scope
-	 *
-	 * @return string
-	 * @throws InvalidArgumentException
-	 */
-	private function get_scope_condition( array $dataset, array $scope ): string {
-		switch ( $scope['type'] ?? '' ) {
-			case self::SCOPE_ALL:
-				return '';
-			case self::SCOPE_COURSES:
-				$course_ids = array_filter( array_map( 'absint', $scope['course_ids'] ?? array() ) );
-
-				return $course_ids
-					? "AND {$dataset['scope_course']} IN (" . implode( ',', $course_ids ) . ')'
-					: 'AND 1 = 0';
-			case self::SCOPE_USER:
-				return absint( $scope['user_id'] ?? 0 ) && ! empty( $dataset['scope_user'] )
-					? "AND {$dataset['scope_user']}"
-					: 'AND 1 = 0';
-			default:
-				throw new InvalidArgumentException( 'Unknown scope.' );
-		}
 	}
 
 	/**
@@ -509,11 +462,10 @@ class MiniAppReportDB extends DataBase {
 	 * Names of tables in SQL of DATASETS.
 	 *
 	 * @param string $sql
-	 * @param int    $user_id 0 when the viewer is not limited to their own rows.
 	 *
 	 * @return string
 	 */
-	private function replace_tables( string $sql, int $user_id ): string {
+	private function replace_tables( string $sql ): string {
 		return strtr(
 			$sql,
 			array(
@@ -527,7 +479,6 @@ class MiniAppReportDB extends DataBase {
 				'{terms}'              => $this->tb_terms,
 				'{term_taxonomy}'      => $this->tb_term_taxonomy,
 				'{term_relationships}' => $this->tb_term_relationships,
-				'{user_id}'            => (string) $user_id,
 			)
 		);
 	}
