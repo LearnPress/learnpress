@@ -9,6 +9,7 @@ use LearnPress\Models\CourseModel;
 use LearnPress\Models\CoursePostModel;
 use LearnPress\Models\UserModel;
 use LearnPress\TemplateHooks\Course\CourseMaterialTemplate;
+use LearnPress\TemplateHooks\Course\SingleCourseTemplate;
 use LearnPress\Tests\Helpers\BrainMonkeyTestCase;
 use Mockery;
 use WP_Error;
@@ -166,6 +167,36 @@ class PrivateCourseAccessTest extends BrainMonkeyTestCase {
 		);
 
 		$this->assertSame( '', $content->content );
+	}
+
+	public static function html_material_guest_cases(): array {
+		return array(
+			// status, no enroll requirement, shown.
+			'publish, no need enroll' => array( 'publish', 'yes', true ),
+			'publish, need enroll'    => array( 'publish', 'no', false ),
+			'private, no need enroll' => array( 'private', 'yes', false ),
+			'draft, no need enroll'   => array( 'draft', 'yes', false ),
+			'future, no need enroll'  => array( 'future', 'yes', false ),
+		);
+	}
+
+	/**
+	 * @dataProvider html_material_guest_cases
+	 */
+	public function test_html_material_for_guest( string $status, string $no_enroll, bool $expected ): void {
+		$this->stub_wp();
+		Mockery::mock( 'alias:LP_Settings' )->shouldReceive( 'get_option' )->andReturn( -1 );
+		$material_db = Mockery::mock( 'alias:LP_Material_Files_DB' );
+		$material_db->shouldReceive( 'getInstance' )->andReturn( $material_db );
+		$material_db->shouldReceive( 'get_total' )->andReturn( 1 );
+
+		$html = SingleCourseTemplate::instance()->html_material( $this->make_course( $status, $no_enroll ) );
+
+		if ( $expected ) {
+			$this->assertStringContainsString( 'course-material__title', $html );
+		} else {
+			$this->assertSame( '', $html );
+		}
 	}
 
 	public static function blocked_by_password_cases(): array {

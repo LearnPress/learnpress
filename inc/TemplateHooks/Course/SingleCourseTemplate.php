@@ -1267,7 +1267,7 @@ class SingleCourseTemplate {
 	 *
 	 * @return string
 	 * @since 4.2.7.2
-	 * @version 1.0.4
+	 * @version 1.0.5
 	 */
 	public function html_material( CourseModel $courseModel, $userModel = false, array $data = [] ): string {
 		$html = '';
@@ -1288,7 +1288,7 @@ class SingleCourseTemplate {
 						$can_show = true;
 					}
 				}
-			} elseif ( $courseModel->has_no_enroll_requirement() ) {
+			} elseif ( $courseModel->can_guest_learn() ) {
 				$can_show = true;
 			}
 
