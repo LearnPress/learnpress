@@ -31,6 +31,7 @@ class CourseListStatusAccessTest extends BrainMonkeyTestCase {
 		$db = Mockery::mock( 'alias:LearnPress\Databases\Course\CourseJsonDB' );
 		$db->shouldReceive( 'getInstance' )->andReturnSelf();
 		$db->wpdb = Mockery::mock();
+		$db->wpdb->shouldReceive( 'prepare' )->andReturnUsing( static fn( $query, ...$args ) => vsprintf( $query, $args ) );
 
 		$helper = Mockery::mock( 'alias:LP_Helper' );
 		$helper->shouldReceive( 'sanitize_params_submitted' )->andReturnUsing( static fn( $value ) => $value );
@@ -80,7 +81,8 @@ class CourseListStatusAccessTest extends BrainMonkeyTestCase {
 		);
 
 		$this->assertSame( [], $filter->post_status );
-		$this->assertSame( self::INSTRUCTOR_ID, $filter->post_author );
+		$this->assertSame( [ 'AND ( c.post_status = publish OR c.post_author = ' . self::INSTRUCTOR_ID . ' )' ], $filter->where );
+		$this->assertSame( self::OTHER_INSTRUCTOR_ID, $filter->post_author );
 	}
 
 	public function test_instructor_gets_publish_courses_of_other_instructor(): void {
@@ -91,6 +93,7 @@ class CourseListStatusAccessTest extends BrainMonkeyTestCase {
 		);
 
 		$this->assertSame( [ 'publish' ], $filter->post_status );
+		$this->assertSame( [], $filter->where );
 		$this->assertSame( self::OTHER_INSTRUCTOR_ID, $filter->post_author );
 	}
 
@@ -101,6 +104,7 @@ class CourseListStatusAccessTest extends BrainMonkeyTestCase {
 		$filter = $this->get_filter( [ $cap ], 1, [ 'c_status' => 'all' ] );
 
 		$this->assertSame( [], $filter->post_status );
+		$this->assertSame( [], $filter->where );
 		$this->assertFalse( isset( $filter->post_author ) );
 	}
 

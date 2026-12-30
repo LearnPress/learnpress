@@ -7,7 +7,8 @@ use LearnPress\Filters\Course\CourseJsonFilter;
 use LearnPress\Helpers\Singleton;
 use LearnPress\Helpers\Template;
 use LearnPress\Models\CourseModel;
-use LearnPress\Models\Courses;
+use LearnPress\Models\PostModel;
+use LearnPress\Services\CourseService;
 use LearnPress\Shortcodes\AbstractShortcode;
 use LearnPress\TemplateHooks\Course\ListCoursesTemplate;
 use LP_Debug;
@@ -18,7 +19,7 @@ use Throwable;
  * Shortcode display list courses.
  *
  * @since 4.3.2.3
- * @version 1.0.1
+ * @version 1.0.2
  */
 class ListCoursesShortcode extends AbstractShortcode {
 	use singleton;
@@ -26,9 +27,9 @@ class ListCoursesShortcode extends AbstractShortcode {
 	protected $shortcode_name = 'courses';
 
 	/**
-	 * Show single instructor
+	 * Show list courses
 	 *
-	 * @param $attrs [ 'limit', 'c_status', 'order_by', 'order', '' ]
+	 * @param string|array $attrs [ 'limit', 'order_by', 'order' ]
 	 *
 	 * @return string
 	 */
@@ -42,8 +43,6 @@ class ListCoursesShortcode extends AbstractShortcode {
 				$attrs = [];
 			}
 
-			$attrs['c_status'] = LP_Helper::sanitize_params_submitted( $attrs['c_status'] ?? 'publish' );
-
 			/**
 			 * Filter attrs of shortcode before query courses (ex: Polylang add current lang).
 			 *
@@ -52,11 +51,12 @@ class ListCoursesShortcode extends AbstractShortcode {
 			 */
 			$attrs  = apply_filters( 'learn-press/shortcode/list-courses/attrs', $attrs );
 			$filter = new CourseJsonFilter();
-			Courses::handle_params_for_query_list_courses( $filter, $attrs );
+			CourseService::handle_params_for_query_list_courses( $filter, $attrs );
 			$filter->only_fields = [ CourseJsonFilter::COL_ID ];
+			$filter->post_status = [ PostModel::STATUS_PUBLISH ];
 
 			$total_rows                = 0;
-			$courses                   = Courses::get_list_courses( $filter, $total_rows );
+			$courses                   = CourseService::get_list_courses( $filter, $total_rows );
 			$total_pages               = DataBase::get_total_pages( $filter->limit, $total_rows );
 			$attrs['total_pages']      = $total_pages;
 			$attrs['total_rows']       = $total_rows;
@@ -64,7 +64,6 @@ class ListCoursesShortcode extends AbstractShortcode {
 			$skin                      = LP_Helper::sanitize_params_submitted( $attrs['skin'] ?? 'list' );
 			$paged                     = $attrs['paged'] ?? 1;
 			$attrs['paged']            = $paged;
-			$listCoursesTemplate       = self::instance();
 
 			// HTML section courses.
 			$html_courses = '';
@@ -86,7 +85,7 @@ class ListCoursesShortcode extends AbstractShortcode {
 							data-layout="%1$s">',
 						esc_attr( $skin )
 					),
-					'courses'  => wp_kses_post( $html_courses ),
+					'courses'  => $html_courses,
 					'wrap_end' => '</ul>',
 				],
 				$courses,
