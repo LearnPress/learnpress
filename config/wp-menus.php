@@ -152,7 +152,6 @@ $group_menus = apply_filters(
 			'students'   => 'learn-press-students-enrolled',
 			'student_notes' => AdminStudentNotesTemplate::PAGE_SLUG,
 			'notifications' => UserNotificationsTemplate::PAGE_SLUG,
-			'mini_apps'  => AdminMiniAppTemplate::PAGE_SLUG,
 			'statistics' => 'learn-press-statistics',
 		],
 		'system'     => [
@@ -161,6 +160,9 @@ $group_menus = apply_filters(
 			'settings'    => 'learn-press-settings',
 			'tools'       => 'learn-press-tools',
 			'help_center' => 'learn-press-help-center',
+		],
+		'mini_apps'  => [
+			'mini_apps' => AdminMiniAppTemplate::PAGE_SLUG,
 		],
 	]
 );
